@@ -56,6 +56,7 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
         touge: {
             pending_timeout_seconds: 300,
             opponent_missing_timeout_seconds: 15,
+            staging_timeout_seconds: 300,
             ready_stale_ms: 2500,
             start_lead_ms: 4000,
             duration_seconds: 180
@@ -345,6 +346,7 @@ function validateOnlineConfig(raw) {
             touge: {
                 pending_timeout_seconds: clampNumber(touge.pending_timeout_seconds, defaults.challenges.touge.pending_timeout_seconds, 30, 3600, true),
                 opponent_missing_timeout_seconds: clampNumber(touge.opponent_missing_timeout_seconds, defaults.challenges.touge.opponent_missing_timeout_seconds, 5, 120, true),
+                staging_timeout_seconds: clampNumber(touge.staging_timeout_seconds, defaults.challenges.touge.staging_timeout_seconds, 30, 1800, true),
                 ready_stale_ms: clampNumber(touge.ready_stale_ms, defaults.challenges.touge.ready_stale_ms, 1000, 10000, true),
                 start_lead_ms: clampNumber(touge.start_lead_ms, defaults.challenges.touge.start_lead_ms, 2000, 10000, true),
                 duration_seconds: clampNumber(touge.duration_seconds, defaults.challenges.touge.duration_seconds, 30, 900, true)
