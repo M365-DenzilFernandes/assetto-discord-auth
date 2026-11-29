@@ -475,6 +475,10 @@ function cleanChallengeAccess(value) {
         ? access
         : "friends";
 }
+function cleanSessionType(value) {
+    const type = cleanText(value, 20).toLowerCase();
+    return type === "multiplayer" ? "multiplayer" : "singleplayer";
+}
 function cleanModeKey(value) {
     const modeKey = cleanText(value, 100).toLowerCase();
     return /^[a-z0-9:_-]{1,100}$/.test(modeKey)
@@ -1130,6 +1134,7 @@ app.post(
                 driver_name,
                 car_id,
                 car_name,
+                session_type,
                 server_hash,
                 track_hash,
                 mode,
@@ -1137,6 +1142,7 @@ app.post(
                 challenge_access,
                 app_version
             } = req.body || {};
+
             const acGuid = req.mdpIdentity.acGuid;
             const discordId = req.mdpIdentity.discordId;
             const updatedAt = nowUnixSeconds();
@@ -1150,23 +1156,26 @@ app.post(
                     error: `MyDragyPro ${config.client.minimum_online_version} or newer is required for online services.`
                 });
             }
+            const sessionType = cleanSessionType(session_type);
+            const multiplayer = sessionType === "multiplayer";
+            const cleanedAvailability = cleanAvailability(availability);
+            const cleanedChallengeAccess = cleanChallengeAccess(challenge_access);
             const record = {
                 player_id: acGuid,
                 discord_id: discordId,
-                driver_name:
-                    cleanText(driver_name, 100) || "Driver",
+                driver_name: cleanText(driver_name, 100) || "Driver",
                 car_id: cleanText(car_id, 100),
                 car_name: cleanText(car_name, 150),
-                server_hash: cleanHash(server_hash),
+                session_type: sessionType,
+                can_challenge: multiplayer && cleanedAvailability !== "dnd" && cleanedChallengeAccess !== "off",
+                server_hash: multiplayer ? cleanHash(server_hash) : "",
                 track_hash: cleanHash(track_hash),
                 mode: cleanText(mode, 40),
-                availability:
-                    cleanAvailability(availability),
-                challenge_access:
-                    cleanChallengeAccess(challenge_access),
+                availability: cleanedAvailability,
+                challenge_access: cleanedChallengeAccess,
                 app_version: appVersion,
                 updated_at: updatedAt,
-                version: 1
+                version: 2
             };
             await upstashPipeline([
                 [
@@ -1230,8 +1239,9 @@ app.get(
         try {
             const requesterPresence =
                 await getPresenceRecord(requesterGuid);
-            const requesterServerHash =
-                cleanHash(requesterPresence?.server_hash);
+            const requesterSessionType = cleanSessionType(requesterPresence?.session_type);
+            const requesterMultiplayer = requesterSessionType === "multiplayer";
+            const requesterServerHash = requesterMultiplayer ? cleanHash(requesterPresence?.server_hash) : "";
             const now = nowUnixSeconds();
             const cutoff =
                 now - config.network.presence_ttl_seconds;
@@ -1288,44 +1298,27 @@ app.get(
                         Number(record?.updated_at) || 0;
                     // The Discord ID remains server-side. The roster exposes
                     // only the fields needed by the phase-one UI.
+                    const sessionType = cleanSessionType(record?.session_type);
+                    const targetMultiplayer = sessionType === "multiplayer";
+                    const targetAvailability = cleanAvailability(record?.availability);
+                    const targetAccess = cleanChallengeAccess(record?.challenge_access);
+                    const targetServerHash = targetMultiplayer ? cleanHash(record?.server_hash) : "";
+                    const sameServer = requesterMultiplayer && targetMultiplayer && requesterServerHash !== "" && requesterServerHash === targetServerHash;
                     players.push({
-                        player_id:
-                            cleanText(record?.player_id, 100),
-                        driver_name:
-                            cleanText(record?.driver_name, 100),
-                        car_id:
-                            cleanText(record?.car_id, 100),
-                        car_name:
-                            cleanText(record?.car_name, 150),
-                        server_hash:
-                            cleanHash(record?.server_hash),
-                        track_hash:
-                            cleanHash(record?.track_hash),
-                        mode:
-                            cleanText(record?.mode, 40),
-                        availability:
-                            cleanAvailability(
-                                record?.availability
-                            ),
-                        challenge_access:
-                            cleanChallengeAccess(
-                                record?.challenge_access
-                            ),
-                        can_challenge:
-                            cleanChallengeAccess(record?.challenge_access) !== "off"
-                            && cleanAvailability(record?.availability) !== "dnd"
-                            && (
-                                cleanChallengeAccess(record?.challenge_access) === "everyone"
-                                || (
-                                    cleanHash(record?.server_hash) !== ""
-                                    && cleanHash(record?.server_hash) === requesterServerHash
-                                )
-                            ),
-                        app_version:
-                            cleanText(record?.app_version, 30),
+                        player_id: cleanText(record?.player_id, 100),
+                        driver_name: cleanText(record?.driver_name, 100),
+                        car_id: cleanText(record?.car_id, 100),
+                        car_name: cleanText(record?.car_name, 150),
+                        session_type: sessionType,
+                        server_hash: targetServerHash,
+                        track_hash: cleanHash(record?.track_hash),
+                        mode: cleanText(record?.mode, 40),
+                        availability: targetAvailability,
+                        challenge_access: targetAccess,
+                        can_challenge: requesterMultiplayer && targetMultiplayer && record?.can_challenge === true && (targetAccess === "everyone" || (targetAccess === "friends" && sameServer)),
+                        app_version: cleanText(record?.app_version, 30),
                         updated_at: updatedAt,
-                        age_seconds:
-                            Math.max(0, now - updatedAt)
+                        age_seconds: Math.max(0, now - updatedAt)
                     });
                 } catch {
                     console.warn(
@@ -1458,14 +1451,27 @@ app.post(
                     error: "That player is no longer online."
                 });
             }
+            if (!fromPresence || now - Number(fromPresence.updated_at || 0) > config.network.presence_ttl_seconds) {
+                return res.status(409).json({
+                    success: false,
+                    error: "Your online presence is no longer active."
+                });
+            }
+            const fromMultiplayer = cleanSessionType(fromPresence.session_type) === "multiplayer";
+            const toMultiplayer = cleanSessionType(toPresence.session_type) === "multiplayer";
+            if (!fromMultiplayer || !toMultiplayer) {
+                return res.status(409).json({
+                    success: false,
+                    error: "Challenges require both players to be in multiplayer."
+                });
+            }
             const targetAccess = cleanChallengeAccess(
                 toPresence.challenge_access
             );
             const targetAvailability = cleanAvailability(
                 toPresence.availability
             );
-            const sameServer = cleanHash(fromPresence?.server_hash) !== ""
-                && cleanHash(fromPresence?.server_hash) === cleanHash(toPresence.server_hash);
+            const sameServer = fromMultiplayer && toMultiplayer && cleanHash(fromPresence.server_hash) !== "" && cleanHash(fromPresence.server_hash) === cleanHash(toPresence.server_hash);
             if (type === "touge" && !sameServer) {
                 return res.status(409).json({
                     success: false,
@@ -1803,44 +1809,44 @@ app.post(
     }
 );
 app.post("/challenges/:id/forfeit", requireLinkedIdentity, async (req, res) => {
-  noStore(res);
-  try {
-    const config = req.mdpOnlineConfig || await getOnlineConfig();
-    if (serviceUnavailable(config) || config.features.challenges !== true || config.features.beat_my_time !== true) return onlineUnavailableResponse(res, config, "Beat My Time");
+    noStore(res);
+    try {
+        const config = req.mdpOnlineConfig || await getOnlineConfig();
+        if (serviceUnavailable(config) || config.features.challenges !== true || config.features.beat_my_time !== true) return onlineUnavailableResponse(res, config, "Beat My Time");
 
-    const challenge = await getChallengeRecord(req.params.id);
-    const playerId = req.mdpIdentity.acGuid;
-    const now = nowUnixSeconds();
+        const challenge = await getChallengeRecord(req.params.id);
+        const playerId = req.mdpIdentity.acGuid;
+        const now = nowUnixSeconds();
 
-    if (!challenge || Number(challenge.expires_at || 0) <= now) return res.status(404).json({ success: false, error: "Challenge expired or not found." });
-    if (cleanChallengeType(challenge.type) !== "beat_my_time") return res.status(400).json({ success: false, error: "Only Beat My Time challenges can be forfeited here." });
-    if (challenge.status !== "accepted") return res.status(409).json({ success: false, error: "Only an accepted challenge can be forfeited." });
+        if (!challenge || Number(challenge.expires_at || 0) <= now) return res.status(404).json({ success: false, error: "Challenge expired or not found." });
+        if (cleanChallengeType(challenge.type) !== "beat_my_time") return res.status(400).json({ success: false, error: "Only Beat My Time challenges can be forfeited here." });
+        if (challenge.status !== "accepted") return res.status(409).json({ success: false, error: "Only an accepted challenge can be forfeited." });
 
-    const isChallenger = challenge.from_player_id === playerId;
-    const isRecipient = challenge.to_player_id === playerId;
-    if (!isChallenger && !isRecipient) return res.status(403).json({ success: false, error: "Only a challenge participant can forfeit." });
+        const isChallenger = challenge.from_player_id === playerId;
+        const isRecipient = challenge.to_player_id === playerId;
+        if (!isChallenger && !isRecipient) return res.status(403).json({ success: false, error: "Only a challenge participant can forfeit." });
 
-    challenge.status = "forfeited";
-    challenge.terminal_at = now;
-    challenge.completed_at = now;
-    challenge.forfeited_by = playerId;
-    challenge.winner_player_id = isChallenger ? challenge.to_player_id : challenge.from_player_id;
-    challenge.result_reason = "forfeit";
+        challenge.status = "forfeited";
+        challenge.terminal_at = now;
+        challenge.completed_at = now;
+        challenge.forfeited_by = playerId;
+        challenge.winner_player_id = isChallenger ? challenge.to_player_id : challenge.from_player_id;
+        challenge.result_reason = "forfeit";
 
-    const ttl = challengeTtlRemaining(challenge, now);
-    await upstashPipeline([
-      ["SET", challengeKey(challenge.id), JSON.stringify(challenge), "EX", ttl],
-      ["DEL", challengePairKey(challenge.from_player_id, challenge.to_player_id)]
-    ]);
+        const ttl = challengeTtlRemaining(challenge, now);
+        await upstashPipeline([
+            ["SET", challengeKey(challenge.id), JSON.stringify(challenge), "EX", ttl],
+            ["DEL", challengePairKey(challenge.from_player_id, challenge.to_player_id)]
+        ]);
 
-    resetChallengePollGuard(challenge.from_player_id);
-    resetChallengePollGuard(challenge.to_player_id);
+        resetChallengePollGuard(challenge.from_player_id);
+        resetChallengePollGuard(challenge.to_player_id);
 
-    return res.status(200).json({ success: true, server_time: now, challenge: publicChallenge(challenge) });
-  } catch (error) {
-    console.error("[CHALLENGE] Forfeit failed:", error.response?.status || error.message);
-    return res.status(503).json({ success: false, error: "The challenge could not be forfeited." });
-  }
+        return res.status(200).json({ success: true, server_time: now, challenge: publicChallenge(challenge) });
+    } catch (error) {
+        console.error("[CHALLENGE] Forfeit failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, error: "The challenge could not be forfeited." });
+    }
 });
 app.post(
     "/challenges/:id/touge-sync",
