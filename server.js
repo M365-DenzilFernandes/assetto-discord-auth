@@ -39,6 +39,7 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
         live_race_idle_refresh_seconds: 45,
         live_race_active_refresh_seconds: 8,
         live_race_sync_refresh_seconds: 1,
+        live_race_result_refresh_seconds: 1,
         retry_seconds: 10,
         refresh_offset_seconds: 3
     },
@@ -78,6 +79,8 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
             ready_stale_ms: 3000,
             start_lead_ms: 6500,
             sync_timeout_seconds: 20,
+            result_timeout_seconds: 45,
+            tie_window_ms: 1,
             duration_seconds: 300
         }
     },
@@ -349,6 +352,7 @@ function validateOnlineConfig(raw) {
             live_race_idle_refresh_seconds: clampNumber(network.live_race_idle_refresh_seconds, defaults.network.live_race_idle_refresh_seconds, 15, 300, true),
             live_race_active_refresh_seconds: clampNumber(network.live_race_active_refresh_seconds, defaults.network.live_race_active_refresh_seconds, 5, 60, true),
             live_race_sync_refresh_seconds: clampNumber(network.live_race_sync_refresh_seconds, defaults.network.live_race_sync_refresh_seconds, 0.5, 5),
+            live_race_result_refresh_seconds: clampNumber(network.live_race_result_refresh_seconds, defaults.network.live_race_result_refresh_seconds, 0.5, 5),
             retry_seconds: clampNumber(network.retry_seconds, defaults.network.retry_seconds, 5, 120, true),
             refresh_offset_seconds: clampNumber(network.refresh_offset_seconds, defaults.network.refresh_offset_seconds, 0, 30, true)
         },
@@ -390,6 +394,8 @@ function validateOnlineConfig(raw) {
                 ready_stale_ms: clampNumber(liveRace.ready_stale_ms, defaults.challenges.live_race.ready_stale_ms, 1000, 10000, true),
                 start_lead_ms: clampNumber(liveRace.start_lead_ms, defaults.challenges.live_race.start_lead_ms, 2000, 15000, true),
                 sync_timeout_seconds: clampNumber(liveRace.sync_timeout_seconds, defaults.challenges.live_race.sync_timeout_seconds, 5, 120, true),
+                result_timeout_seconds: clampNumber(liveRace.result_timeout_seconds, defaults.challenges.live_race.result_timeout_seconds, 5, 120, true),
+                tie_window_ms: clampNumber(liveRace.tie_window_ms, defaults.challenges.live_race.tie_window_ms, 0, 100, true),
                 duration_seconds: clampNumber(liveRace.duration_seconds, defaults.challenges.live_race.duration_seconds, 30, 900, true)
             }
         },
@@ -663,6 +669,22 @@ function challengeIsActive(challenge, now = nowUnixSeconds()) {
         && Number(challenge.expires_at || 0) > now
         && ["pending", "accepted"].includes(challenge.status);
 }
+function publicLiveRaceResult(result) {
+    if (!result || typeof result !== "object") return null;
+    const status = cleanText(result.status, 20).toLowerCase();
+    if (!["finish", "false_start", "dnf"].includes(status)) return null;
+    return {
+        result_id: cleanText(result.result_id, 100),
+        status,
+        elapsed_ms: Number(result.elapsed_ms) || 0,
+        reaction_ms: Number(result.reaction_ms) || 0,
+        reason: cleanText(result.reason, 80),
+        finish_type: cleanText(result.finish_type, 20),
+        finish_value: Number(result.finish_value) || 0,
+        drag_mode_index: Number(result.drag_mode_index) || 0,
+        submitted_at_ms: Number(result.submitted_at_ms) || 0
+    };
+}
 function publicChallenge(challenge) {
     if (!challenge || typeof challenge !== "object") return null;
     const type = cleanChallengeType(challenge.type) || "beat_my_time";
@@ -699,6 +721,13 @@ function publicChallenge(challenge) {
         completed_at: Number(challenge.completed_at) || 0,
         terminal_at: Number(challenge.terminal_at) || 0,
         winner_player_id: cleanText(challenge.winner_player_id, 100),
+        loser_player_id: cleanText(challenge.loser_player_id, 100),
+        result_tie: challenge.result_tie === true,
+        result_delta_ms: Number(challenge.result_delta_ms) || 0,
+        result_first_at_ms: Number(challenge.result_first_at_ms) || 0,
+        result_deadline_at_ms: Number(challenge.result_deadline_at_ms) || 0,
+        from_live_result: type === "live_race" ? publicLiveRaceResult(challenge.from_live_result) : null,
+        to_live_result: type === "live_race" ? publicLiveRaceResult(challenge.to_live_result) : null,
         winner_role: cleanText(challenge.winner_role, 20),
         forfeited_by: cleanText(challenge.forfeited_by, 100),
         result_reason: cleanText(challenge.result_reason, 80),
@@ -708,8 +737,11 @@ function publicChallenge(challenge) {
         max_gap_m: Number(challenge.max_gap_m) || 0,
         race_type: type === "live_race" ? cleanLiveRaceType(challenge.race_type) : "",
         roll_speed_kmh: type === "live_race" ? Number(challenge.roll_speed_kmh) || 0 : 0,
+        drag_mode_index: type === "live_race" ? Number(challenge.drag_mode_index) || 0 : 0,
+        finish_type: type === "live_race" ? cleanText(challenge.finish_type, 20) : "",
+        finish_value: type === "live_race" ? Number(challenge.finish_value) || 0 : 0,
         version: Number(challenge.version)
-            || (type === "live_race" ? 3 : type === "touge" ? 2 : 1)
+            || (type === "live_race" ? 4 : type === "touge" ? 2 : 1)
     };
 }
 function noStore(res) {
@@ -1458,6 +1490,10 @@ app.post(
             const rollSpeedKmh = liveRaceType === "roll"
                 ? cleanRollSpeed(req.body?.roll_speed_kmh)
                 : 0;
+            const requestedDragModeIndex = Math.round(Number(req.body?.drag_mode_index) || 0);
+            let dragModeIndex = 0;
+            let finishType = "";
+            let finishValue = 0;
             const sourceRunRef = cleanText(req.body?.source_run_ref, 100);
             const sourceRunTimestamp = Math.floor(
                 Number(req.body?.source_run_timestamp) || 0
@@ -1489,10 +1525,24 @@ app.post(
                 targetMs = 0;
             }
             if (type === "live_race") {
-                modeKey = `live:${liveRaceType}`;
-                modeLabel = liveRaceType === "roll"
-                    ? `Live Roll • ${Math.round(rollSpeedKmh)} km/h`
-                    : "Live Drag";
+                if (liveRaceType === "roll") {
+                    modeKey = "live:roll";
+                    modeLabel = `Live Roll • ${Math.round(rollSpeedKmh)}–200 km/h`;
+                    finishType = "speed_kmh";
+                    finishValue = 200;
+                } else {
+                    dragModeIndex = requestedDragModeIndex;
+                    if (dragModeIndex !== 2 && dragModeIndex !== 3) {
+                        return res.status(400).json({
+                            success: false,
+                            error: "Live Drag requires MyDragyPro Mode 2 (1/4 mile) or Mode 3 (1/2 mile)."
+                        });
+                    }
+                    modeKey = dragModeIndex === 2 ? "distance:1320" : "distance:2640";
+                    modeLabel = dragModeIndex === 2 ? "Live Drag • 1/4 Mile" : "Live Drag • 1/2 Mile";
+                    finishType = "distance_m";
+                    finishValue = dragModeIndex === 2 ? 402.336 : 804.672;
+                }
                 targetMs = 0;
             }
             if (!modeKey || !modeLabel) {
@@ -1637,7 +1687,15 @@ app.post(
                 max_gap_m: 0,
                 race_type: type === "live_race" ? liveRaceType : "",
                 roll_speed_kmh: type === "live_race" ? rollSpeedKmh : 0,
-                version: type === "live_race" ? 3 : type === "touge" ? 2 : 1
+                drag_mode_index: type === "live_race" ? dragModeIndex : 0,
+                finish_type: type === "live_race" ? finishType : "",
+                finish_value: type === "live_race" ? finishValue : 0,
+                loser_player_id: "",
+                result_tie: false,
+                result_delta_ms: 0,
+                result_first_at_ms: 0,
+                result_deadline_at_ms: 0,
+                version: type === "live_race" ? 4 : type === "touge" ? 2 : 1
             };
             await upstashPipeline([
                 [
@@ -2028,6 +2086,12 @@ app.post(
             const challengeType = cleanChallengeType(challenge.type) || "beat_my_time";
             const isParticipant = challenge.from_player_id === playerId
                 || challenge.to_player_id === playerId;
+            if (challengeType === "live_race") {
+                return res.status(400).json({
+                    success: false,
+                    error: "Use the synchronized Live Race result endpoint for Live Race results."
+                });
+            }
             if ((challengeType === "beat_my_time" && challenge.to_player_id !== playerId)
                 || (challengeType === "touge" && !isParticipant)) {
                 return res.status(403).json({ success: false, error: "Only a challenge participant can submit this result." });
@@ -2271,10 +2335,8 @@ app.post(
                 `linked=${Boolean(discordId)} ` +
                 `discord_id=${discordId || "none"} ` +
                 `source=${discordLink?.source || "none"} ` +
-                `verification_unavailable=` +
-                `${discordVerificationUnavailable} ` +
-                `memory_cache_size=` +
-                `${Object.keys(authenticatedUsers).length}`
+                `verification_unavailable=${discordVerificationUnavailable} ` +
+                `memory_cache_size=${Object.keys(authenticatedUsers).length}`
             );
             let requesterText;
             if (discordId) {
@@ -2331,19 +2393,19 @@ app.post(
                             {
                                 name: "Track Identity",
                                 value:
-                                    `\`${trackIdentity}\``,
+                                    "`" + trackIdentity + "`",
                                 inline: false
                             },
                             {
                                 name: "Server Identity",
                                 value:
-                                    `\`${serverIdentity}\``,
+                                    "`" + serverIdentity + "`",
                                 inline: false
                             },
                             {
                                 name: "Sponsor Key",
                                 value:
-                                    `\`${sponsorKey}\``,
+                                    "`" + sponsorKey + "`",
                                 inline: false
                             },
                             {
@@ -2433,8 +2495,12 @@ installLiveRaceSyncRoute(app, requireLinkedIdentity, {
     onlineUnavailableResponse,
     getChallengeRecord,
     challengeTtlRemaining,
+    challengeKey,
+    challengePairKey,
     upstashCommand,
     cleanChallengeType,
+    publicChallenge,
+    resetChallengePollGuard,
     noStore,
     nowUnixSeconds
 });
