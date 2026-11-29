@@ -1,6 +1,10 @@
 import express from "express";
 import axios from "axios";
 import crypto from "node:crypto";
+import {
+    installLiveRaceSyncRoute,
+    liveRaceSyncKey
+} from "./live-race-sync.mjs";
 const app = express();
 app.use(express.json({ limit: "8kb" }));
 // =========================================================
@@ -21,7 +25,7 @@ const UPSTASH_REDIS_REST_TOKEN =
 const ONLINE_CONFIG_KEY = "mydragypro:config:online";
 const ONLINE_CONFIG_SERVER_CACHE_MS = 5 * 60 * 1000;
 const DEFAULT_ONLINE_CONFIG = Object.freeze({
-    version: 1,
+    version: 2,
     network: {
         config_refresh_seconds: 300,
         presence_heartbeat_seconds: 45,
@@ -32,6 +36,9 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
         touge_idle_refresh_seconds: 45,
         touge_active_refresh_seconds: 8,
         touge_sync_refresh_seconds: 1,
+        live_race_idle_refresh_seconds: 45,
+        live_race_active_refresh_seconds: 8,
+        live_race_sync_refresh_seconds: 1,
         retry_seconds: 10,
         refresh_offset_seconds: 3
     },
@@ -41,14 +48,17 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
         challenges: true,
         beat_my_time: true,
         touge: true,
-        touge_sync: true
+        touge_sync: true,
+        live_race: true,
+        live_race_sync: true
     },
     limits: {
         max_visible_players: 100,
         max_challenges_per_list: 100,
         player_poll_min_seconds: 40,
         beat_my_time_poll_min_seconds: 8,
-        touge_poll_min_seconds: 8
+        touge_poll_min_seconds: 8,
+        live_race_poll_min_seconds: 8
     },
     challenges: {
         ttl_seconds: 7200,
@@ -60,6 +70,15 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
             ready_stale_ms: 2500,
             start_lead_ms: 4000,
             duration_seconds: 180
+        },
+        live_race: {
+            pending_timeout_seconds: 300,
+            opponent_missing_timeout_seconds: 15,
+            staging_timeout_seconds: 300,
+            ready_stale_ms: 3000,
+            start_lead_ms: 6500,
+            sync_timeout_seconds: 20,
+            duration_seconds: 300
         }
     },
     touge_rules: {
@@ -129,12 +148,14 @@ function allowChallengePoll(acGuid, challengeType = "all") {
     const type = cleanChallengeType(challengeType) || "all";
     const pollKey = `${playerId}:${type}`;
     const now = Date.now();
-    // Touge needs faster acceptance discovery because it is a live
-    // head-to-head experience. Beat My Time keeps the original guard.
+    // Live head-to-head modes need faster acceptance discovery. Beat My Time
+    // keeps the original guard.
     const limits = getCachedOnlineConfig().limits;
     const minimumSeconds = type === "touge"
         ? limits.touge_poll_min_seconds
-        : limits.beat_my_time_poll_min_seconds;
+        : type === "live_race"
+            ? limits.live_race_poll_min_seconds
+            : limits.beat_my_time_poll_min_seconds;
     const minimumMs = minimumSeconds * 1000;
     const previous = Number(challengePolls.get(pollKey)) || 0;
     const waitMs = minimumMs - (now - previous);
@@ -151,7 +172,8 @@ function allowChallengePoll(acGuid, challengeType = "all") {
             now - (
                 Math.max(
                     limits.beat_my_time_poll_min_seconds,
-                    limits.touge_poll_min_seconds
+                    limits.touge_poll_min_seconds,
+                    limits.live_race_poll_min_seconds
                 ) * 1000 * 3
             );
         for (const [key, timestamp] of challengePolls) {
@@ -165,6 +187,7 @@ function resetChallengePollGuard(acGuid) {
     challengePolls.delete(`${playerId}:all`);
     challengePolls.delete(`${playerId}:beat_my_time`);
     challengePolls.delete(`${playerId}:touge`);
+    challengePolls.delete(`${playerId}:live_race`);
 }
 function allowPlayerPoll(acGuid) {
     const playerId = normalizeAcGuid(acGuid);
@@ -302,6 +325,8 @@ function validateOnlineConfig(raw) {
     const beat = challenges.beat_my_time && typeof challenges.beat_my_time === "object"
         ? challenges.beat_my_time : {};
     const touge = challenges.touge && typeof challenges.touge === "object" ? challenges.touge : {};
+    const liveRace = challenges.live_race && typeof challenges.live_race === "object"
+        ? challenges.live_race : {};
     const rules = source.touge_rules && typeof source.touge_rules === "object" ? source.touge_rules : {};
     const client = source.client && typeof source.client === "object" ? source.client : {};
     const service = source.service && typeof source.service === "object" ? source.service : {};
@@ -321,6 +346,9 @@ function validateOnlineConfig(raw) {
             touge_idle_refresh_seconds: clampNumber(network.touge_idle_refresh_seconds, defaults.network.touge_idle_refresh_seconds, 15, 300, true),
             touge_active_refresh_seconds: clampNumber(network.touge_active_refresh_seconds, defaults.network.touge_active_refresh_seconds, 5, 60, true),
             touge_sync_refresh_seconds: clampNumber(network.touge_sync_refresh_seconds, defaults.network.touge_sync_refresh_seconds, 0.5, 5),
+            live_race_idle_refresh_seconds: clampNumber(network.live_race_idle_refresh_seconds, defaults.network.live_race_idle_refresh_seconds, 15, 300, true),
+            live_race_active_refresh_seconds: clampNumber(network.live_race_active_refresh_seconds, defaults.network.live_race_active_refresh_seconds, 5, 60, true),
+            live_race_sync_refresh_seconds: clampNumber(network.live_race_sync_refresh_seconds, defaults.network.live_race_sync_refresh_seconds, 0.5, 5),
             retry_seconds: clampNumber(network.retry_seconds, defaults.network.retry_seconds, 5, 120, true),
             refresh_offset_seconds: clampNumber(network.refresh_offset_seconds, defaults.network.refresh_offset_seconds, 0, 30, true)
         },
@@ -330,14 +358,17 @@ function validateOnlineConfig(raw) {
             challenges: configBoolean(features.challenges, defaults.features.challenges),
             beat_my_time: configBoolean(features.beat_my_time, defaults.features.beat_my_time),
             touge: configBoolean(features.touge, defaults.features.touge),
-            touge_sync: configBoolean(features.touge_sync, defaults.features.touge_sync)
+            touge_sync: configBoolean(features.touge_sync, defaults.features.touge_sync),
+            live_race: configBoolean(features.live_race, defaults.features.live_race),
+            live_race_sync: configBoolean(features.live_race_sync, defaults.features.live_race_sync)
         },
         limits: {
             max_visible_players: clampNumber(limits.max_visible_players, defaults.limits.max_visible_players, 1, 500, true),
             max_challenges_per_list: clampNumber(limits.max_challenges_per_list, defaults.limits.max_challenges_per_list, 1, 250, true),
             player_poll_min_seconds: clampNumber(limits.player_poll_min_seconds, defaults.limits.player_poll_min_seconds, 5, 300, true),
             beat_my_time_poll_min_seconds: clampNumber(limits.beat_my_time_poll_min_seconds, defaults.limits.beat_my_time_poll_min_seconds, 5, 300, true),
-            touge_poll_min_seconds: clampNumber(limits.touge_poll_min_seconds, defaults.limits.touge_poll_min_seconds, 5, 60, true)
+            touge_poll_min_seconds: clampNumber(limits.touge_poll_min_seconds, defaults.limits.touge_poll_min_seconds, 5, 60, true),
+            live_race_poll_min_seconds: clampNumber(limits.live_race_poll_min_seconds, defaults.limits.live_race_poll_min_seconds, 5, 60, true)
         },
         challenges: {
             ttl_seconds: clampNumber(challenges.ttl_seconds, defaults.challenges.ttl_seconds, 300, 86400, true),
@@ -351,6 +382,15 @@ function validateOnlineConfig(raw) {
                 ready_stale_ms: clampNumber(touge.ready_stale_ms, defaults.challenges.touge.ready_stale_ms, 1000, 10000, true),
                 start_lead_ms: clampNumber(touge.start_lead_ms, defaults.challenges.touge.start_lead_ms, 2000, 10000, true),
                 duration_seconds: clampNumber(touge.duration_seconds, defaults.challenges.touge.duration_seconds, 30, 900, true)
+            },
+            live_race: {
+                pending_timeout_seconds: clampNumber(liveRace.pending_timeout_seconds, defaults.challenges.live_race.pending_timeout_seconds, 30, 3600, true),
+                opponent_missing_timeout_seconds: clampNumber(liveRace.opponent_missing_timeout_seconds, defaults.challenges.live_race.opponent_missing_timeout_seconds, 5, 120, true),
+                staging_timeout_seconds: clampNumber(liveRace.staging_timeout_seconds, defaults.challenges.live_race.staging_timeout_seconds, 30, 1800, true),
+                ready_stale_ms: clampNumber(liveRace.ready_stale_ms, defaults.challenges.live_race.ready_stale_ms, 1000, 10000, true),
+                start_lead_ms: clampNumber(liveRace.start_lead_ms, defaults.challenges.live_race.start_lead_ms, 2000, 15000, true),
+                sync_timeout_seconds: clampNumber(liveRace.sync_timeout_seconds, defaults.challenges.live_race.sync_timeout_seconds, 5, 120, true),
+                duration_seconds: clampNumber(liveRace.duration_seconds, defaults.challenges.live_race.duration_seconds, 30, 900, true)
             }
         },
         touge_rules: {},
@@ -425,7 +465,12 @@ async function getOnlineConfig(force = false) {
 }
 function publicOnlineConfig(config) {
     const { limits: _serverOnlyLimits, ...safe } = config;
-    return safe;
+    return {
+        ...safe,
+        limits: {
+            live_race_poll_min_seconds: config.limits.live_race_poll_min_seconds
+        }
+    };
 }
 function compareVersions(left, right) {
     const parts = (value) => String(value || "").replace(/^v/i, "").split(/[.+-]/)[0]
@@ -488,7 +533,13 @@ function cleanModeKey(value) {
 }
 function cleanChallengeType(value) {
     const type = cleanText(value, 40).toLowerCase();
-    return type === "touge" ? "touge" : type === "beat_my_time" ? "beat_my_time" : "";
+    return ["beat_my_time", "touge", "live_race"].includes(type) ? type : "";
+}
+function cleanLiveRaceType(value) {
+    return cleanText(value, 20).toLowerCase() === "roll" ? "roll" : "drag";
+}
+function cleanRollSpeed(value) {
+    return clampNumber(value, 80, 20, 300);
 }
 const TOUGE_DIFFICULTIES = new Set(["beginner", "intermediate", "pro", "extreme"]);
 function cleanTougeDifficulty(value) {
@@ -655,7 +706,10 @@ function publicChallenge(challenge) {
         final_gap_m: Number(challenge.final_gap_m) || 0,
         min_gap_m: Number(challenge.min_gap_m) || 0,
         max_gap_m: Number(challenge.max_gap_m) || 0,
-        version: Number(challenge.version) || (type === "touge" ? 2 : 1)
+        race_type: type === "live_race" ? cleanLiveRaceType(challenge.race_type) : "",
+        roll_speed_kmh: type === "live_race" ? Number(challenge.roll_speed_kmh) || 0 : 0,
+        version: Number(challenge.version)
+            || (type === "live_race" ? 3 : type === "touge" ? 2 : 1)
     };
 }
 function noStore(res) {
@@ -1400,6 +1454,10 @@ app.post(
             let modeKey = cleanModeKey(req.body?.mode_key);
             let modeLabel = cleanText(req.body?.mode_label, 120);
             let targetMs = Math.round(Number(req.body?.target_ms));
+            const liveRaceType = cleanLiveRaceType(req.body?.race_type);
+            const rollSpeedKmh = liveRaceType === "roll"
+                ? cleanRollSpeed(req.body?.roll_speed_kmh)
+                : 0;
             const sourceRunRef = cleanText(req.body?.source_run_ref, 100);
             const sourceRunTimestamp = Math.floor(
                 Number(req.body?.source_run_timestamp) || 0
@@ -1410,7 +1468,7 @@ app.post(
                     error: "Select another online player."
                 });
             }
-            if (type !== "beat_my_time" && type !== "touge") {
+            if (!["beat_my_time", "touge", "live_race"].includes(type)) {
                 return res.status(400).json({
                     success: false,
                     error: "Unsupported challenge type."
@@ -1422,9 +1480,19 @@ app.post(
             if (type === "touge" && config.features.touge !== true) {
                 return onlineUnavailableResponse(res, config, "Touge Battles");
             }
+            if (type === "live_race" && config.features.live_race !== true) {
+                return onlineUnavailableResponse(res, config, "Live Race");
+            }
             if (type === "touge") {
                 modeKey = "touge:basic";
                 modeLabel = "Basic Touge";
+                targetMs = 0;
+            }
+            if (type === "live_race") {
+                modeKey = `live:${liveRaceType}`;
+                modeLabel = liveRaceType === "roll"
+                    ? `Live Roll • ${Math.round(rollSpeedKmh)} km/h`
+                    : "Live Drag";
                 targetMs = 0;
             }
             if (!modeKey || !modeLabel) {
@@ -1473,10 +1541,12 @@ app.post(
                 toPresence.availability
             );
             const sameServer = fromMultiplayer && toMultiplayer && cleanHash(fromPresence.server_hash) !== "" && cleanHash(fromPresence.server_hash) === cleanHash(toPresence.server_hash);
-            if (type === "touge" && !sameServer) {
+            if ((type === "touge" || type === "live_race") && !sameServer) {
                 return res.status(409).json({
                     success: false,
-                    error: "Basic Touge requires both players on the same server."
+                    error: type === "live_race"
+                        ? "Live Race requires both players on the same server."
+                        : "Basic Touge requires both players on the same server."
                 });
             }
             if (targetAvailability === "dnd" || targetAccess === "off") {
@@ -1511,9 +1581,11 @@ app.post(
             }
             const challengeId = crypto.randomBytes(16).toString("hex");
             const challengeTtl = config.challenges.ttl_seconds;
-            const pendingTimeout = type === "touge"
-                ? config.challenges.touge.pending_timeout_seconds
-                : config.challenges.beat_my_time.pending_timeout_seconds;
+            const pendingTimeout = type === "live_race"
+                ? config.challenges.live_race.pending_timeout_seconds
+                : type === "touge"
+                    ? config.challenges.touge.pending_timeout_seconds
+                    : config.challenges.beat_my_time.pending_timeout_seconds;
             const expiresAt = now + pendingTimeout;
             const tougeDifficulty = cleanTougeDifficulty(req.body?.difficulty);
             const tougeRules = config.touge_rules[tougeDifficulty];
@@ -1527,13 +1599,17 @@ app.post(
                 to_driver_name: cleanText(toPresence.driver_name, 100) || "Driver",
                 from_car_id: cleanText(fromPresence?.car_id, 100),
                 to_car_id: cleanText(toPresence.car_id, 100),
-                server_hash: type === "touge" ? cleanHash(toPresence.server_hash) : "",
-                track_hash: type === "touge" ? cleanHash(toPresence.track_hash) : "",
+                server_hash: (type === "touge" || type === "live_race")
+                    ? cleanHash(toPresence.server_hash) : "",
+                track_hash: (type === "touge" || type === "live_race")
+                    ? cleanHash(toPresence.track_hash) : "",
                 challenger_role: type === "touge" ? challengerRole : "",
                 difficulty: type === "touge" ? tougeDifficulty : "",
                 gap_limit_m: type === "touge" ? tougeRules.gap_limit_m : 0,
                 grace_seconds: type === "touge" ? tougeRules.grace_seconds : 0,
-                duration_seconds: type === "touge" ? config.challenges.touge.duration_seconds : 0,
+                duration_seconds: type === "live_race"
+                    ? config.challenges.live_race.duration_seconds
+                    : type === "touge" ? config.challenges.touge.duration_seconds : 0,
                 mode_key: modeKey,
                 mode_label: modeLabel,
                 target_ms: targetMs,
@@ -1559,7 +1635,9 @@ app.post(
                 final_gap_m: 0,
                 min_gap_m: 0,
                 max_gap_m: 0,
-                version: type === "touge" ? 2 : 1
+                race_type: type === "live_race" ? liveRaceType : "",
+                roll_speed_kmh: type === "live_race" ? rollSpeedKmh : 0,
+                version: type === "live_race" ? 3 : type === "touge" ? 2 : 1
             };
             await upstashPipeline([
                 [
@@ -1611,6 +1689,9 @@ app.get(
         }
         if (requestedType === "touge" && config.features.touge !== true) {
             return onlineUnavailableResponse(res, config, "Touge Battles");
+        }
+        if (requestedType === "live_race" && config.features.live_race !== true) {
+            return onlineUnavailableResponse(res, config, "Live Race");
         }
         const poll = allowChallengePoll(playerId, requestedType);
         if (!poll.allowed) {
@@ -1726,6 +1807,7 @@ app.post(
             if (action === "decline") {
                 commands.push(["DEL", challengePairKey(challenge.from_player_id, challenge.to_player_id)]);
                 commands.push(["DEL", tougeSyncKey(challenge.id)]);
+                commands.push(["DEL", liveRaceSyncKey(challenge.id)]);
             } else {
                 commands.push(["ZADD", challengeInboxKey(challenge.to_player_id), challenge.expires_at, challenge.id]);
                 commands.push(["ZADD", challengeOutboxKey(challenge.from_player_id), challenge.expires_at, challenge.id]);
@@ -1768,14 +1850,15 @@ app.post(
 
             const isChallenger = challenge.from_player_id === playerId;
             const isRecipient = challenge.to_player_id === playerId;
-            const isAcceptedTouge = cleanChallengeType(challenge.type) === "touge"
+            const challengeType = cleanChallengeType(challenge.type);
+            const isAcceptedLive = ["touge", "live_race"].includes(challengeType)
                 && challenge.status === "accepted";
 
-            if (!isChallenger && !(isRecipient && isAcceptedTouge)) {
+            if (!isChallenger && !(isRecipient && isAcceptedLive)) {
                 return res.status(403).json({
                     success: false,
-                    error: isAcceptedTouge
-                        ? "Only a Touge participant can cancel this battle."
+                    error: isAcceptedLive
+                        ? "Only a participant can cancel this live challenge."
                         : "Only the challenger can cancel."
                 });
             }
@@ -1787,12 +1870,13 @@ app.post(
             challenge.status = "cancelled";
             challenge.terminal_at = now;
             challenge.result_reason = cleanText(req.body?.reason, 80).toLowerCase()
-                || (isAcceptedTouge ? "opponent_missing_before_start" : "cancelled");
+                || (isAcceptedLive ? "opponent_missing_before_start" : "cancelled");
 
             await upstashPipeline([
                 ["SET", challengeKey(challenge.id), JSON.stringify(challenge), "EX", challengeTtlRemaining(challenge, now)],
                 ["DEL", challengePairKey(challenge.from_player_id, challenge.to_player_id)],
-                ["DEL", tougeSyncKey(challenge.id)]
+                ["DEL", tougeSyncKey(challenge.id)],
+                ["DEL", liveRaceSyncKey(challenge.id)]
             ]);
 
             resetChallengePollGuard(challenge.from_player_id);
@@ -2340,6 +2424,21 @@ app.post(
         }
     }
 );
+
+// Install the Live Race synchronization route after its dependencies have been
+// declared and before the HTTP server starts accepting requests.
+installLiveRaceSyncRoute(app, requireLinkedIdentity, {
+    getOnlineConfig,
+    serviceUnavailable,
+    onlineUnavailableResponse,
+    getChallengeRecord,
+    challengeTtlRemaining,
+    upstashCommand,
+    cleanChallengeType,
+    noStore,
+    nowUnixSeconds
+});
+
 // =========================================================
 // Server startup
 // =========================================================
