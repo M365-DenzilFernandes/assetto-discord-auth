@@ -644,6 +644,7 @@ function publicChallenge(challenge) {
         terminal_at: Number(challenge.terminal_at) || 0,
         winner_player_id: cleanText(challenge.winner_player_id, 100),
         winner_role: cleanText(challenge.winner_role, 20),
+        forfeited_by: cleanText(challenge.forfeited_by, 100),
         result_reason: cleanText(challenge.result_reason, 80),
         result_elapsed_ms: Number(challenge.result_elapsed_ms) || 0,
         final_gap_m: Number(challenge.final_gap_m) || 0,
@@ -1545,6 +1546,7 @@ app.post(
                 result_ids: [],
                 winner_player_id: "",
                 winner_role: "",
+                forfeited_by: "",
                 result_reason: "",
                 result_elapsed_ms: 0,
                 final_gap_m: 0,
@@ -1800,6 +1802,46 @@ app.post(
         }
     }
 );
+app.post("/challenges/:id/forfeit", requireLinkedIdentity, async (req, res) => {
+  noStore(res);
+  try {
+    const config = req.mdpOnlineConfig || await getOnlineConfig();
+    if (serviceUnavailable(config) || config.features.challenges !== true || config.features.beat_my_time !== true) return onlineUnavailableResponse(res, config, "Beat My Time");
+
+    const challenge = await getChallengeRecord(req.params.id);
+    const playerId = req.mdpIdentity.acGuid;
+    const now = nowUnixSeconds();
+
+    if (!challenge || Number(challenge.expires_at || 0) <= now) return res.status(404).json({ success: false, error: "Challenge expired or not found." });
+    if (cleanChallengeType(challenge.type) !== "beat_my_time") return res.status(400).json({ success: false, error: "Only Beat My Time challenges can be forfeited here." });
+    if (challenge.status !== "accepted") return res.status(409).json({ success: false, error: "Only an accepted challenge can be forfeited." });
+
+    const isChallenger = challenge.from_player_id === playerId;
+    const isRecipient = challenge.to_player_id === playerId;
+    if (!isChallenger && !isRecipient) return res.status(403).json({ success: false, error: "Only a challenge participant can forfeit." });
+
+    challenge.status = "forfeited";
+    challenge.terminal_at = now;
+    challenge.completed_at = now;
+    challenge.forfeited_by = playerId;
+    challenge.winner_player_id = isChallenger ? challenge.to_player_id : challenge.from_player_id;
+    challenge.result_reason = "forfeit";
+
+    const ttl = challengeTtlRemaining(challenge, now);
+    await upstashPipeline([
+      ["SET", challengeKey(challenge.id), JSON.stringify(challenge), "EX", ttl],
+      ["DEL", challengePairKey(challenge.from_player_id, challenge.to_player_id)]
+    ]);
+
+    resetChallengePollGuard(challenge.from_player_id);
+    resetChallengePollGuard(challenge.to_player_id);
+
+    return res.status(200).json({ success: true, server_time: now, challenge: publicChallenge(challenge) });
+  } catch (error) {
+    console.error("[CHALLENGE] Forfeit failed:", error.response?.status || error.message);
+    return res.status(503).json({ success: false, error: "The challenge could not be forfeited." });
+  }
+});
 app.post(
     "/challenges/:id/touge-sync",
     requireLinkedIdentity,
