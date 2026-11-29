@@ -834,7 +834,7 @@ app.get("/login", (req, res) => {
 });
 function renderAuthPage({ success, title, message }) {
     const accent = success ? "#55d68b" : "#ff5c70";
-    const icon = success ? "ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“" : "!";
+    const icon = success ? "✓" : "!";
     const status = success ? "Discord Connected" : "Connection Failed";
     return `<!DOCTYPE html>
 <html lang="en">
