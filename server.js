@@ -65,7 +65,8 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
     touge_rules: {
         beginner: { gap_limit_m: 300, grace_seconds: 4 },
         intermediate: { gap_limit_m: 200, grace_seconds: 3 },
-        pro: { gap_limit_m: 100, grace_seconds: 2 }
+        pro: { gap_limit_m: 100, grace_seconds: 2 },
+        extreme: { gap_limit_m: 75, grace_seconds: 1.5 }
     },
     client: {
         minimum_online_version: "3.0.30",
@@ -377,7 +378,7 @@ function validateOnlineConfig(raw) {
         }
     };
 
-    for (const key of ["beginner", "intermediate", "pro"]) {
+    for (const key of ["beginner", "intermediate", "pro", "extreme"]) {
         const candidate = rules[key] && typeof rules[key] === "object" ? rules[key] : {};
         validated.touge_rules[key] = {
             gap_limit_m: clampNumber(candidate.gap_limit_m, defaults.touge_rules[key].gap_limit_m, 25, 1000, true),
@@ -489,7 +490,7 @@ function cleanChallengeType(value) {
     const type = cleanText(value, 40).toLowerCase();
     return type === "touge" ? "touge" : type === "beat_my_time" ? "beat_my_time" : "";
 }
-const TOUGE_DIFFICULTIES = new Set(["beginner", "intermediate", "pro"]);
+const TOUGE_DIFFICULTIES = new Set(["beginner", "intermediate", "pro", "extreme"]);
 function cleanTougeDifficulty(value) {
     const key = cleanText(value, 20).toLowerCase();
     return TOUGE_DIFFICULTIES.has(key) ? key : "intermediate";
