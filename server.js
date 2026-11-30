@@ -80,10 +80,33 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
             staging_timeout_seconds: 300,
             ready_stale_ms: 3000,
             start_lead_ms: 6500,
+            drag_start_lead_ms: 6500,
+            roll_start_lead_ms: 3000,
             sync_timeout_seconds: 20,
             result_timeout_seconds: 45,
             tie_window_ms: 1,
-            duration_seconds: 300
+            duration_seconds: 300,
+            drag_approach_m: 20,
+            hard_reject_m: 60,
+            drag_max_speed_kmh: 3,
+            longitudinal_drag_m: 0.75,
+            lateral_min_m: 2,
+            lateral_max_m: 12,
+            heading_tolerance_deg: 20,
+            stable_seconds: 0.5,
+            roll_min_speed_kmh: 50,
+            roll_max_speed_kmh: 120,
+            roll_speed_delta_kmh: 10,
+            roll_formation_seconds: 4,
+            roll_progress_drain_per_second: 0.5,
+            roll_direct_m: 15,
+            roll_longitudinal_m: 6,
+            roll_lateral_max_m: 12,
+            roll_heading_tolerance_deg: 15,
+            roll_countdown_direct_m: 18,
+            roll_countdown_longitudinal_m: 8,
+            roll_countdown_lateral_max_m: 14,
+            roll_countdown_heading_tolerance_deg: 20
         }
     },
     touge_rules: {
@@ -395,10 +418,33 @@ function validateOnlineConfig(raw) {
                 staging_timeout_seconds: clampNumber(liveRace.staging_timeout_seconds, defaults.challenges.live_race.staging_timeout_seconds, 30, 1800, true),
                 ready_stale_ms: clampNumber(liveRace.ready_stale_ms, defaults.challenges.live_race.ready_stale_ms, 1000, 10000, true),
                 start_lead_ms: clampNumber(liveRace.start_lead_ms, defaults.challenges.live_race.start_lead_ms, 2000, 15000, true),
+                drag_start_lead_ms: clampNumber(liveRace.drag_start_lead_ms, defaults.challenges.live_race.drag_start_lead_ms, 3000, 10000, true),
+                roll_start_lead_ms: clampNumber(liveRace.roll_start_lead_ms, defaults.challenges.live_race.roll_start_lead_ms, 2000, 6000, true),
                 sync_timeout_seconds: clampNumber(liveRace.sync_timeout_seconds, defaults.challenges.live_race.sync_timeout_seconds, 5, 120, true),
                 result_timeout_seconds: clampNumber(liveRace.result_timeout_seconds, defaults.challenges.live_race.result_timeout_seconds, 5, 120, true),
                 tie_window_ms: clampNumber(liveRace.tie_window_ms, defaults.challenges.live_race.tie_window_ms, 0, 100, true),
-                duration_seconds: clampNumber(liveRace.duration_seconds, defaults.challenges.live_race.duration_seconds, 30, 900, true)
+                duration_seconds: clampNumber(liveRace.duration_seconds, defaults.challenges.live_race.duration_seconds, 30, 900, true),
+                drag_approach_m: clampNumber(liveRace.drag_approach_m, defaults.challenges.live_race.drag_approach_m, 5, 60),
+                hard_reject_m: clampNumber(liveRace.hard_reject_m, defaults.challenges.live_race.hard_reject_m, 20, 100),
+                drag_max_speed_kmh: clampNumber(liveRace.drag_max_speed_kmh, defaults.challenges.live_race.drag_max_speed_kmh, 1, 10),
+                longitudinal_drag_m: clampNumber(liveRace.longitudinal_drag_m, defaults.challenges.live_race.longitudinal_drag_m, 0.25, 5),
+                lateral_min_m: clampNumber(liveRace.lateral_min_m, defaults.challenges.live_race.lateral_min_m, 0.5, 10),
+                lateral_max_m: clampNumber(liveRace.lateral_max_m, defaults.challenges.live_race.lateral_max_m, 2, 30),
+                heading_tolerance_deg: clampNumber(liveRace.heading_tolerance_deg, defaults.challenges.live_race.heading_tolerance_deg, 5, 60),
+                stable_seconds: clampNumber(liveRace.stable_seconds, defaults.challenges.live_race.stable_seconds, 0.25, 3),
+                roll_min_speed_kmh: clampNumber(liveRace.roll_min_speed_kmh, defaults.challenges.live_race.roll_min_speed_kmh, 30, 100),
+                roll_max_speed_kmh: clampNumber(liveRace.roll_max_speed_kmh, defaults.challenges.live_race.roll_max_speed_kmh, 80, 160),
+                roll_speed_delta_kmh: clampNumber(liveRace.roll_speed_delta_kmh, defaults.challenges.live_race.roll_speed_delta_kmh, 3, 25),
+                roll_formation_seconds: clampNumber(liveRace.roll_formation_seconds, defaults.challenges.live_race.roll_formation_seconds, 2, 8),
+                roll_progress_drain_per_second: clampNumber(liveRace.roll_progress_drain_per_second, defaults.challenges.live_race.roll_progress_drain_per_second, 0.1, 2),
+                roll_direct_m: clampNumber(liveRace.roll_direct_m, defaults.challenges.live_race.roll_direct_m, 8, 30),
+                roll_longitudinal_m: clampNumber(liveRace.roll_longitudinal_m, defaults.challenges.live_race.roll_longitudinal_m, 3, 12),
+                roll_lateral_max_m: clampNumber(liveRace.roll_lateral_max_m, defaults.challenges.live_race.roll_lateral_max_m, 4, 20),
+                roll_heading_tolerance_deg: clampNumber(liveRace.roll_heading_tolerance_deg, defaults.challenges.live_race.roll_heading_tolerance_deg, 5, 30),
+                roll_countdown_direct_m: clampNumber(liveRace.roll_countdown_direct_m, defaults.challenges.live_race.roll_countdown_direct_m, 10, 35),
+                roll_countdown_longitudinal_m: clampNumber(liveRace.roll_countdown_longitudinal_m, defaults.challenges.live_race.roll_countdown_longitudinal_m, 4, 15),
+                roll_countdown_lateral_max_m: clampNumber(liveRace.roll_countdown_lateral_max_m, defaults.challenges.live_race.roll_countdown_lateral_max_m, 5, 24),
+                roll_countdown_heading_tolerance_deg: clampNumber(liveRace.roll_countdown_heading_tolerance_deg, defaults.challenges.live_race.roll_countdown_heading_tolerance_deg, 5, 40)
             }
         },
         touge_rules: {},
@@ -738,12 +784,14 @@ function publicChallenge(challenge) {
         min_gap_m: Number(challenge.min_gap_m) || 0,
         max_gap_m: Number(challenge.max_gap_m) || 0,
         race_type: type === "live_race" ? cleanLiveRaceType(challenge.race_type) : "",
-        roll_speed_kmh: type === "live_race" ? Number(challenge.roll_speed_kmh) || 0 : 0,
+        pace_driver_id: type === "live_race" ? cleanText(challenge.pace_driver_id, 100) : "",
+        chase_driver_id: type === "live_race" ? cleanText(challenge.chase_driver_id, 100) : "",
+        roll_speed_kmh: 0,
         drag_mode_index: type === "live_race" ? Number(challenge.drag_mode_index) || 0 : 0,
         finish_type: type === "live_race" ? cleanText(challenge.finish_type, 20) : "",
         finish_value: type === "live_race" ? Number(challenge.finish_value) || 0 : 0,
         version: Number(challenge.version)
-            || (type === "live_race" ? 4 : type === "touge" ? 2 : 1)
+            || (type === "live_race" ? 5 : type === "touge" ? 2 : 1)
     };
 }
 function noStore(res) {
@@ -1605,9 +1653,7 @@ app.post(
             let modeLabel = cleanText(req.body?.mode_label, 120);
             let targetMs = Math.round(Number(req.body?.target_ms));
             const liveRaceType = cleanLiveRaceType(req.body?.race_type);
-            const rollSpeedKmh = liveRaceType === "roll"
-                ? cleanRollSpeed(req.body?.roll_speed_kmh)
-                : 0;
+            const rollSpeedKmh = 0;
             const requestedDragModeIndex = Math.round(Number(req.body?.drag_mode_index) || 0);
             let dragModeIndex = 0;
             let finishType = "";
@@ -1645,7 +1691,7 @@ app.post(
             if (type === "live_race") {
                 if (liveRaceType === "roll") {
                     modeKey = "live:roll";
-                    modeLabel = `Live Roll • ${Math.round(rollSpeedKmh)}–200 km/h`;
+                    modeLabel = "Live Roll • 50–120 km/h formation • Finish 200 km/h";
                     finishType = "speed_kmh";
                     finishValue = 200;
                 } else {
@@ -1653,7 +1699,7 @@ app.post(
                     if (dragModeIndex !== 2 && dragModeIndex !== 3) {
                         return res.status(400).json({
                             success: false,
-                            error: "Live Drag requires MyDragyPro Mode 2 (1/4 mile) or Mode 3 (1/2 mile)."
+                            error: "Live Drag requires a 1/4 mile or 1/2 mile challenge distance."
                         });
                     }
                     modeKey = dragModeIndex === 2 ? "distance:1320" : "distance:2640";
@@ -1804,7 +1850,9 @@ app.post(
                 min_gap_m: 0,
                 max_gap_m: 0,
                 race_type: type === "live_race" ? liveRaceType : "",
-                roll_speed_kmh: type === "live_race" ? rollSpeedKmh : 0,
+                roll_speed_kmh: 0,
+                pace_driver_id: type === "live_race" && liveRaceType === "roll" ? fromPlayerId : "",
+                chase_driver_id: type === "live_race" && liveRaceType === "roll" ? toPlayerId : "",
                 drag_mode_index: type === "live_race" ? dragModeIndex : 0,
                 finish_type: type === "live_race" ? finishType : "",
                 finish_value: type === "live_race" ? finishValue : 0,
@@ -1813,7 +1861,7 @@ app.post(
                 result_delta_ms: 0,
                 result_first_at_ms: 0,
                 result_deadline_at_ms: 0,
-                version: type === "live_race" ? 4 : type === "touge" ? 2 : 1
+                version: type === "live_race" ? 5 : type === "touge" ? 2 : 1
             };
             await upstashPipeline([
                 [
