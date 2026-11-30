@@ -19,6 +19,8 @@ const UPSTASH_REDIS_REST_URL =
     process.env.UPSTASH_REDIS_REST_URL;
 const UPSTASH_REDIS_REST_TOKEN =
     process.env.UPSTASH_REDIS_REST_TOKEN;
+const DISCORD_DASHBOARD_SECRET =
+    process.env.DISCORD_DASHBOARD_SECRET;
 // Remote operational configuration is edited manually in the Upstash Data
 // Browser. The server validates it, caches it, and exposes only the client-safe
 // subset through GET /config.
@@ -747,6 +749,28 @@ function publicChallenge(challenge) {
 function noStore(res) {
     res.set("Cache-Control", "no-store");
 }
+function requireDashboardAccess(req, res, next) {
+    const supplied = String(req.get("Authorization") || "");
+    const expected = DISCORD_DASHBOARD_SECRET
+        ? `Bearer ${DISCORD_DASHBOARD_SECRET}`
+        : "";
+    if (!expected) {
+        return res.status(503).json({
+            success: false,
+            error: "Dashboard access is not configured."
+        });
+    }
+    const suppliedBuffer = Buffer.from(supplied);
+    const expectedBuffer = Buffer.from(expected);
+    if (suppliedBuffer.length !== expectedBuffer.length
+        || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+        return res.status(401).json({
+            success: false,
+            error: "Unauthorized."
+        });
+    }
+    return next();
+}
 async function requireLinkedIdentity(req, res, next) {
     const acGuid = normalizeAcGuid(
         req.body?.ac_guid || req.query?.ac_guid
@@ -1436,6 +1460,100 @@ app.get(
         }
     }
 );
+// Protected read-only dashboard endpoint. This reports MyDragyPro in-game
+// presence from active game-client heartbeats, not Discord online status.
+app.get(
+    "/discord/presence",
+    requireDashboardAccess,
+    async (_req, res) => {
+        noStore(res);
+        try {
+            const config = await getOnlineConfig();
+            if (serviceUnavailable(config)
+                || config.features.online_presence !== true) {
+                return onlineUnavailableResponse(res, config, "Online presence");
+            }
+            const now = nowUnixSeconds();
+            const cutoff = now - config.network.presence_ttl_seconds;
+            const [, indexedIds] = await upstashPipeline([
+                ["ZREMRANGEBYSCORE", PRESENCE_INDEX_KEY, 0, cutoff],
+                [
+                    "ZREVRANGEBYSCORE",
+                    PRESENCE_INDEX_KEY,
+                    now,
+                    cutoff,
+                    "LIMIT",
+                    0,
+                    config.limits.max_visible_players
+                ]
+            ]);
+            const playerIds = Array.isArray(indexedIds)
+                ? indexedIds.map((value) => normalizeAcGuid(value)).filter(Boolean)
+                : [];
+            let storedRecords = [];
+            if (playerIds.length > 0) {
+                storedRecords = await upstashCommand(
+                    "MGET",
+                    ...playerIds.map((playerId) => presenceKeyForAcGuid(playerId))
+                );
+                if (!Array.isArray(storedRecords)) storedRecords = [];
+            }
+            const players = [];
+            for (let index = 0; index < playerIds.length; index += 1) {
+                const storedValue = storedRecords[index];
+                if (!storedValue) continue;
+                try {
+                    const record = typeof storedValue === "string"
+                        ? JSON.parse(storedValue)
+                        : storedValue;
+                    const updatedAt = Number(record?.updated_at) || 0;
+                    const ageSeconds = Math.max(0, now - updatedAt);
+                    if (!updatedAt || ageSeconds > config.network.presence_ttl_seconds) continue;
+                    players.push({
+                        driver_name: cleanText(record?.driver_name, 100) || "Driver",
+                        car_id: cleanText(record?.car_id, 100),
+                        car_name: cleanText(record?.car_name, 150),
+                        session_type: cleanSessionType(record?.session_type),
+                        mode: cleanText(record?.mode, 40),
+                        availability: cleanAvailability(record?.availability),
+                        challenge_access: cleanChallengeAccess(record?.challenge_access),
+                        can_challenge: record?.can_challenge === true,
+                        app_version: cleanText(record?.app_version, 30),
+                        updated_at: updatedAt,
+                        age_seconds: ageSeconds
+                    });
+                } catch {
+                    console.warn("[DASHBOARD] Invalid presence record skipped:", playerIds[index]);
+                }
+            }
+            const multiplayer = players.filter((player) => player.session_type === "multiplayer").length;
+            return res.status(200).json({
+                success: true,
+                source: "mydragypro_game_heartbeat",
+                server_time: now,
+                heartbeat_seconds: config.network.presence_heartbeat_seconds,
+                ttl_seconds: config.network.presence_ttl_seconds,
+                refresh_after_seconds: config.network.players_refresh_seconds,
+                count: players.length,
+                multiplayer_count: multiplayer,
+                singleplayer_count: players.length - multiplayer,
+                players
+            });
+        } catch (error) {
+            console.error(
+                "[DASHBOARD] Presence lookup failed:",
+                error.response?.status || error.message,
+                error.response?.data || ""
+            );
+            return res.status(503).json({
+                success: false,
+                players: [],
+                error: "Online presence is temporarily unavailable."
+            });
+        }
+    }
+);
+
 app.post(
     "/presence/offline",
     requireLinkedIdentity,
