@@ -161,6 +161,8 @@ const PRESENCE_INDEX_KEY =
 // submitted here.
 const CHALLENGE_KEY_PREFIX =
     "mydragypro:challenge:";
+const CHALLENGE_INDEX_KEY =
+    "mydragypro:challenge:index";
 const CHALLENGE_INBOX_PREFIX =
     "mydragypro:challenge-inbox:";
 const CHALLENGE_OUTBOX_PREFIX =
@@ -1508,6 +1510,57 @@ app.get(
         }
     }
 );
+function dashboardChallenge(challenge) {
+    if (!challenge || typeof challenge !== "object") return null;
+    const type = cleanChallengeType(challenge.type);
+    if (!type) return null;
+    let winnerName = "";
+    let loserName = "";
+    let winnerPlayerId = cleanText(challenge.winner_player_id, 100);
+    let loserPlayerId = cleanText(challenge.loser_player_id, 100);
+    if (type === "beat_my_time" && challenge.beaten === true) {
+        winnerPlayerId ||= cleanText(challenge.to_player_id, 100);
+        loserPlayerId ||= cleanText(challenge.from_player_id, 100);
+    }
+    if (winnerPlayerId === challenge.from_player_id) winnerName = cleanText(challenge.from_driver_name, 100);
+    if (winnerPlayerId === challenge.to_player_id) winnerName = cleanText(challenge.to_driver_name, 100);
+    if (loserPlayerId === challenge.from_player_id) loserName = cleanText(challenge.from_driver_name, 100);
+    if (loserPlayerId === challenge.to_player_id) loserName = cleanText(challenge.to_driver_name, 100);
+    const targetMs = Number(challenge.target_ms) || 0;
+    const bestMs = Number(challenge.best_ms) || 0;
+    return {
+        id: cleanText(challenge.id, 64),
+        type,
+        status: cleanText(challenge.status, 20),
+        from_driver_name: cleanText(challenge.from_driver_name, 100) || "Driver",
+        to_driver_name: cleanText(challenge.to_driver_name, 100) || "Driver",
+        from_car_id: cleanText(challenge.from_car_id, 100),
+        to_car_id: cleanText(challenge.to_car_id, 100),
+        mode_label: cleanText(challenge.mode_label, 120),
+        created_at: Number(challenge.created_at) || 0,
+        accepted_at: Number(challenge.accepted_at) || 0,
+        completed_at: Number(challenge.completed_at) || 0,
+        terminal_at: Number(challenge.terminal_at) || 0,
+        expires_at: Number(challenge.expires_at) || 0,
+        target_ms: targetMs,
+        best_ms: bestMs,
+        attempts: Number(challenge.attempts) || 0,
+        beaten: challenge.beaten === true,
+        winner_name: winnerName,
+        loser_name: loserName,
+        winner_role: cleanText(challenge.winner_role, 20),
+        result_reason: cleanText(challenge.result_reason, 80) || (type === "beat_my_time" && challenge.beaten === true ? "target_beaten" : ""),
+        result_elapsed_ms: Number(challenge.result_elapsed_ms) || (type === "beat_my_time" ? bestMs : 0),
+        result_delta_ms: Number(challenge.result_delta_ms) || (type === "beat_my_time" && targetMs > bestMs ? targetMs - bestMs : 0),
+        difficulty: type === "touge" ? cleanTougeDifficulty(challenge.difficulty) : "",
+        gap_limit_m: Number(challenge.gap_limit_m) || 0,
+        grace_seconds: Number(challenge.grace_seconds) || 0,
+        final_gap_m: Number(challenge.final_gap_m) || 0,
+        min_gap_m: Number(challenge.min_gap_m) || 0,
+        max_gap_m: Number(challenge.max_gap_m) || 0
+    };
+}
+
 // Protected read-only dashboard endpoint. This reports MyDragyPro in-game
 // presence from active game-client heartbeats, not Discord online status.
 app.get(
@@ -1575,7 +1628,35 @@ app.get(
                 }
             }
             const multiplayer = players.filter((player) => player.session_type === "multiplayer").length;
-            return res.status(200).json({
+            const retentionSeconds = Math.min(config.challenges.ttl_seconds, config.experience.results_retention_seconds);
+        const challengeCutoff = now - retentionSeconds;
+        const [, challengeIdsRaw] = await upstashPipeline([
+            ["ZREMRANGEBYSCORE", CHALLENGE_INDEX_KEY, 0, challengeCutoff - 1],
+            ["ZREVRANGEBYSCORE", CHALLENGE_INDEX_KEY, now, challengeCutoff, "LIMIT", 0, 50]
+        ]);
+        const challengeIds = Array.isArray(challengeIdsRaw)
+            ? challengeIdsRaw.map((value) => cleanText(value, 64)).filter((value) => /^[a-f0-9]{32}$/.test(value))
+            : [];
+        let challengeRecords = [];
+        if (challengeIds.length > 0) {
+            challengeRecords = await upstashPipeline(challengeIds.map((id) => ["GET", challengeKey(id)]));
+        }
+        const challenges = [];
+        const results = [];
+        for (let index = 0; index < challengeIds.length; index += 1) {
+            try {
+                const parsed = parseStoredJson(challengeRecords[index], "challenge record");
+                const item = dashboardChallenge(parsed);
+                if (!item) continue;
+                if (["pending", "accepted"].includes(item.status) && item.expires_at > now) challenges.push(item);
+                else if (["completed", "forfeited"].includes(item.status)) results.push(item);
+            } catch {
+                console.warn("[DASHBOARD] Invalid challenge record skipped:", challengeIds[index]);
+            }
+        }
+        challenges.sort((a, b) => b.created_at - a.created_at);
+        results.sort((a, b) => (b.terminal_at || b.completed_at) - (a.terminal_at || a.completed_at));
+        return res.status(200).json({
                 success: true,
                 source: "mydragypro_game_heartbeat",
                 server_time: now,
@@ -1585,8 +1666,12 @@ app.get(
                 count: players.length,
                 multiplayer_count: multiplayer,
                 singleplayer_count: players.length - multiplayer,
-                players
-            });
+                challenge_count: challenges.length,
+            result_count: results.length,
+            players,
+            challenges: challenges.slice(0, 5),
+            results: results.slice(0, 5)
+        });
         } catch (error) {
             console.error(
                 "[DASHBOARD] Presence lookup failed:",
@@ -1871,7 +1956,8 @@ app.post(
                     "EX",
                     challengeTtl
                 ],
-                ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
+                ["ZADD", CHALLENGE_INDEX_KEY, now, challengeId],
+        ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
                 ["ZADD", challengeOutboxKey(fromPlayerId), expiresAt, challengeId],
                 ["EXPIRE", challengeInboxKey(toPlayerId), challengeTtl],
                 ["EXPIRE", challengeOutboxKey(fromPlayerId), challengeTtl],
