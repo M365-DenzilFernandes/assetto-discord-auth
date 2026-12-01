@@ -6,7 +6,8 @@ import {
     liveRaceSyncKey
 } from "./live-race-sync.mjs";
 const app = express();
-app.use(express.json({ limit: "8kb" }));
+const RUN_MAX_BODY_KB = Math.max(8, Math.min(64, Number(process.env.RUN_MAX_BODY_KB) || 32));
+app.use(express.json({ limit: `${RUN_MAX_BODY_KB}kb` }));
 // =========================================================
 // Environment configuration
 // =========================================================
@@ -2464,6 +2465,534 @@ app.post(
         }
     }
 );
+// =========================================================
+// Persistent run storage and durable Discord outbox
+// =========================================================
+const RUN_KEY_PREFIX = "mydragypro:run:";
+const RUN_GRAPH_KEY_PREFIX = "mydragypro:run-graph:";
+const RUN_OUTBOX_KEY_PREFIX = "mydragypro:discord:outbox:";
+const RUN_ALL_INDEX_KEY = "mydragypro:runs:all";
+const RUN_PLAYER_INDEX_PREFIX = "mydragypro:runs:player:";
+const RUN_KIND_INDEX_PREFIX = "mydragypro:runs:kind:";
+const RUN_TELEPORT_INDEX_PREFIX = "mydragypro:runs:teleport:";
+const RUN_LEADERBOARD_PREFIX = "mydragypro:leaderboard:";
+const RUN_PENDING_INDEX_KEY = "mydragypro:discord:pending";
+const RUN_PROCESSING_INDEX_KEY = "mydragypro:discord:processing";
+const RUN_FAILED_INDEX_KEY = "mydragypro:discord:failed";
+const RUN_RATE_KEY_PREFIX = "mydragypro:runs:rate:";
+
+const RUN_STORAGE_ENABLED = /^(1|true|yes|on)$/i.test(String(process.env.RUN_STORAGE_ENABLED || "false"));
+const RUN_SCHEMA_VERSION = Math.max(1, Math.min(10, Number(process.env.RUN_SCHEMA_VERSION) || 1));
+const RUN_GRAPH_TTL_SECONDS = Math.max(60, Math.min(604800, Number(process.env.RUN_GRAPH_TTL_SECONDS) || 250560));
+const RUN_PENDING_RETENTION_DAYS = Math.max(1, Math.min(30, Number(process.env.RUN_PENDING_RETENTION_DAYS) || 7));
+const RUN_DISCORD_MODE = ["disabled", "audit", "fallback", "bot"].includes(String(process.env.RUN_DISCORD_MODE || "disabled").toLowerCase())
+    ? String(process.env.RUN_DISCORD_MODE || "disabled").toLowerCase()
+    : "disabled";
+const RUN_FALLBACK_GRACE_SECONDS = Math.max(15, Math.min(3600, Number(process.env.RUN_FALLBACK_GRACE_SECONDS) || 120));
+const RUN_QUEUE_MAX_ATTEMPTS = Math.max(1, Math.min(50, Number(process.env.RUN_QUEUE_MAX_ATTEMPTS) || 10));
+const RUN_BOT_API_KEY = process.env.RUN_BOT_API_KEY || DISCORD_DASHBOARD_SECRET || "";
+const RUN_ACCEPTED_TYPES = new Set(["60-130", "100-150", "100-200", "200-250", "1320", "2640", "teleport"]);
+const RUN_FORBIDDEN_GRAPH_FIELDS = new Set([
+    "graphSm", "gGraphSm", "slopeGraphSm", "graphData", "gGraphData",
+    "slopeGraphData", "telemetry", "chart", "chart_config", "graph_payload"
+]);
+
+function runKey(runId) { return `${RUN_KEY_PREFIX}${runId}`; }
+function runGraphKey(runId) { return `${RUN_GRAPH_KEY_PREFIX}${runId}`; }
+function runOutboxKey(runId) { return `${RUN_OUTBOX_KEY_PREFIX}${runId}`; }
+function runPlayerIndexKey(playerKey) { return `${RUN_PLAYER_INDEX_PREFIX}${playerKey}`; }
+function runKindIndexKey(kind) { return `${RUN_KIND_INDEX_PREFIX}${kind}`; }
+function runLeaderboardKey(kind) { return `${RUN_LEADERBOARD_PREFIX}${kind}`; }
+function runTeleportIndexKey(routeKey) { return `${RUN_TELEPORT_INDEX_PREFIX}${routeKey}`; }
+function isPlainObject(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
+function runDigest(value) { return crypto.createHash("sha256").update(String(value || "")).digest("hex"); }
+function finiteRunNumber(value, name, minimum, maximum, optional = false) {
+    if ((value === undefined || value === null || value === "") && optional) return null;
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < minimum || parsed > maximum) {
+        throw new Error(`${name} is outside the accepted range.`);
+    }
+    return parsed;
+}
+function runBoolean(value, fallback = false) { return typeof value === "boolean" ? value : fallback; }
+function cleanRunId(value) {
+    const runId = String(value || "").trim();
+    return /^[A-Za-z0-9_-]{16,80}$/.test(runId) ? runId : "";
+}
+function cleanRunType(value) {
+    const kind = cleanText(value, 30).toLowerCase();
+    return RUN_ACCEPTED_TYPES.has(kind) ? kind : "";
+}
+function cleanRunObjectText(value, maximum = 120) { return cleanText(value, maximum); }
+function rejectGraphPayload(value, path = "run", depth = 0) {
+    if (depth > 6 || value === null || value === undefined) return;
+    if (Array.isArray(value)) {
+        if (value.length > 128) throw new Error(`${path} contains an oversized collection.`);
+        value.forEach((item, index) => rejectGraphPayload(item, `${path}[${index}]`, depth + 1));
+        return;
+    }
+    if (!isPlainObject(value)) return;
+    for (const [key, item] of Object.entries(value)) {
+        if (RUN_FORBIDDEN_GRAPH_FIELDS.has(key)) {
+            throw new Error("Graph telemetry is not accepted by the permanent run endpoint.");
+        }
+        rejectGraphPayload(item, `${path}.${key}`, depth + 1);
+    }
+}
+function normalizeRunSplits(value) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.length > 48) throw new Error("splits must be an array with at most 48 entries.");
+    return value.map((entry, index) => {
+        if (!isPlainObject(entry)) throw new Error(`splits[${index}] is invalid.`);
+        const name = cleanRunObjectText(entry.name, 40);
+        if (!name) throw new Error(`splits[${index}].name is required.`);
+        return {
+            name,
+            time_s: finiteRunNumber(entry.time_s, `splits[${index}].time_s`, 0, 3600),
+            trap_mph: finiteRunNumber(entry.trap_mph, `splits[${index}].trap_mph`, 0, 500, true)
+        };
+    });
+}
+function normalizeTeleportSection(value) {
+    if (value === undefined || value === null) return null;
+    if (!isPlainObject(value)) throw new Error("teleport must be an object.");
+    const startPoint = cleanRunObjectText(value.start_point, 100);
+    const endPoint = cleanRunObjectText(value.end_point, 100);
+    if (!startPoint || !endPoint) throw new Error("Teleport start and end points are required.");
+    const routeKey = runDigest(`${startPoint.toLowerCase()}\n${endPoint.toLowerCase()}`).slice(0, 32);
+    return {
+        start_group: cleanRunObjectText(value.start_group, 80),
+        start_point: startPoint,
+        start_index: finiteRunNumber(value.start_index, "teleport.start_index", -1000000, 1000000, true),
+        end_group: cleanRunObjectText(value.end_group, 80),
+        end_point: endPoint,
+        end_index: finiteRunNumber(value.end_index, "teleport.end_index", -1000000, 1000000, true),
+        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} → ${endPoint}`,
+        loop_id: cleanRunObjectText(value.loop_id, 80),
+        leg_number: finiteRunNumber(value.leg_number, "teleport.leg_number", 0, 10000, true),
+        personal_best: runBoolean(value.personal_best),
+        personal_best_delta_s: finiteRunNumber(value.personal_best_delta_s, "teleport.personal_best_delta_s", -3600, 3600, true),
+        route_key: routeKey
+    };
+}
+function normalizeRunSubmission(body, identity) {
+    const source = isPlainObject(body?.run) ? body.run : null;
+    if (!source) throw new Error("run must be an object.");
+    rejectGraphPayload(source);
+    const allowed = new Set([
+        "schema_version", "run_id", "created_at_client", "driver", "app_version", "run_type",
+        "elapsed_time_s", "distance_m", "slope_pct", "elevation_delta_m", "unit_system",
+        "splits", "car", "track", "server", "session", "integrity", "validity",
+        "verification_level", "leaderboard_eligible", "discord", "teleport", "sponsored_track"
+    ]);
+    for (const key of Object.keys(source)) {
+        if (!allowed.has(key)) throw new Error(`Unexpected run field: ${key}`);
+    }
+    const runId = cleanRunId(source.run_id);
+    if (!runId) throw new Error("run_id is invalid.");
+    const runType = cleanRunType(source.run_type);
+    if (!runType) throw new Error("run_type is invalid.");
+    const driver = isPlainObject(source.driver) ? source.driver : {};
+    const car = isPlainObject(source.car) ? source.car : {};
+    const track = isPlainObject(source.track) ? source.track : {};
+    const server = isPlainObject(source.server) ? source.server : {};
+    const session = isPlainObject(source.session) ? source.session : {};
+    const integrity = isPlainObject(source.integrity) ? source.integrity : {};
+    const validity = isPlainObject(source.validity) ? source.validity : {};
+    const discord = isPlainObject(source.discord) ? source.discord : {};
+    const teleport = runType === "teleport" ? normalizeTeleportSection(source.teleport) : null;
+    if (runType === "teleport" && !teleport) throw new Error("teleport metadata is required for Teleport runs.");
+    const online = runBoolean(session.online);
+    const integrityOk = runBoolean(integrity.self_hash_ok);
+    const slope = finiteRunNumber(source.slope_pct, "slope_pct", -100, 100, true);
+    const clientValid = runBoolean(validity.valid, true);
+    const valid = runType === "teleport" ? clientValid : clientValid && (slope === null || slope >= -1.0);
+    const verificationLevel = online
+        ? (integrityOk ? "online_integrity" : "online_unverified")
+        : "offline";
+    const createdAtServer = nowUnixSeconds();
+    const createdAtClient = Math.round(finiteRunNumber(source.created_at_client, "created_at_client", 1, 4102444800));
+    const playerKey = runDigest(identity.acGuid);
+    const discordRequested = runBoolean(discord.requested);
+    const record = {
+        schema_version: RUN_SCHEMA_VERSION,
+        run_id: runId,
+        created_at_client: createdAtClient,
+        created_at_server: createdAtServer,
+        player_key: playerKey,
+        discord_id: identity.discordId,
+        driver: {
+            display_name: cleanRunObjectText(driver.display_name, 100) || "Driver",
+            country: cleanRunObjectText(driver.country, 12),
+            role: cleanRunObjectText(driver.role, 30) || "Guest",
+            pro: runBoolean(driver.pro),
+            entitlement_source: "client"
+        },
+        app_version: cleanRunObjectText(source.app_version, 30),
+        run_type: runType,
+        elapsed_time_s: finiteRunNumber(source.elapsed_time_s, "elapsed_time_s", 0.001, 3600),
+        distance_m: finiteRunNumber(source.distance_m, "distance_m", 0, 10000000, true),
+        slope_pct: slope,
+        elevation_delta_m: finiteRunNumber(source.elevation_delta_m, "elevation_delta_m", -100000, 100000, true),
+        unit_system: source.unit_system === "metric" ? "metric" : "imperial",
+        splits: normalizeRunSplits(source.splits),
+        car: {
+            id: cleanRunObjectText(car.id, 120),
+            display_name: cleanRunObjectText(car.display_name, 160) || "Unknown"
+        },
+        track: {
+            id: cleanRunObjectText(track.id, 200),
+            configuration: cleanRunObjectText(track.configuration, 120),
+            display_name: cleanRunObjectText(track.display_name, 200) || "Unknown"
+        },
+        server: {
+            id: cleanRunObjectText(server.id, 200),
+            display_name: cleanRunObjectText(server.display_name, 200) || (online ? "Unknown" : "N/A (Offline)")
+        },
+        session: { online },
+        integrity: {
+            self_hash_ok: integrityOk,
+            update_level: cleanRunObjectText(integrity.update_level, 20) || "unknown"
+        },
+        validity: {
+            valid,
+            reason: valid ? "" : (cleanRunObjectText(validity.reason, 160) || "Run did not pass validation")
+        },
+        verification_level: verificationLevel,
+        leaderboard_eligible: valid && online && integrityOk && runBoolean(source.leaderboard_eligible, true),
+        discord: {
+            requested: discordRequested,
+            post_type: runType === "teleport" ? "teleport" : "timing",
+            target: runType === "teleport" ? "teleport" : "run",
+            direct_webhook_enabled: runBoolean(discord.direct_webhook_enabled)
+        },
+        teleport,
+        sponsored_track: runBoolean(source.sponsored_track)
+    };
+    return record;
+}
+
+const STORE_RUN_SCRIPT = String.raw`
+local run_key = KEYS[1]
+if redis.call('EXISTS', run_key) == 1 then return 0 end
+redis.call('SET', run_key, ARGV[1])
+redis.call('ZADD', KEYS[2], ARGV[2], ARGV[3])
+redis.call('ZADD', KEYS[3], ARGV[2], ARGV[3])
+redis.call('ZADD', KEYS[4], ARGV[2], ARGV[3])
+if KEYS[5] ~= '' and ARGV[4] ~= '' then redis.call('ZADD', KEYS[5], ARGV[5], ARGV[3]) end
+if KEYS[6] ~= '' then redis.call('ZADD', KEYS[6], ARGV[2], ARGV[3]) end
+redis.call('SET', KEYS[7], ARGV[6])
+if ARGV[7] == '1' then redis.call('ZADD', KEYS[8], ARGV[8], ARGV[3]) end
+return 1
+`;
+
+const CLAIM_RUN_SCRIPT = String.raw`
+if not redis.call('ZSCORE', KEYS[1], ARGV[1]) then return '' end
+local raw = redis.call('GET', KEYS[2])
+if not raw then redis.call('ZREM', KEYS[1], ARGV[1]); return '' end
+local item = cjson.decode(raw)
+if item.state == 'posted' or item.state == 'posted_by_webhook' or item.state == 'stored_only' or item.state == 'failed' then
+  redis.call('ZREM', KEYS[1], ARGV[1]); return ''
+end
+if tonumber(item.attempts or 0) >= tonumber(ARGV[5]) then
+  item.state = 'failed'; item.last_error = 'maximum attempts exceeded'; item.updated_at = tonumber(ARGV[2])
+  redis.call('SET', KEYS[2], cjson.encode(item)); redis.call('ZREM', KEYS[1], ARGV[1]); redis.call('ZADD', KEYS[4], ARGV[2], ARGV[1]); return ''
+end
+redis.call('ZREM', KEYS[1], ARGV[1])
+item.state = 'processing'; item.attempts = tonumber(item.attempts or 0) + 1; item.lease_token = ARGV[3]
+item.lease_expires_at = tonumber(ARGV[4]); item.worker_id = ARGV[6]; item.updated_at = tonumber(ARGV[2])
+local encoded = cjson.encode(item)
+redis.call('SET', KEYS[2], encoded); redis.call('ZADD', KEYS[3], ARGV[4], ARGV[1])
+return encoded
+`;
+
+const RECOVER_RUN_SCRIPT = String.raw`
+local raw = redis.call('GET', KEYS[2])
+redis.call('ZREM', KEYS[1], ARGV[1])
+if not raw then return 0 end
+local item = cjson.decode(raw)
+if item.state ~= 'processing' or tonumber(item.lease_expires_at or 0) > tonumber(ARGV[2]) then return 0 end
+item.state = 'pending'; item.lease_token = ''; item.lease_expires_at = 0; item.worker_id = ''; item.updated_at = tonumber(ARGV[2])
+redis.call('SET', KEYS[2], cjson.encode(item)); redis.call('ZADD', KEYS[3], ARGV[2], ARGV[1]); return 1
+`;
+
+const COMPLETE_RUN_SCRIPT = String.raw`
+local raw = redis.call('GET', KEYS[1])
+if not raw then return -1 end
+local item = cjson.decode(raw)
+if item.state == 'posted' then return 0 end
+if item.state ~= 'processing' or tostring(item.lease_token or '') ~= ARGV[2] then return -2 end
+item.state = 'posted'; item.discord_message_id = ARGV[3]; item.discord_channel_id = ARGV[4]
+item.posted_at = tonumber(ARGV[5]); item.updated_at = tonumber(ARGV[5]); item.lease_token = ''; item.lease_expires_at = 0; item.worker_id = ''
+redis.call('SET', KEYS[1], cjson.encode(item)); redis.call('ZREM', KEYS[2], ARGV[1]); redis.call('ZREM', KEYS[3], ARGV[1]); return 1
+`;
+
+const FAIL_RUN_SCRIPT = String.raw`
+local raw = redis.call('GET', KEYS[1])
+if not raw then return -1 end
+local item = cjson.decode(raw)
+if item.state == 'posted' then return 0 end
+if item.state ~= 'processing' or tostring(item.lease_token or '') ~= ARGV[2] then return -2 end
+item.last_error = ARGV[3]; item.updated_at = tonumber(ARGV[4]); item.lease_token = ''; item.lease_expires_at = 0; item.worker_id = ''
+redis.call('ZREM', KEYS[2], ARGV[1])
+if ARGV[5] == '1' and tonumber(item.attempts or 0) < tonumber(ARGV[7]) then
+  item.state = 'pending'; redis.call('SET', KEYS[1], cjson.encode(item)); redis.call('ZADD', KEYS[3], ARGV[6], ARGV[1]); return 1
+end
+item.state = 'failed'; redis.call('SET', KEYS[1], cjson.encode(item)); redis.call('ZADD', KEYS[4], ARGV[4], ARGV[1]); return 2
+`;
+
+function requireRunStorage(req, res, next) {
+    if (!RUN_STORAGE_ENABLED) return res.status(503).json({ success: false, disabled: true, error: "Run storage is disabled." });
+    return next();
+}
+function requireRunBotAccess(req, res, next) {
+    const supplied = String(req.get("Authorization") || "");
+    const expected = RUN_BOT_API_KEY ? `Bearer ${RUN_BOT_API_KEY}` : "";
+    if (!expected) return res.status(503).json({ success: false, error: "Run bot access is not configured." });
+    const suppliedBuffer = Buffer.from(supplied);
+    const expectedBuffer = Buffer.from(expected);
+    if (suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+        return res.status(401).json({ success: false, error: "Unauthorized." });
+    }
+    return next();
+}
+async function checkRunRateLimit(playerKey) {
+    const key = `${RUN_RATE_KEY_PREFIX}${playerKey}`;
+    const [count] = await upstashPipeline([["INCR", key], ["EXPIRE", key, 60]]);
+    return Number(count) <= 120;
+}
+async function loadRunBundle(runId) {
+    const [runRaw, graphRaw, outboxRaw] = await upstashPipeline([
+        ["GET", runKey(runId)], ["GET", runGraphKey(runId)], ["GET", runOutboxKey(runId)]
+    ]);
+    return {
+        run: parseStoredJson(runRaw, "run"),
+        graph: parseStoredJson(graphRaw, "run graph"),
+        outbox: parseStoredJson(outboxRaw, "run outbox")
+    };
+}
+async function recoverExpiredRunClaims(limit = 100) {
+    const now = nowUnixSeconds();
+    const ids = await upstashCommand("ZRANGEBYSCORE", RUN_PROCESSING_INDEX_KEY, "-inf", now, "LIMIT", 0, Math.max(1, Math.min(500, limit)));
+    let recovered = 0;
+    for (const runId of Array.isArray(ids) ? ids : []) {
+        recovered += Number(await upstashCommand("EVAL", RECOVER_RUN_SCRIPT, 3,
+            RUN_PROCESSING_INDEX_KEY, runOutboxKey(runId), RUN_PENDING_INDEX_KEY,
+            runId, now)) || 0;
+    }
+    return recovered;
+}
+function approvedQuickChartUrl(value) {
+    try {
+        const url = new URL(String(value || ""));
+        if (url.protocol !== "https:") return "";
+        if (!["quickchart.io", "www.quickchart.io"].includes(url.hostname.toLowerCase())) return "";
+        if (!url.pathname.startsWith("/chart/render/")) return "";
+        return url.toString().slice(0, 2048);
+    } catch { return ""; }
+}
+
+app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => {
+    noStore(res);
+    try {
+        if (req.body?.developer_preview === true) return res.status(422).json({ success: false, error: "Developer preview runs are not stored." });
+        const record = normalizeRunSubmission(req.body, req.mdpIdentity);
+        if (!await checkRunRateLimit(record.player_key)) return res.status(429).json({ success: false, retryable: true, retry_after_seconds: 60, error: "Run submission rate limit reached." });
+        const outboxRequested = record.discord.requested === true;
+        const queueEnabled = outboxRequested && RUN_DISCORD_MODE !== "disabled";
+        const dueAt = record.created_at_server + (RUN_DISCORD_MODE === "fallback" ? RUN_FALLBACK_GRACE_SECONDS : 0);
+        const outbox = {
+            schema_version: 1, run_id: record.run_id,
+            state: queueEnabled ? "pending" : "stored_only",
+            requested: outboxRequested, post_type: record.discord.post_type, target: record.discord.target,
+            mode_at_creation: RUN_DISCORD_MODE, attempts: 0, created_at: record.created_at_server,
+            updated_at: record.created_at_server, next_attempt_at: queueEnabled ? dueAt : 0,
+            webhook_status: record.discord.direct_webhook_enabled ? "awaiting" : "not_requested",
+            lease_token: "", lease_expires_at: 0, worker_id: "", last_error: "",
+            discord_message_id: "", discord_channel_id: ""
+        };
+        const teleportKey = record.teleport?.route_key ? runTeleportIndexKey(record.teleport.route_key) : "";
+        const leaderboardKey = record.leaderboard_eligible ? runLeaderboardKey(record.run_type) : "";
+        const created = Number(await upstashCommand("EVAL", STORE_RUN_SCRIPT, 8,
+            runKey(record.run_id), RUN_ALL_INDEX_KEY, runPlayerIndexKey(record.player_key), runKindIndexKey(record.run_type),
+            leaderboardKey, teleportKey, runOutboxKey(record.run_id), RUN_PENDING_INDEX_KEY,
+            JSON.stringify(record), record.created_at_server, record.run_id,
+            record.leaderboard_eligible ? "1" : "", record.elapsed_time_s,
+            JSON.stringify(outbox), queueEnabled ? "1" : "0", dueAt)) === 1;
+        return res.status(created ? 201 : 200).json({ success: true, status: created ? "stored" : "already_stored", run_id: record.run_id, server_time: nowUnixSeconds() });
+    } catch (error) {
+        const validation = !error.response && /invalid|required|accepted|outside|Unexpected|oversized|Graph telemetry|splits|teleport/i.test(String(error.message));
+        console.error("[RUNS] Submission failed:", error.response?.status || error.message);
+        return res.status(validation ? 400 : 503).json({ success: false, retryable: !validation, error: validation ? error.message : "The run could not be stored." });
+    }
+});
+
+app.put("/runs/:runId/graph", requireRunStorage, requireLinkedIdentity, async (req, res) => {
+    noStore(res);
+    try {
+        const runId = cleanRunId(req.params.runId);
+        const graphUrl = approvedQuickChartUrl(req.body?.graph_url);
+        if (!runId || !graphUrl) return res.status(400).json({ success: false, error: "Invalid run ID or QuickChart URL." });
+        const record = parseStoredJson(await upstashCommand("GET", runKey(runId)), "run");
+        if (!record) return res.status(404).json({ success: false, retryable: true, error: "Run not found." });
+        if (record.player_key !== runDigest(req.mdpIdentity.acGuid)) return res.status(403).json({ success: false, error: "Run ownership mismatch." });
+        const graph = { schema_version: 1, run_id: runId, url: graphUrl, stored_at: nowUnixSeconds(), expires_at: nowUnixSeconds() + RUN_GRAPH_TTL_SECONDS };
+        await upstashCommand("SET", runGraphKey(runId), JSON.stringify(graph), "EX", RUN_GRAPH_TTL_SECONDS);
+        return res.json({ success: true, status: "stored", run_id: runId, expires_at: graph.expires_at });
+    } catch (error) {
+        console.error("[RUNS] Graph attachment failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, retryable: true, error: "The graph URL could not be stored." });
+    }
+});
+
+app.post("/runs/:runId/webhook-status", requireRunStorage, requireLinkedIdentity, async (req, res) => {
+    noStore(res);
+    try {
+        const runId = cleanRunId(req.params.runId);
+        if (!runId) return res.status(400).json({ success: false, error: "Invalid run ID." });
+        const [runRaw, outboxRaw] = await upstashPipeline([["GET", runKey(runId)], ["GET", runOutboxKey(runId)]]);
+        const record = parseStoredJson(runRaw, "run");
+        const outbox = parseStoredJson(outboxRaw, "run outbox");
+        if (!record || !outbox) return res.status(404).json({ success: false, retryable: true, error: "Run not found." });
+        if (record.player_key !== runDigest(req.mdpIdentity.acGuid)) return res.status(403).json({ success: false, error: "Run ownership mismatch." });
+        const posted = req.body?.posted === true;
+        outbox.webhook_status = posted ? "posted" : "failed";
+        outbox.webhook_http_status = Math.max(0, Math.min(999, Number(req.body?.http_status) || 0));
+        outbox.webhook_updated_at = nowUnixSeconds();
+        outbox.updated_at = outbox.webhook_updated_at;
+        const commands = [["SET", runOutboxKey(runId), JSON.stringify(outbox)]];
+        if (posted) {
+            outbox.state = "posted_by_webhook";
+            commands[0] = ["SET", runOutboxKey(runId), JSON.stringify(outbox)];
+            commands.push(["ZREM", RUN_PENDING_INDEX_KEY, runId], ["ZREM", RUN_PROCESSING_INDEX_KEY, runId]);
+        } else if (outbox.requested && RUN_DISCORD_MODE !== "disabled" && outbox.state !== "processing") {
+            outbox.state = "pending";
+            outbox.next_attempt_at = nowUnixSeconds();
+            commands[0] = ["SET", runOutboxKey(runId), JSON.stringify(outbox)];
+            commands.push(["ZADD", RUN_PENDING_INDEX_KEY, outbox.next_attempt_at, runId]);
+        }
+        await upstashPipeline(commands);
+        return res.json({ success: true, run_id: runId, webhook_status: outbox.webhook_status, outbox_state: outbox.state });
+    } catch (error) {
+        console.error("[RUNS] Webhook status failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, retryable: true, error: "Webhook status could not be saved." });
+    }
+});
+
+app.get("/bot/runs/outbox/status", requireRunStorage, requireRunBotAccess, async (_req, res) => {
+    noStore(res);
+    try {
+        const [pending, processing, failed] = await upstashPipeline([
+            ["ZCARD", RUN_PENDING_INDEX_KEY], ["ZCARD", RUN_PROCESSING_INDEX_KEY], ["ZCARD", RUN_FAILED_INDEX_KEY]
+        ]);
+        return res.json({ success: true, mode: RUN_DISCORD_MODE, pending: Number(pending) || 0, processing: Number(processing) || 0, failed: Number(failed) || 0, server_time: nowUnixSeconds() });
+    } catch (error) {
+        return res.status(503).json({ success: false, error: "Outbox status is unavailable." });
+    }
+});
+
+app.post("/bot/runs/recover", requireRunStorage, requireRunBotAccess, async (req, res) => {
+    noStore(res);
+    try {
+        const recovered = await recoverExpiredRunClaims(Number(req.body?.limit) || 100);
+        return res.json({ success: true, recovered, server_time: nowUnixSeconds() });
+    } catch (error) {
+        console.error("[RUNS] Lease recovery failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, error: "Expired claims could not be recovered." });
+    }
+});
+
+app.post("/bot/runs/claim", requireRunStorage, requireRunBotAccess, async (req, res) => {
+    noStore(res);
+    try {
+        if (!new Set(["fallback", "bot"]).has(RUN_DISCORD_MODE)) {
+            const pending = Number(await upstashCommand("ZCARD", RUN_PENDING_INDEX_KEY)) || 0;
+            return res.json({ success: true, mode: RUN_DISCORD_MODE, audit_only: RUN_DISCORD_MODE === "audit", pending, items: [] });
+        }
+        const batchSize = Math.max(1, Math.min(20, Number(req.body?.batch_size) || 5));
+        const leaseSeconds = Math.max(30, Math.min(900, Number(req.body?.lease_seconds) || 120));
+        const workerId = cleanText(req.body?.worker_id, 80) || "discord-bot";
+        await recoverExpiredRunClaims(batchSize * 4);
+        const now = nowUnixSeconds();
+        const candidates = await upstashCommand("ZRANGEBYSCORE", RUN_PENDING_INDEX_KEY, "-inf", now, "LIMIT", 0, batchSize * 4);
+        const items = [];
+        for (const runId of Array.isArray(candidates) ? candidates : []) {
+            if (items.length >= batchSize) break;
+            const token = crypto.randomBytes(18).toString("hex");
+            const raw = await upstashCommand("EVAL", CLAIM_RUN_SCRIPT, 4,
+                RUN_PENDING_INDEX_KEY, runOutboxKey(runId), RUN_PROCESSING_INDEX_KEY, RUN_FAILED_INDEX_KEY,
+                runId, now, token, now + leaseSeconds, RUN_QUEUE_MAX_ATTEMPTS, workerId);
+            const outbox = parseStoredJson(raw, "claimed outbox");
+            if (!outbox) continue;
+            const bundle = await loadRunBundle(runId);
+            if (!bundle.run) {
+                await upstashCommand("EVAL", FAIL_RUN_SCRIPT, 4,
+                    runOutboxKey(runId), RUN_PROCESSING_INDEX_KEY, RUN_PENDING_INDEX_KEY, RUN_FAILED_INDEX_KEY,
+                    runId, token, "Permanent run record is missing", now, 0, now, RUN_QUEUE_MAX_ATTEMPTS);
+                continue;
+            }
+            items.push({ run: bundle.run, graph: bundle.graph, outbox });
+        }
+        return res.json({ success: true, mode: RUN_DISCORD_MODE, items, server_time: now });
+    } catch (error) {
+        console.error("[RUNS] Claim failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, error: "Discord work could not be claimed." });
+    }
+});
+
+app.get("/bot/runs/:runId", requireRunStorage, requireRunBotAccess, async (req, res) => {
+    noStore(res);
+    try {
+        const runId = cleanRunId(req.params.runId);
+        if (!runId) return res.status(400).json({ success: false, error: "Invalid run ID." });
+        const bundle = await loadRunBundle(runId);
+        if (!bundle.run) return res.status(404).json({ success: false, error: "Run not found." });
+        return res.json({ success: true, ...bundle });
+    } catch (error) {
+        return res.status(503).json({ success: false, error: "Run lookup is unavailable." });
+    }
+});
+
+app.post("/bot/runs/:runId/posted", requireRunStorage, requireRunBotAccess, async (req, res) => {
+    noStore(res);
+    try {
+        const runId = cleanRunId(req.params.runId);
+        const token = cleanText(req.body?.lease_token, 100);
+        const messageId = cleanText(req.body?.message_id, 40);
+        const channelId = cleanText(req.body?.channel_id, 40);
+        if (!runId || !token || !/^\d{5,40}$/.test(messageId) || !/^\d{5,40}$/.test(channelId)) return res.status(400).json({ success: false, error: "Invalid post confirmation." });
+        const result = Number(await upstashCommand("EVAL", COMPLETE_RUN_SCRIPT, 3,
+            runOutboxKey(runId), RUN_PROCESSING_INDEX_KEY, RUN_PENDING_INDEX_KEY,
+            runId, token, messageId, channelId, nowUnixSeconds()));
+        if (result === -1) return res.status(404).json({ success: false, error: "Outbox item not found." });
+        if (result === -2) return res.status(409).json({ success: false, error: "Processing lease does not match." });
+        return res.json({ success: true, status: result === 0 ? "already_posted" : "posted", run_id: runId });
+    } catch (error) {
+        return res.status(503).json({ success: false, error: "Post confirmation could not be saved." });
+    }
+});
+
+app.post("/bot/runs/:runId/failed", requireRunStorage, requireRunBotAccess, async (req, res) => {
+    noStore(res);
+    try {
+        const runId = cleanRunId(req.params.runId);
+        const token = cleanText(req.body?.lease_token, 100);
+        if (!runId || !token) return res.status(400).json({ success: false, error: "Invalid failure report." });
+        const recoverable = req.body?.recoverable !== false;
+        const retryAfter = Math.max(5, Math.min(3600, Number(req.body?.retry_after_seconds) || 60));
+        const now = nowUnixSeconds();
+        const result = Number(await upstashCommand("EVAL", FAIL_RUN_SCRIPT, 4,
+            runOutboxKey(runId), RUN_PROCESSING_INDEX_KEY, RUN_PENDING_INDEX_KEY, RUN_FAILED_INDEX_KEY,
+            runId, token, cleanText(req.body?.error, 300) || "Discord post failed", now,
+            recoverable ? 1 : 0, now + retryAfter, RUN_QUEUE_MAX_ATTEMPTS));
+        if (result === -1) return res.status(404).json({ success: false, error: "Outbox item not found." });
+        if (result === -2) return res.status(409).json({ success: false, error: "Processing lease does not match." });
+        return res.json({ success: true, status: result === 1 ? "retry_scheduled" : result === 2 ? "failed" : "already_posted", run_id: runId });
+    } catch (error) {
+        return res.status(503).json({ success: false, error: "Failure status could not be saved." });
+    }
+});
+
 // This endpoint is passive: it runs only when explicitly requested. It is not
 // used as a keep-alive and therefore does not prevent Render from sleeping.
 app.get("/health", async (req, res) => {
@@ -2486,7 +3015,12 @@ app.get("/health", async (req, res) => {
             challenge_ttl_seconds: config.challenges.ttl_seconds,
             maintenance: config.service.maintenance,
             online_enabled: config.service.online_enabled,
-            config_source: onlineConfigCache.source
+            config_source: onlineConfigCache.source,
+            run_storage: RUN_STORAGE_ENABLED ? "enabled" : "disabled",
+            run_discord_mode: RUN_DISCORD_MODE,
+            run_schema_version: RUN_SCHEMA_VERSION,
+            run_graph_ttl_seconds: RUN_GRAPH_TTL_SECONDS,
+            run_pending_retention_days: RUN_PENDING_RETENTION_DAYS
         });
     } catch (error) {
         console.error(
@@ -2612,7 +3146,7 @@ app.post(
                 embeds: [
                     {
                         title:
-                            "ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â New Sponsored Track Request",
+                            "🏁 New Sponsored Track Request",
                         color: 5763719,
                         fields: [
                             {
