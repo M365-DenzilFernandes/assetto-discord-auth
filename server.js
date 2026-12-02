@@ -1,6 +1,7 @@
 import express from "express";
 import axios from "axios";
 import crypto from "node:crypto";
+import path from "node:path";
 import {
     installLiveRaceSyncRoute,
     liveRaceSyncKey
@@ -2977,6 +2978,11 @@ app.post("/runs/:runId/webhook-status", requireRunStorage, requireLinkedIdentity
         console.error("[RUNS] Webhook status failed:", error.response?.status || error.message);
         return res.status(503).json({ success: false, retryable: true, error: "Webhook status could not be saved." });
     }
+});
+
+// MyDragyPro Live Runs dashboard.
+app.get("/runs", (req, res) => {
+    res.sendFile(path.resolve("runs.html"));
 });
 
 // Public, read-only API used by runs.html. Keep these routes separate from the
