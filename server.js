@@ -995,7 +995,7 @@ app.get("/login", (req, res) => {
 });
 function renderAuthPage({ success, title, message }) {
     const accent = success ? "#55d68b" : "#ff5c70";
-    const icon = success ? "✓" : "!";
+    const icon = success ? "âœ“" : "!";
     const status = success ? "Discord Connected" : "Connection Failed";
     return `<!DOCTYPE html>
 <html lang="en">
@@ -1777,7 +1777,7 @@ app.post(
             if (type === "live_race") {
                 if (liveRaceType === "roll") {
                     modeKey = "live:roll";
-                    modeLabel = "Live Roll • 50–120 km/h formation • Finish 200 km/h";
+                    modeLabel = "Live Roll â€¢ 50â€“120 km/h formation â€¢ Finish 200 km/h";
                     finishType = "speed_kmh";
                     finishValue = 200;
                 } else {
@@ -1789,7 +1789,7 @@ app.post(
                         });
                     }
                     modeKey = dragModeIndex === 2 ? "distance:1320" : "distance:2640";
-                    modeLabel = dragModeIndex === 2 ? "Live Drag • 1/4 Mile" : "Live Drag • 1/2 Mile";
+                    modeLabel = dragModeIndex === 2 ? "Live Drag â€¢ 1/4 Mile" : "Live Drag â€¢ 1/2 Mile";
                     finishType = "distance_m";
                     finishValue = dragModeIndex === 2 ? 402.336 : 804.672;
                 }
@@ -2567,7 +2567,7 @@ function normalizeTeleportSection(value) {
         end_group: cleanRunObjectText(value.end_group, 80),
         end_point: endPoint,
         end_index: finiteRunNumber(value.end_index, "teleport.end_index", -1000000, 1000000, true),
-        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} → ${endPoint}`,
+        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} â†’ ${endPoint}`,
         loop_id: cleanRunObjectText(value.loop_id, 80),
         leg_number: finiteRunNumber(value.leg_number, "teleport.leg_number", 0, 10000, true),
         personal_best: runBoolean(value.personal_best),
@@ -2792,6 +2792,106 @@ function approvedQuickChartUrl(value) {
     } catch { return ""; }
 }
 
+// Public run responses are intentionally built field-by-field. Do not return
+// the stored record directly: it also contains private linkage fields such as
+// player_key, discord_id, and Discord delivery preferences.
+function publicRunRecord(record) {
+    if (!isPlainObject(record)) return null;
+    const runId = cleanRunId(record.run_id);
+    const runType = cleanRunType(record.run_type);
+    if (!runId || !runType) return null;
+    const driver = isPlainObject(record.driver) ? record.driver : {};
+    const car = isPlainObject(record.car) ? record.car : {};
+    const track = isPlainObject(record.track) ? record.track : {};
+    const server = isPlainObject(record.server) ? record.server : {};
+    const session = isPlainObject(record.session) ? record.session : {};
+    const integrity = isPlainObject(record.integrity) ? record.integrity : {};
+    const validity = isPlainObject(record.validity) ? record.validity : {};
+    const teleport = isPlainObject(record.teleport) ? record.teleport : null;
+    const numberOrNull = (value) => {
+        if (value === null || value === undefined || value === "") return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+    };
+    const splits = Array.isArray(record.splits)
+        ? record.splits.slice(0, 48).map((split) => ({
+            name: cleanRunObjectText(split?.name, 40),
+            time_s: numberOrNull(split?.time_s),
+            trap_mph: numberOrNull(split?.trap_mph)
+        })).filter((split) => split.name && split.time_s !== null)
+        : [];
+    return {
+        schema_version: Number(record.schema_version) || 1,
+        run_id: runId,
+        created_at_client: numberOrNull(record.created_at_client),
+        created_at_server: numberOrNull(record.created_at_server),
+        driver: {
+            display_name: cleanRunObjectText(driver.display_name, 100) || "Driver",
+            country: cleanRunObjectText(driver.country, 12),
+            role: cleanRunObjectText(driver.role, 30) || "Guest",
+            pro: driver.pro === true
+        },
+        app_version: cleanRunObjectText(record.app_version, 30),
+        run_type: runType,
+        elapsed_time_s: numberOrNull(record.elapsed_time_s),
+        distance_m: numberOrNull(record.distance_m),
+        slope_pct: numberOrNull(record.slope_pct),
+        elevation_delta_m: numberOrNull(record.elevation_delta_m),
+        unit_system: record.unit_system === "metric" ? "metric" : "imperial",
+        splits,
+        car: {
+            display_name: cleanRunObjectText(car.display_name, 160) || "Unknown"
+        },
+        track: {
+            configuration: cleanRunObjectText(track.configuration, 120),
+            display_name: cleanRunObjectText(track.display_name, 200) || "Unknown"
+        },
+        server: {
+            display_name: cleanRunObjectText(server.display_name, 200) || "Unknown"
+        },
+        session: { online: session.online === true },
+        integrity: {
+            self_hash_ok: integrity.self_hash_ok === true,
+            update_level: cleanRunObjectText(integrity.update_level, 20) || "unknown"
+        },
+        validity: {
+            valid: validity.valid === true,
+            reason: validity.valid === true ? "" : cleanRunObjectText(validity.reason, 160)
+        },
+        verification_level: cleanRunObjectText(record.verification_level, 40) || "unverified",
+        leaderboard_eligible: record.leaderboard_eligible === true,
+        teleport: teleport ? {
+            start_group: cleanRunObjectText(teleport.start_group, 80),
+            start_point: cleanRunObjectText(teleport.start_point, 100),
+            end_group: cleanRunObjectText(teleport.end_group, 80),
+            end_point: cleanRunObjectText(teleport.end_point, 100),
+            route_name: cleanRunObjectText(teleport.route_name, 220),
+            loop_id: cleanRunObjectText(teleport.loop_id, 80),
+            leg_number: numberOrNull(teleport.leg_number),
+            personal_best: teleport.personal_best === true,
+            personal_best_delta_s: numberOrNull(teleport.personal_best_delta_s)
+        } : null,
+        sponsored_track: record.sponsored_track === true
+    };
+}
+function publicRunGraph(graph) {
+    if (!isPlainObject(graph)) return null;
+    const url = approvedQuickChartUrl(graph.url);
+    if (!url) return null;
+    return {
+        url,
+        expires_at: Number(graph.expires_at) || 0
+    };
+}
+function preparePublicRunResponse(_req, res, next) {
+    noStore(res);
+    // These routes contain only deliberately public fields and may be read by
+    // runs.html when it is hosted separately from the Render service.
+    res.set("Access-Control-Allow-Origin", "*");
+    res.set("X-Content-Type-Options", "nosniff");
+    return next();
+}
+
 app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => {
     noStore(res);
     try {
@@ -2876,6 +2976,70 @@ app.post("/runs/:runId/webhook-status", requireRunStorage, requireLinkedIdentity
     } catch (error) {
         console.error("[RUNS] Webhook status failed:", error.response?.status || error.message);
         return res.status(503).json({ success: false, retryable: true, error: "Webhook status could not be saved." });
+    }
+});
+
+// Public, read-only API used by runs.html. Keep these routes separate from the
+// authenticated /bot/runs endpoints so browser clients never receive outbox,
+// lease, worker, Discord identity, or private player-linkage data.
+app.get("/runs/public/recent", preparePublicRunResponse, requireRunStorage, async (req, res) => {
+    try {
+        const limit = Math.max(1, Math.min(200, Math.floor(Number(req.query.limit) || 100)));
+        const ids = await upstashCommand("ZREVRANGE", RUN_ALL_INDEX_KEY, 0, limit - 1);
+        const runIds = (Array.isArray(ids) ? ids : [])
+            .map((value) => cleanRunId(value))
+            .filter(Boolean);
+        let storedRecords = [];
+        if (runIds.length > 0) {
+            const result = await upstashCommand("MGET", ...runIds.map((runId) => runKey(runId)));
+            storedRecords = Array.isArray(result) ? result : [];
+        }
+        const runs = storedRecords
+            .map((raw) => publicRunRecord(parseStoredJson(raw, "public run")))
+            .filter(Boolean);
+        return res.json({
+            success: true,
+            runs,
+            count: runs.length,
+            limit,
+            server_time: nowUnixSeconds()
+        });
+    } catch (error) {
+        console.error("[RUNS] Public recent lookup failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            error: "Recent runs are temporarily unavailable."
+        });
+    }
+});
+
+app.get("/runs/public/:runId", preparePublicRunResponse, requireRunStorage, async (req, res) => {
+    try {
+        const runId = cleanRunId(req.params.runId);
+        if (!runId) {
+            return res.status(400).json({ success: false, error: "Invalid run ID." });
+        }
+        const [runRaw, graphRaw] = await upstashPipeline([
+            ["GET", runKey(runId)],
+            ["GET", runGraphKey(runId)]
+        ]);
+        const run = publicRunRecord(parseStoredJson(runRaw, "public run"));
+        if (!run) {
+            return res.status(404).json({ success: false, error: "Run not found." });
+        }
+        const graph = publicRunGraph(parseStoredJson(graphRaw, "public run graph"));
+        return res.json({
+            success: true,
+            run,
+            graph,
+            server_time: nowUnixSeconds()
+        });
+    } catch (error) {
+        console.error("[RUNS] Public run lookup failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            error: "The run is temporarily unavailable."
+        });
     }
 });
 
@@ -3146,7 +3310,7 @@ app.post(
                 embeds: [
                     {
                         title:
-                            "🏁 New Sponsored Track Request",
+                            "ðŸ New Sponsored Track Request",
                         color: 5763719,
                         fields: [
                             {
