@@ -9,6 +9,12 @@ import {
 const app = express();
 const RUN_MAX_BODY_KB = Math.max(8, Math.min(64, Number(process.env.RUN_MAX_BODY_KB) || 32));
 app.use(express.json({ limit: `${RUN_MAX_BODY_KB}kb` }));
+
+// Allow public browser access to Service Control Center endpoints.
+app.use(['/health', '/config'], (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    next();
+});
 // =========================================================
 // Environment configuration
 // =========================================================
