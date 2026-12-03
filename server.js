@@ -29,6 +29,24 @@ const UPSTASH_REDIS_REST_TOKEN =
     process.env.UPSTASH_REDIS_REST_TOKEN;
 const DISCORD_DASHBOARD_SECRET =
     process.env.DISCORD_DASHBOARD_SECRET;
+// Stage 1 updater metadata is written by the existing Discord bot and stored
+// server-side. Clients only receive version/status data: no package URL is
+// exposed and no download or installation route exists in this stage.
+const UPDATE_RELEASE_KEY = "mydragypro:updates:release-metadata";
+const PROSUBSCRIBER_DISCORD_URL =
+    process.env.PROSUBSCRIBER_DISCORD_URL || "";
+const UPDATE_ENTITLEMENT_CACHE_MS = Math.max(
+    60 * 1000,
+    Math.min(
+        30 * 60 * 1000,
+        Number(process.env.UPDATE_ENTITLEMENT_CACHE_MS) || 5 * 60 * 1000
+    )
+);
+let updateEntitlementCache = {
+    entries: new Map(),
+    loadedAtMs: 0,
+    source: "not_loaded"
+};
 // Remote operational configuration is edited manually in the Upstash Data
 // Browser. The server validates it, caches it, and exposes only the client-safe
 // subset through GET /config.
@@ -537,7 +555,9 @@ function publicOnlineConfig(config) {
     };
 }
 function compareVersions(left, right) {
-    const parts = (value) => String(value || "").replace(/^v/i, "").split(/[.+-]/)[0]
+    // Strip prerelease/build suffixes, but keep semantic-version dots. The
+    // previous /[.+-]/ split discarded everything after the major component.
+    const parts = (value) => String(value || "").replace(/^v/i, "").split(/[+-]/)[0]
         .split(".").map((part) => Number(part) || 0);
     const a = parts(left);
     const b = parts(right);
@@ -545,6 +565,131 @@ function compareVersions(left, right) {
         if ((a[index] || 0) !== (b[index] || 0)) return (a[index] || 0) < (b[index] || 0) ? -1 : 1;
     }
     return 0;
+}
+
+function cleanUpdateUrl(value) {
+    const text = String(value || "").trim();
+    if (!text || text.length > 2000) return "";
+    try {
+        const parsed = new URL(text);
+        return parsed.protocol === "https:" ? parsed.toString() : "";
+    } catch {
+        return "";
+    }
+}
+
+function cleanUpdateRelease(value, channel) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return null;
+    }
+    const version = versionText(value.version, "");
+    if (!version) return null;
+    const filename = cleanText(value.filename, 240);
+    const downloadUrl = cleanUpdateUrl(value.download_url);
+    const expectedFilename = `MyDragyPro-v${version}.zip`.toLowerCase();
+    const packageAvailable = Boolean(
+        value.package_available === true
+        && downloadUrl
+        && filename.toLowerCase() === expectedFilename
+    );
+    return {
+        channel,
+        version,
+        date: cleanText(value.date, 30),
+        title: cleanText(value.title, 240),
+        filename: packageAvailable ? filename : "",
+        package_available: packageAvailable,
+        // Kept only in the protected Redis record for a later stage. GET
+        // /updates/check deliberately never returns this value.
+        download_url: packageAvailable ? downloadUrl : "",
+        release_post_url: cleanUpdateUrl(value.release_post_url),
+        channel_id: cleanText(value.channel_id, 30),
+        thread_id: cleanText(value.thread_id, 30),
+        message_id: cleanText(value.message_id, 30),
+        package_message_id: cleanText(value.package_message_id, 30)
+    };
+}
+
+function validateUpdateReleaseMetadata(raw) {
+    const source = raw && typeof raw === "object" && !Array.isArray(raw)
+        ? raw
+        : {};
+    const pro = cleanUpdateRelease(source.pro, "pro");
+    const publicRelease = cleanUpdateRelease(source.public, "public");
+    if (!pro && !publicRelease) {
+        throw new Error("Release metadata did not contain a valid Pro or Public release.");
+    }
+    return {
+        schema_version: 1,
+        generated_at: new Date().toISOString(),
+        source_generated_at: cleanText(source.generated_at, 50),
+        minimum_version: versionText(source.minimum_version, ""),
+        pro,
+        public: publicRelease
+    };
+}
+
+function decodeLuaString(value) {
+    try {
+        return JSON.parse(`"${String(value || "")}"`);
+    } catch {
+        return String(value || "");
+    }
+}
+
+function parseDiscordEntitlementLua(rawText) {
+    const entries = new Map();
+    const entryPattern = /\["(\d{5,30})"\]\s*=\s*\{([^{}]*)\}/g;
+    let match;
+    while ((match = entryPattern.exec(String(rawText || ""))) !== null) {
+        const body = match[2] || "";
+        const activeMatch = /\bactive\s*=\s*(true|false)\b/i.exec(body);
+        const tierMatch = /\btier\s*=\s*"((?:\\.|[^"\\])*)"/i.exec(body);
+        entries.set(match[1], {
+            active: Boolean(activeMatch && activeMatch[1].toLowerCase() === "true"),
+            tier: tierMatch ? cleanText(decodeLuaString(tierMatch[1]), 40) : "Pro"
+        });
+    }
+    return entries;
+}
+
+async function getDiscordUpdateEntitlement(discordId) {
+    if (!PROSUBSCRIBER_DISCORD_URL) {
+        return {
+            active: false,
+            tier: "Public",
+            source: "public_fallback_not_configured"
+        };
+    }
+    const now = Date.now();
+    if (now - updateEntitlementCache.loadedAtMs >= UPDATE_ENTITLEMENT_CACHE_MS) {
+        const separator = PROSUBSCRIBER_DISCORD_URL.includes("?") ? "&" : "?";
+        const response = await axios.get(
+            `${PROSUBSCRIBER_DISCORD_URL}${separator}mdp_cache_bust=${Math.floor(now / UPDATE_ENTITLEMENT_CACHE_MS)}`,
+            {
+                headers: { "Cache-Control": "no-cache" },
+                timeout: 10000,
+                responseType: "text"
+            }
+        );
+        const entries = parseDiscordEntitlementLua(response.data);
+        updateEntitlementCache = {
+            entries,
+            loadedAtMs: now,
+            source: "discord_entitlement_gist"
+        };
+    }
+    const entry = updateEntitlementCache.entries.get(String(discordId || ""));
+    return {
+        active: entry?.active === true,
+        tier: entry?.active === true ? (entry.tier || "Pro") : "Public",
+        source: updateEntitlementCache.source
+    };
+}
+
+async function getUpdateReleaseMetadata() {
+    const stored = await upstashCommand("GET", UPDATE_RELEASE_KEY);
+    return parseStoredJson(stored, "update release metadata");
 }
 function serviceUnavailable(config) {
     return config.service.online_enabled !== true || config.service.maintenance === true;
@@ -1284,6 +1429,152 @@ app.get("/config", async (_req, res) => {
         source: onlineConfigCache.source,
         config: publicOnlineConfig(config)
     });
+});
+
+// Trusted bot-to-Render handoff. The Discord bot remains authoritative for
+// finding release ZIPs and writes a validated snapshot to Upstash.
+app.post("/updates/releases", requireDashboardAccess, async (req, res) => {
+    noStore(res);
+    try {
+        const metadata = validateUpdateReleaseMetadata(req.body);
+        await upstashCommand(
+            "SET",
+            UPDATE_RELEASE_KEY,
+            JSON.stringify(metadata)
+        );
+        return res.status(200).json({
+            success: true,
+            schema_version: metadata.schema_version,
+            generated_at: metadata.generated_at,
+            pro_version: metadata.pro?.version || null,
+            public_version: metadata.public?.version || null
+        });
+    } catch (error) {
+        console.error(
+            "[UPDATES] Release metadata write failed:",
+            error.response?.status || error.message
+        );
+        return res.status(400).json({
+            success: false,
+            error: "Release metadata was rejected."
+        });
+    }
+});
+
+// Stage 1: detection only. This route never returns a Discord attachment URL,
+// and there is intentionally no download/install endpoint.
+app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
+    noStore(res);
+    const installedVersion = versionText(req.query.installed_version, "");
+    if (!installedVersion) {
+        return res.status(400).json({
+            success: false,
+            error: "Missing or invalid installed version."
+        });
+    }
+    const requestedDeveloperBuild = ["1", "true", "yes"].includes(
+        String(req.query.developer_build || "").toLowerCase()
+    );
+    try {
+        const metadata = await getUpdateReleaseMetadata();
+        if (!metadata) {
+            return res.status(503).json({
+                success: false,
+                metadata_unavailable: true,
+                error: "Update metadata is not available yet."
+            });
+        }
+
+        let entitlement;
+        let entitlementWarning = "";
+        try {
+            entitlement = await getDiscordUpdateEntitlement(
+                req.mdpIdentity.discordId
+            );
+        } catch (error) {
+            // Fail closed to Public if the entitlement registry is unavailable.
+            entitlement = {
+                active: false,
+                tier: "Public",
+                source: "public_fallback_lookup_failed"
+            };
+            entitlementWarning = "Pro entitlement could not be verified; Public channel used.";
+            console.error(
+                "[UPDATES] Entitlement lookup failed; using Public channel:",
+                error.response?.status || error.message
+            );
+        }
+
+        const channel = entitlement.active === true ? "pro" : "public";
+        // Use both the local isDev() signal and the server-side entitlement
+        // tier. A missed client flag therefore cannot silently remove the
+        // developer guard for a Discord Dev/Pro+Dev account.
+        const developerBuild = requestedDeveloperBuild
+            || /(^|\+)dev($|\+)/i.test(String(entitlement.tier || ""));
+        const selected = metadata[channel];
+        if (!selected?.version) {
+            return res.status(503).json({
+                success: false,
+                channel,
+                metadata_unavailable: true,
+                error: `The ${channel} release channel is not available yet.`
+            });
+        }
+
+        const comparison = compareVersions(installedVersion, selected.version);
+        const updateAvailable = comparison < 0;
+        const downgradeBlocked = comparison > 0;
+        const minimumVersion = versionText(metadata.minimum_version, "");
+        const belowMinimum = Boolean(minimumVersion)
+            && compareVersions(installedVersion, minimumVersion) < 0;
+        const installBlockReason = developerBuild
+            ? "developer_build_protected"
+            : downgradeBlocked
+                ? "downgrade_blocked"
+                : "stage_1_detection_only";
+
+        return res.status(200).json({
+            success: true,
+            stage: 1,
+            detection_only: true,
+            installed_version: installedVersion,
+            channel,
+            entitlement_tier: entitlement.tier,
+            entitlement_source: entitlement.source,
+            entitlement_warning: entitlementWarning || null,
+            latest_version: selected.version,
+            update_available: updateAvailable,
+            installed_is_newer: downgradeBlocked,
+            downgrade_blocked: downgradeBlocked,
+            below_minimum: belowMinimum,
+            minimum_version: minimumVersion || null,
+            download_available: selected.package_available === true,
+            download_enabled: false,
+            install_allowed: false,
+            install_block_reason: installBlockReason,
+            developer_build: developerBuild,
+            developer_protected: developerBuild,
+            release: {
+                version: selected.version,
+                date: selected.date || null,
+                title: selected.title || null,
+                filename: selected.filename || null,
+                package_available: selected.package_available === true,
+                release_post_url: selected.release_post_url || null
+            },
+            metadata_generated_at: metadata.generated_at || null,
+            server_time: nowUnixSeconds()
+        });
+    } catch (error) {
+        console.error(
+            "[UPDATES] Update check failed:",
+            error.response?.status || error.message
+        );
+        return res.status(503).json({
+            success: false,
+            error: "Update detection is temporarily unavailable."
+        });
+    }
 });
 app.use(["/presence", "/players", "/challenges"], attachOnlineConfig);
 // =========================================================
