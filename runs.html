@@ -147,6 +147,15 @@ td.driver{color:#dff7ff}td.kind{color:#87ddff;text-transform:uppercase;font-size
   .details{padding:14px 10px 18px 42px}.brand-copy{display:none}.graph-modal{padding:8px}.graph-modal-dialog{width:100%;max-height:96vh}.graph-modal-image{max-height:calc(96vh - 80px)}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* Service Control Center */
+.service-center{margin-bottom:14px;border:1px solid rgba(79,223,255,.30);border-radius:9px;background:rgba(10,13,16,.96);overflow:hidden}
+.service-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 15px;border:0;background:#171d22;color:var(--text);cursor:pointer;text-align:left}
+.service-toggle:hover{background:#1d252b}.service-title{font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}.service-summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:11px;font-weight:750;color:#aebbc3}.service-chevron{color:var(--cyan);font-size:16px}
+.service-dot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#75818a}.service-dot.ok{background:var(--green);box-shadow:0 0 9px rgba(64,255,64,.4)}.service-dot.bad{background:var(--red)}.service-dot.warn{background:var(--amber)}
+.service-body[hidden]{display:none}.service-tabs{display:flex;gap:5px;padding:10px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.service-tab,.service-category,.service-refresh,.copy-run{padding:7px 11px;border:1px solid rgba(255,255,255,.16);border-radius:4px;background:#141a1e;color:#c3ced6;font-size:11px;font-weight:800;cursor:pointer}.service-tab.active,.service-category.active{color:var(--cyan);border-color:rgba(79,223,255,.55);background:rgba(79,223,255,.08)}.service-refresh{margin-left:auto;color:var(--green)}.service-tab:focus-visible,.service-category:focus-visible,.service-toggle:focus-visible,.service-refresh:focus-visible,.copy-run:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.service-content{padding:11px 14px}.service-view[hidden]{display:none}.service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.service-item{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.025)}.service-key{font-size:10px;color:#96aab7;text-transform:uppercase;letter-spacing:.055em}.service-value{margin-top:5px;color:#edf1f4;font-size:13px;font-weight:850;overflow-wrap:anywhere}.service-foot{display:flex;gap:15px;flex-wrap:wrap;margin-top:12px;color:#8fa0aa;font-size:11px}.service-categories{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.service-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.service-config-row{display:flex;justify-content:space-between;gap:16px;padding:9px 11px;border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.025);font-size:11px}.service-config-row span:first-child{color:#9bafbb;overflow-wrap:anywhere}.service-config-row strong{text-align:right;color:#e7f0f5;overflow-wrap:anywhere}.service-config-row strong.enabled{color:var(--green)}.service-config-row strong.disabled{color:var(--amber)}.service-error{color:#ff9292;font-size:12px}.copy-run{margin-left:8px;padding:3px 7px;font-size:10px}.export-button{color:var(--cyan)}
+@media(max-width:900px){.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.service-toggle{align-items:flex-start;flex-direction:column}.service-summary{gap:8px}.service-config-grid{grid-template-columns:1fr}.service-tabs{flex-wrap:wrap}.service-refresh{margin-left:0}}
 </style>
 </head>
 <body>
@@ -169,10 +178,18 @@ td.driver{color:#dff7ff}td.kind{color:#87ddff;text-transform:uppercase;font-size
     <div class="card"><div class="k">Latest run</div><div class="v" id="stat-latest">—</div><div class="sub" id="stat-latest-sub">No data yet</div></div>
   </section>
 
+  <section class="service-center" aria-label="Service Control Center">
+    <button class="service-toggle" id="service-toggle" type="button" aria-expanded="false" aria-controls="service-body"><span class="service-title">⚙ Service Control Center</span><span class="service-summary"><span id="service-overall"><i class="service-dot"></i>Checking</span><span id="service-render"><i class="service-dot"></i>Render</span><span id="service-upstash"><i class="service-dot"></i>Upstash</span><span id="service-config-version">Config —</span><span class="service-chevron" id="service-chevron">▾</span></span></button>
+    <div class="service-body" id="service-body" hidden>
+      <div class="service-tabs" role="tablist" aria-label="Service information"><button class="service-tab active" id="service-health-tab" type="button" role="tab" aria-selected="true" aria-controls="service-health-view" data-service-tab="health">Service Health</button><button class="service-tab" id="service-config-tab" type="button" role="tab" aria-selected="false" aria-controls="service-config-view" data-service-tab="config">Service Configuration</button><button class="service-refresh" id="service-refresh" type="button">Refresh status</button></div>
+      <div class="service-content"><div class="service-view" id="service-health-view" role="tabpanel" aria-labelledby="service-health-tab"><div class="service-grid" id="service-health-grid"><div class="service-item">Checking service health…</div></div><div class="service-foot" id="service-health-foot"></div></div><div class="service-view" id="service-config-view" role="tabpanel" aria-labelledby="service-config-tab" hidden><div class="service-categories" id="service-categories"></div><div class="service-config-grid" id="service-config-grid">Loading configuration…</div><div class="service-foot" id="service-config-foot"></div></div></div>
+    </div>
+  </section>
   <section class="panel" aria-label="MyDragyPro live run database">
     <div class="panel-head">
       <div class="title">🏁 Run Database</div>
       <div class="controls">
+        <button class="action export-button" id="export-csv" type="button">Export CSV</button>
         <button class="action primary" id="refresh" type="button">Refresh now</button>
         <button class="action" id="pause" type="button" aria-pressed="false">Pause live</button>
       </div>
@@ -387,7 +404,7 @@ function detailMarkup(run){
   const graphTitle=`${driverName(run)} · ${runLabel(run)} · ${carName(run)} · ${trackName(run)}`;
   return `<div class="details">
     <section class="detail-block"><h3>Run details</h3><dl class="detail-grid">
-      <dt>Run ID</dt><dd>${esc(text(run.run_id))}</dd><dt>Completed</dt><dd>${esc(formatFullDate(run))}</dd>
+      <dt>Run ID</dt><dd>${esc(text(run.run_id))}<button class="copy-run" type="button" data-copy-run="${esc(text(run.run_id))}">Copy</button></dd><dt>Completed</dt><dd>${esc(formatFullDate(run))}</dd>
       <dt>Driver</dt><dd>${esc(driverName(run))} · ${esc(roleName(run))}${isPro(run)?' · Pro':''}</dd>
       <dt>Vehicle</dt><dd>${esc(carName(run))}</dd><dt>Track</dt><dd>${esc(trackName(run))}${trackConfiguration(run)?` · ${esc(trackConfiguration(run))}`:''}</dd>
       <dt>Server</dt><dd>${esc(serverName(run))}</dd>${route?`<dt>Route</dt><dd>${esc(route)}</dd>`:''}
@@ -522,6 +539,64 @@ $('#graph-modal').addEventListener('click',event=>{if(event.target===$('#graph-m
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#graph-modal').hidden)closeGraphModal()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state.paused&&Date.now()-state.lastSuccess>CONFIG.pollMs)loadRuns()});
 window.addEventListener('online',()=>loadRuns({manual:true}));
+
+// Service Control Center: read-only, independent of live run polling.
+const serviceState={health:null,config:null,healthAt:0,configAt:0,healthLatency:null,configLatency:null,healthError:'',configError:'',category:'network',busy:false};
+const serviceFields=[['Service','service'],['Render','render'],['Upstash','upstash'],['Run storage','run_storage'],['Discord delivery','run_discord_mode'],['Online presence','online_enabled'],['Beat My Time','beat_my_time'],['Touge synchronized start','touge_synchronized_start'],['Maintenance','maintenance'],['Presence TTL','presence_ttl_seconds'],['Heartbeat','heartbeat_seconds'],['Challenge TTL','challenge_ttl_seconds'],['Run schema','run_schema_version'],['Graph retention','run_graph_ttl_seconds'],['Pending run retention','run_pending_retention_days'],['Configuration source','config_source']];
+function serviceDisplay(value,key=''){
+  if(value===undefined||value===null)return '—';
+  if(key==='maintenance')return value?'On':'Off';
+  if(typeof value==='boolean')return value?'Enabled':'Disabled';
+  if(key==='render'||key==='upstash')return value==='ok'?'Operational':String(value);
+  if(key==='run_storage'||key==='beat_my_time'||key==='touge_synchronized_start')return value==='enabled'?'Enabled':String(value);
+  if(key==='run_graph_ttl_seconds'){const seconds=Number(value);if(Number.isFinite(seconds)&&seconds>=0){const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);return [days?`${days}d`:'',hours?`${hours}h`:'',minutes?`${minutes}m`:''].filter(Boolean).join(' ')||'0m'}}
+  if(key.endsWith('_seconds'))return `${value} seconds`;
+  if(key.endsWith('_days'))return `${value} days`;
+  if(key.endsWith('_ms'))return `${value} ms`;
+  return String(value);
+}
+function serviceStatus(value){return value===true||value==='ok'||value==='enabled'?'ok':value===false||value==='error'||value==='disabled'?'bad':'warn'}
+function serviceSummary(id,label,status){$(id).innerHTML=`<i class="service-dot ${status}"></i>${esc(label)}`}
+function serviceRenderHealth(){
+  const h=serviceState.health;const online=Boolean(h?.success&&h.render==='ok'&&h.upstash==='ok');
+  serviceSummary('#service-overall',serviceState.healthError?'Health unavailable':online?'Service online':'Service degraded',serviceState.healthError?'bad':online?'ok':h?'warn':'');
+  serviceSummary('#service-render','Render',serviceState.healthError?'warn':serviceStatus(h?.render));serviceSummary('#service-upstash','Upstash',serviceState.healthError?'warn':serviceStatus(h?.upstash));
+  if(!h){$('#service-health-grid').innerHTML=`<div class="service-error">${esc(serviceState.healthError||'Checking service health…')}</div>`;return}
+  $('#service-health-grid').innerHTML=serviceFields.map(([label,key])=>{const value=h[key];const state=key==='maintenance'?(value?'bad':'ok'):serviceStatus(value);const isStatus=typeof value==='boolean'||['render','upstash','run_storage','beat_my_time','touge_synchronized_start'].includes(key);return `<div class="service-item"><div class="service-key">${esc(label)}</div><div class="service-value">${isStatus?`<i class="service-dot ${state}"></i>`:''}${esc(serviceDisplay(value,key))}</div></div>`}).join('');
+  $('#service-health-foot').textContent=`Last successful check: ${new Date(serviceState.healthAt).toLocaleTimeString()} · API response: ${serviceState.healthLatency} ms · Server time: ${h.server_time?new Date(Number(h.server_time)*1000).toLocaleString():'—'}${serviceState.healthError?' · Latest check failed: '+serviceState.healthError:''}`;
+}
+function flattenConfig(object,prefix='',rows=[]){
+  if(!object||typeof object!=='object'||Array.isArray(object)){rows.push([prefix,object]);return rows}
+  Object.entries(object).forEach(([key,value])=>{const path=prefix?`${prefix}.${key}`:key;if(value&&typeof value==='object'&&!Array.isArray(value))flattenConfig(value,path,rows);else rows.push([path,value])});return rows;
+}
+function serviceRenderConfig(){
+  const payload=serviceState.config;const config=payload?.config;
+  $('#service-config-version').textContent=`Config ${config?.version!==undefined?'v'+config.version:'—'}`;
+  if(!config){$('#service-config-grid').textContent=serviceState.configError||'Loading configuration…';return}
+  const categories=Object.keys(config).filter(key=>key!=='version');if(!categories.includes(serviceState.category))serviceState.category=categories[0]||'';
+  $('#service-categories').innerHTML=categories.map(key=>`<button class="service-category ${key===serviceState.category?'active':''}" type="button" data-service-category="${esc(key)}" aria-pressed="${key===serviceState.category}">${esc(key.replaceAll('_',' '))}</button>`).join('');
+  const selected=config[serviceState.category];$('#service-config-grid').innerHTML=flattenConfig(selected).map(([key,value])=>`<div class="service-config-row"><span>${esc(key.replaceAll('_',' '))}</span><strong class="${typeof value==='boolean'?(value?'enabled':'disabled'):''}">${esc(serviceDisplay(value,key))}</strong></div>`).join('')||'<div class="muted">No settings in this category.</div>';
+  $('#service-config-foot').textContent=`Source: ${payload.source||'—'} · Last successful refresh: ${new Date(serviceState.configAt).toLocaleTimeString()} · API response: ${serviceState.configLatency} ms${serviceState.configError?' · Latest refresh failed: '+serviceState.configError:''}`;
+}
+async function serviceFetch(path){const started=performance.now();const response=await fetch(apiUrl(path),{headers:{Accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);const payload=await response.json();if(!payload||payload.success!==true)throw new Error('Unexpected API response');return {payload,latency:Math.round(performance.now()-started)}}
+async function serviceLoadHealth(){try{const {payload,latency}=await serviceFetch('/health');serviceState.health=payload;serviceState.healthAt=Date.now();serviceState.healthLatency=latency;serviceState.healthError=''}catch(error){serviceState.healthError=error.message||'Request failed'}serviceRenderHealth()}
+async function serviceLoadConfig(){try{const {payload,latency}=await serviceFetch('/config');if(!payload.config||typeof payload.config!=='object')throw new Error('Configuration missing');serviceState.config=payload;serviceState.configAt=Date.now();serviceState.configLatency=latency;serviceState.configError=''}catch(error){serviceState.configError=error.message||'Request failed'}serviceRenderConfig()}
+async function serviceRefresh(){if(serviceState.busy)return;serviceState.busy=true;$('#service-refresh').disabled=true;try{await Promise.all([serviceLoadHealth(),serviceLoadConfig()])}finally{serviceState.busy=false;$('#service-refresh').disabled=false}}
+$('#service-toggle').addEventListener('click',()=>{const body=$('#service-body');body.hidden=!body.hidden;$('#service-toggle').setAttribute('aria-expanded',String(!body.hidden));$('#service-chevron').textContent=body.hidden?'▾':'▴'});
+$$('[data-service-tab]').forEach(button=>button.addEventListener('click',()=>{$$('[data-service-tab]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active))});$('#service-health-view').hidden=button.dataset.serviceTab!=='health';$('#service-config-view').hidden=button.dataset.serviceTab!=='config'}));
+$('#service-categories').addEventListener('click',event=>{const button=event.target.closest('[data-service-category]');if(button){serviceState.category=button.dataset.serviceCategory;serviceRenderConfig()}});
+$('#service-refresh').addEventListener('click',serviceRefresh);
+setInterval(()=>{if(!document.hidden)serviceLoadHealth()},30000);setInterval(()=>{if(!document.hidden)serviceLoadConfig()},60000);serviceRefresh();
+// Export only the currently visible/filtered API window, never private backend records.
+function exportCsv(){
+  const fields=[['Run ID',r=>r.run_id],['Driver',driverName],['Run',runLabel],['Car',carName],['Track',trackName],['Server',serverName],['Elapsed (s)',r=>r.elapsed_time_s],['Slope (%)',r=>r.slope_pct],['Valid',r=>isValid(r)],['Date',formatFullDate]];
+  const csvCell=value=>`"${String(value??'').replace(/^[\s]*[=+@-]/,match=>"'"+match).replaceAll('"','""')}"`;
+  const csv=[fields.map(([label])=>csvCell(label)).join(','),...filteredRuns().map(run=>fields.map(([,getter])=>csvCell(getter(run))).join(','))].join('\r\n');
+  const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`mydragypro-runs-${new Date().toISOString().slice(0,10)}.csv`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('#export-csv').addEventListener('click',exportCsv);
+$('#rows').addEventListener('click',async event=>{const button=event.target.closest('[data-copy-run]');if(!button)return;try{await navigator.clipboard.writeText(button.dataset.copyRun);button.textContent='Copied!';setTimeout(()=>{if(button.isConnected)button.textContent='Copy'},1500)}catch{button.textContent='Copy unavailable'}});
+
 setInterval(updateUpdatedLabel,10000);
 
 render();schedule();loadRuns();
