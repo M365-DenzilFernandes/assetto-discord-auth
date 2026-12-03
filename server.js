@@ -29,10 +29,20 @@ const UPSTASH_REDIS_REST_TOKEN =
     process.env.UPSTASH_REDIS_REST_TOKEN;
 const DISCORD_DASHBOARD_SECRET =
     process.env.DISCORD_DASHBOARD_SECRET;
-// Stage 1 updater metadata is written by the existing Discord bot and stored
-// server-side. Clients only receive version/status data: no package URL is
-// exposed and no download or installation route exists in this stage.
+// Update metadata is written by the existing Discord bot and stored server-side.
+// Discord attachment URLs never leave Render: Stage 2 authorizes a short-lived
+// session and proxies only a verified, entitlement-appropriate ZIP.
 const UPDATE_RELEASE_KEY = "mydragypro:updates:release-metadata";
+const UPDATE_AUTH_STATE_PREFIX = "mydragypro:updates:auth-state:";
+const UPDATE_SESSION_PREFIX = "mydragypro:updates:session:";
+const UPDATE_AUTH_TTL_SECONDS = Math.max(300, Math.min(900,
+    Number(process.env.UPDATE_AUTH_TTL_SECONDS) || 600));
+const UPDATE_SESSION_TTL_SECONDS = Math.max(300, Math.min(3600,
+    Number(process.env.UPDATE_SESSION_TTL_SECONDS) || 900));
+const UPDATE_PACKAGE_MAX_BYTES = Math.max(1024 * 1024, Math.min(
+    256 * 1024 * 1024,
+    Number(process.env.UPDATE_PACKAGE_MAX_BYTES) || 128 * 1024 * 1024
+));
 const PROSUBSCRIBER_DISCORD_URL =
     process.env.PROSUBSCRIBER_DISCORD_URL || "";
 const UPDATE_ENTITLEMENT_CACHE_MS = Math.max(
@@ -586,10 +596,15 @@ function cleanUpdateRelease(value, channel) {
     if (!version) return null;
     const filename = cleanText(value.filename, 240);
     const downloadUrl = cleanUpdateUrl(value.download_url);
+    const packageSha256 = cleanHash(value.sha256);
+    const packageSize = Math.max(0, Math.floor(Number(value.size_bytes) || 0));
     const expectedFilename = `MyDragyPro-v${version}.zip`.toLowerCase();
     const packageAvailable = Boolean(
         value.package_available === true
         && downloadUrl
+        && packageSha256
+        && packageSize > 0
+        && packageSize <= UPDATE_PACKAGE_MAX_BYTES
         && filename.toLowerCase() === expectedFilename
     );
     return {
@@ -602,6 +617,8 @@ function cleanUpdateRelease(value, channel) {
         // Kept only in the protected Redis record for a later stage. GET
         // /updates/check deliberately never returns this value.
         download_url: packageAvailable ? downloadUrl : "",
+        sha256: packageAvailable ? packageSha256 : "",
+        size_bytes: packageAvailable ? packageSize : 0,
         release_post_url: cleanUpdateUrl(value.release_post_url),
         channel_id: cleanText(value.channel_id, 30),
         thread_id: cleanText(value.thread_id, 30),
@@ -620,7 +637,7 @@ function validateUpdateReleaseMetadata(raw) {
         throw new Error("Release metadata did not contain a valid Pro or Public release.");
     }
     return {
-        schema_version: 1,
+        schema_version: 2,
         generated_at: new Date().toISOString(),
         source_generated_at: cleanText(source.generated_at, 50),
         minimum_version: versionText(source.minimum_version, ""),
@@ -690,6 +707,77 @@ async function getDiscordUpdateEntitlement(discordId) {
 async function getUpdateReleaseMetadata() {
     const stored = await upstashCommand("GET", UPDATE_RELEASE_KEY);
     return parseStoredJson(stored, "update release metadata");
+}
+
+function updateAuthStateKey(stateToken) {
+    return `${UPDATE_AUTH_STATE_PREFIX}${stateToken}`;
+}
+function updateSessionKey(sessionToken) {
+    return `${UPDATE_SESSION_PREFIX}${crypto.createHash("sha256").update(sessionToken).digest("hex")}`;
+}
+function cleanUpdateVerifier(value) {
+    const verifier = String(value || "").trim();
+    return /^[A-Za-z0-9._~-]{43,128}$/.test(verifier) ? verifier : "";
+}
+function secureEqualText(left, right) {
+    const a = Buffer.from(String(left || ""));
+    const b = Buffer.from(String(right || ""));
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function sha256Text(value) {
+    return crypto.createHash("sha256").update(String(value || "")).digest("hex");
+}
+function discordAuthorizeUrl(state) {
+    const query = new URLSearchParams({
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        response_type: "code",
+        scope: "identify",
+        state
+    });
+    return `https://discord.com/oauth2/authorize?${query.toString()}`;
+}
+function bearerToken(req) {
+    const match = /^Bearer\s+([A-Za-z0-9_-]{43,128})$/i.exec(
+        String(req.get("Authorization") || "").trim()
+    );
+    return match ? match[1] : "";
+}
+async function requireUpdateSession(req, res, next) {
+    noStore(res);
+    const token = bearerToken(req);
+    if (!token) {
+        return res.status(401).json({ success: false, error: "Update authorization is required." });
+    }
+    try {
+        const stored = await upstashCommand("GET", updateSessionKey(token));
+        const session = parseStoredJson(stored, "update session");
+        const requestedGuid = normalizeAcGuid(req.body?.ac_guid || req.query?.ac_guid);
+        if (!session?.ac_guid || !session?.discord_id
+            || (requestedGuid && requestedGuid !== session.ac_guid)) {
+            return res.status(401).json({ success: false, error: "Update authorization is invalid or expired." });
+        }
+        req.mdpUpdateSession = session;
+        return next();
+    } catch (error) {
+        console.error("[UPDATES] Session verification failed:", error.message);
+        return res.status(503).json({ success: false, error: "Update authorization is temporarily unavailable." });
+    }
+}
+async function updateEntitlementForDiscord(discordId) {
+    try {
+        return {
+            entitlement: await getDiscordUpdateEntitlement(discordId),
+            warning: ""
+        };
+    } catch (error) {
+        console.error("[UPDATES] Entitlement lookup failed; using Public channel:",
+            error.response?.status || error.message);
+        return {
+            entitlement: { active: false, tier: "Public", source: "public_fallback_lookup_failed" },
+            warning: "Pro entitlement could not be verified; Public channel used."
+        };
+    }
 }
 function serviceUnavailable(config) {
     return config.service.online_enabled !== true || config.service.maintenance === true;
@@ -1305,8 +1393,26 @@ app.get("/callback", async (req, res) => {
             req.query.code,
             500
         );
-        const acGuid =
-            normalizeAcGuid(req.query.state);
+        const rawState = cleanText(req.query.state, 500);
+        let acGuid = "";
+        let updaterAuth = null;
+        let updaterStateToken = "";
+        if (rawState.startsWith("mdp2.")) {
+            updaterStateToken = rawState.slice(5);
+            if (!/^[A-Za-z0-9_-]{40,100}$/.test(updaterStateToken)) {
+                return res.status(400).send("Invalid or expired updater authorization state.");
+            }
+            const storedState = await upstashCommand("GET", updateAuthStateKey(updaterStateToken));
+            updaterAuth = parseStoredJson(storedState, "updater OAuth state");
+            acGuid = normalizeAcGuid(updaterAuth?.ac_guid);
+            if (!acGuid || updaterAuth?.status !== "pending") {
+                return res.status(400).send("Invalid or expired updater authorization state.");
+            }
+        } else {
+            // Preserve the existing login flow. Protected updater downloads use
+            // the opaque mdp2 state above, not this legacy identity state.
+            acGuid = normalizeAcGuid(rawState);
+        }
         if (!code || !acGuid) {
             return res.status(400).send(
                 "Missing OAuth code or Assetto Corsa identity."
@@ -1346,6 +1452,20 @@ app.get("/callback", async (req, res) => {
             acGuid,
             discordId
         );
+        if (updaterAuth && updaterStateToken) {
+            await upstashCommand(
+                "SET",
+                updateAuthStateKey(updaterStateToken),
+                JSON.stringify({
+                    ...updaterAuth,
+                    status: "complete",
+                    discord_id: discordId,
+                    completed_at: new Date().toISOString()
+                }),
+                "EX",
+                UPDATE_AUTH_TTL_SECONDS
+            );
+        }
         console.log(
             `[AUTH] OAuth link stored durably: ` +
             `ac_guid=${JSON.stringify(acGuid)} ` +
@@ -1431,6 +1551,73 @@ app.get("/config", async (_req, res) => {
     });
 });
 
+// Stage 2 updater authorization uses an opaque OAuth state plus a verifier
+// held only by the in-game client. The resulting bearer session is short-lived,
+// stored hashed in Upstash, and never placed in a browser URL.
+app.post("/updates/session/start", requireLinkedIdentity, async (req, res) => {
+    noStore(res);
+    const verifier = cleanUpdateVerifier(req.body?.verifier);
+    if (!verifier || !CLIENT_ID || !REDIRECT_URI) {
+        return res.status(400).json({ success: false, error: "Updater authorization could not be started." });
+    }
+    const stateToken = crypto.randomBytes(32).toString("base64url");
+    const record = {
+        status: "pending",
+        ac_guid: req.mdpIdentity.acGuid,
+        verifier_sha256: sha256Text(verifier),
+        created_at: new Date().toISOString()
+    };
+    await upstashCommand(
+        "SET",
+        updateAuthStateKey(stateToken),
+        JSON.stringify(record),
+        "EX",
+        UPDATE_AUTH_TTL_SECONDS
+    );
+    return res.status(200).json({
+        success: true,
+        state: stateToken,
+        authorize_url: discordAuthorizeUrl(`mdp2.${stateToken}`),
+        expires_in: UPDATE_AUTH_TTL_SECONDS
+    });
+});
+
+app.post("/updates/session/complete", async (req, res) => {
+    noStore(res);
+    const stateToken = cleanText(req.body?.state, 100);
+    const verifier = cleanUpdateVerifier(req.body?.verifier);
+    const acGuid = normalizeAcGuid(req.body?.ac_guid);
+    if (!/^[A-Za-z0-9_-]{40,100}$/.test(stateToken) || !verifier || !acGuid) {
+        return res.status(400).json({ success: false, error: "Invalid updater authorization response." });
+    }
+    const key = updateAuthStateKey(stateToken);
+    const stored = await upstashCommand("GET", key);
+    const auth = parseStoredJson(stored, "updater OAuth state");
+    if (!auth) {
+        return res.status(410).json({ success: false, pending: false, error: "Updater authorization expired." });
+    }
+    if (auth.ac_guid !== acGuid || !secureEqualText(auth.verifier_sha256, sha256Text(verifier))) {
+        return res.status(401).json({ success: false, pending: false, error: "Updater authorization did not match this client." });
+    }
+    if (auth.status !== "complete" || !auth.discord_id) {
+        return res.status(202).json({ success: false, pending: true });
+    }
+    const sessionToken = crypto.randomBytes(32).toString("base64url");
+    await upstashPipeline([
+        ["SET", updateSessionKey(sessionToken), JSON.stringify({
+            ac_guid: acGuid,
+            discord_id: auth.discord_id,
+            created_at: new Date().toISOString()
+        }), "EX", UPDATE_SESSION_TTL_SECONDS],
+        ["DEL", key]
+    ]);
+    return res.status(200).json({
+        success: true,
+        token: sessionToken,
+        expires_in: UPDATE_SESSION_TTL_SECONDS
+    });
+});
+
 // Trusted bot-to-Render handoff. The Discord bot remains authoritative for
 // finding release ZIPs and writes a validated snapshot to Upstash.
 app.post("/updates/releases", requireDashboardAccess, async (req, res) => {
@@ -1461,8 +1648,9 @@ app.post("/updates/releases", requireDashboardAccess, async (req, res) => {
     }
 });
 
-// Stage 1: detection only. This route never returns a Discord attachment URL,
-// and there is intentionally no download/install endpoint.
+// Stage 2 update check. It exposes integrity metadata but never the protected
+// Discord attachment URL; package bytes are available only through the
+// short-lived authorized proxy route below.
 app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
     noStore(res);
     const installedVersion = versionText(req.query.installed_version, "");
@@ -1485,25 +1673,11 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
             });
         }
 
-        let entitlement;
-        let entitlementWarning = "";
-        try {
-            entitlement = await getDiscordUpdateEntitlement(
-                req.mdpIdentity.discordId
-            );
-        } catch (error) {
-            // Fail closed to Public if the entitlement registry is unavailable.
-            entitlement = {
-                active: false,
-                tier: "Public",
-                source: "public_fallback_lookup_failed"
-            };
-            entitlementWarning = "Pro entitlement could not be verified; Public channel used.";
-            console.error(
-                "[UPDATES] Entitlement lookup failed; using Public channel:",
-                error.response?.status || error.message
-            );
-        }
+        const entitlementResult = await updateEntitlementForDiscord(
+            req.mdpIdentity.discordId
+        );
+        const entitlement = entitlementResult.entitlement;
+        const entitlementWarning = entitlementResult.warning;
 
         const channel = entitlement.active === true ? "pro" : "public";
         // Use both the local isDev() signal and the server-side entitlement
@@ -1531,12 +1705,16 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
             ? "developer_build_protected"
             : downgradeBlocked
                 ? "downgrade_blocked"
-                : "stage_1_detection_only";
+                : "stage_2_download_only";
+        const integrityAvailable = Boolean(
+            selected.package_available && selected.sha256 && selected.size_bytes > 0
+        );
 
         return res.status(200).json({
             success: true,
-            stage: 1,
-            detection_only: true,
+            stage: 2,
+            detection_only: false,
+            download_only: true,
             installed_version: installedVersion,
             channel,
             entitlement_tier: entitlement.tier,
@@ -1549,7 +1727,8 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
             below_minimum: belowMinimum,
             minimum_version: minimumVersion || null,
             download_available: selected.package_available === true,
-            download_enabled: false,
+            download_enabled: updateAvailable && integrityAvailable,
+            integrity_available: integrityAvailable,
             install_allowed: false,
             install_block_reason: installBlockReason,
             developer_build: developerBuild,
@@ -1560,6 +1739,8 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
                 title: selected.title || null,
                 filename: selected.filename || null,
                 package_available: selected.package_available === true,
+                sha256: selected.sha256 || null,
+                size_bytes: selected.size_bytes || 0,
                 release_post_url: selected.release_post_url || null
             },
             metadata_generated_at: metadata.generated_at || null,
@@ -1576,6 +1757,61 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
         });
     }
 });
+
+app.get("/updates/package", requireUpdateSession, async (req, res) => {
+    const installedVersion = versionText(req.query.installed_version, "");
+    const targetVersion = versionText(req.query.target_version, "");
+    if (!installedVersion || !targetVersion) {
+        return res.status(400).json({ success: false, error: "Missing or invalid update version." });
+    }
+    try {
+        const metadata = await getUpdateReleaseMetadata();
+        const entitlementResult = await updateEntitlementForDiscord(
+            req.mdpUpdateSession.discord_id
+        );
+        const entitlement = entitlementResult.entitlement;
+        const channel = entitlement.active === true ? "pro" : "public";
+        const selected = metadata?.[channel];
+        if (!selected?.version || selected.version !== targetVersion) {
+            return res.status(409).json({ success: false, error: "The authorized release changed; check for updates again." });
+        }
+        if (compareVersions(installedVersion, selected.version) >= 0) {
+            return res.status(409).json({ success: false, error: "Downgrades and same-version downloads are blocked." });
+        }
+        if (!selected.package_available || !selected.download_url
+            || !selected.sha256 || !(selected.size_bytes > 0)) {
+            return res.status(503).json({ success: false, error: "The selected release package is unavailable or lacks integrity metadata." });
+        }
+        const upstream = await axios.get(selected.download_url, {
+            responseType: "arraybuffer",
+            timeout: 120000,
+            maxContentLength: UPDATE_PACKAGE_MAX_BYTES,
+            maxBodyLength: UPDATE_PACKAGE_MAX_BYTES,
+            headers: { "User-Agent": "MyDragyPro-Updater/2" }
+        });
+        const packageBody = Buffer.from(upstream.data);
+        const actualHash = crypto.createHash("sha256").update(packageBody).digest("hex");
+        if (packageBody.length !== selected.size_bytes
+            || !secureEqualText(actualHash, selected.sha256)) {
+            console.error(`[UPDATES] Discord package integrity mismatch for ${selected.filename}`);
+            return res.status(502).json({ success: false, error: "The release package failed server-side integrity verification." });
+        }
+        noStore(res);
+        res.set({
+            "Content-Type": "application/zip",
+            "Content-Length": String(packageBody.length),
+            "Content-Disposition": `attachment; filename="${selected.filename}"`,
+            "X-MyDragyPro-SHA256": selected.sha256,
+            "X-Content-Type-Options": "nosniff"
+        });
+        return res.status(200).send(packageBody);
+    } catch (error) {
+        console.error("[UPDATES] Authorized package download failed:",
+            error.response?.status || error.message);
+        return res.status(502).json({ success: false, error: "The authorized package download failed." });
+    }
+});
+
 app.use(["/presence", "/players", "/challenges"], attachOnlineConfig);
 // =========================================================
 // MyDragyPro online presence
