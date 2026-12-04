@@ -157,6 +157,16 @@ td.driver{color:#dff7ff}td.kind{color:#87ddff;text-transform:uppercase;font-size
 .service-content{padding:11px 14px}.service-view[hidden]{display:none}.service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.service-item{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.025)}.service-key{font-size:10px;color:#96aab7;text-transform:uppercase;letter-spacing:.055em}.service-value{margin-top:5px;color:#edf1f4;font-size:13px;font-weight:850;overflow-wrap:anywhere}.service-foot{display:flex;gap:15px;flex-wrap:wrap;margin-top:12px;color:#8fa0aa;font-size:11px}.service-categories{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.service-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.service-config-row{display:flex;justify-content:space-between;gap:16px;padding:9px 11px;border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.025);font-size:11px}.service-config-row span:first-child{color:#9bafbb;overflow-wrap:anywhere}.service-config-row strong{text-align:right;color:#e7f0f5;overflow-wrap:anywhere}.service-config-row strong.enabled{color:var(--green)}.service-config-row strong.disabled{color:var(--amber)}.service-error{color:#ff9292;font-size:12px}.copy-run{margin-left:8px;padding:3px 7px;font-size:10px}.export-button{color:var(--cyan)}
 .version-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px}.version-section{min-width:0;padding:11px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.018)}.version-section h3{margin:0 0 9px;color:var(--cyan);font-size:11px;letter-spacing:.07em;text-transform:uppercase}.version-table{width:100%;table-layout:auto}.version-table th,.version-table td{padding:7px 5px;border-bottom:1px solid rgba(255,255,255,.065);font-size:11px}.version-table th{color:#96aab7;font-size:9px}.version-table tr:last-child td{border-bottom:0}.version-table td:last-child,.version-table th:last-child{text-align:right}.version-name{font-weight:850;color:#edf1f4}.version-note{margin-top:9px;color:#8fa0aa;font-size:10px;line-height:1.45}.version-empty{padding:12px 0;color:#8fa0aa;font-size:11px}.version-warning{color:var(--amber)}
 @media(max-width:900px){.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.version-layout{grid-template-columns:1fr}}@media(max-width:600px){.service-toggle{align-items:flex-start;flex-direction:column}.service-summary{gap:8px}.service-config-grid{grid-template-columns:1fr}.service-tabs{flex-wrap:wrap}.service-refresh{margin-left:0}}
+
+/* Live Run Analytics */
+.analytics{position:relative;margin-bottom:14px;overflow:hidden;border:1px solid rgba(143,81,201,.52);border-radius:10px;background:rgba(10,13,16,.96);box-shadow:var(--shadow)}
+.analytics-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:52px;padding:11px 15px;border:0;border-bottom:1px solid rgba(208,140,255,.24);background:linear-gradient(90deg,#171d22,rgba(45,27,60,.72));color:var(--text);cursor:pointer;text-align:left}
+.analytics-toggle:hover{background:linear-gradient(90deg,#1d252b,rgba(60,34,81,.78))}.analytics-toggle:focus-visible{outline:2px solid var(--cyan);outline-offset:-3px}.analytics-heading{font-size:14px;font-weight:950;letter-spacing:.065em;text-transform:uppercase}.analytics-summary{display:flex;align-items:center;gap:12px;color:#aebbc3;font-size:11px;font-weight:750}.analytics-chevron{color:var(--purple-fast);font-size:16px}.analytics-body[hidden]{display:none}
+.analytics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;padding:12px}.analytics-card{min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.10);border-radius:8px;background:linear-gradient(150deg,rgba(24,30,35,.92),rgba(8,11,14,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.025)}
+.analytics-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 13px 7px}.analytics-card h3{margin:0;color:#edf3f6;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}.analytics-kicker{flex:0 0 auto;color:#82909a;font-size:9px;font-weight:800;letter-spacing:.055em;text-transform:uppercase}.analytics-stage{display:grid;place-items:center;min-height:260px;padding:0 8px 8px}.analytics-svg{display:block;width:100%;height:auto;max-height:270px;overflow:visible}.analytics-svg text{font-family:"Segoe UI",Arial,sans-serif}.chart-grid-line{stroke:rgba(255,255,255,.09);stroke-width:1;shape-rendering:crispEdges}.chart-axis{fill:#82909a;font-size:9px;font-weight:650}.chart-label{fill:#cbd5db;font-size:10px;font-weight:750}.chart-value{fill:#f4f8fa;font-size:10px;font-weight:900}.chart-legend{fill:#aebbc3;font-size:10px;font-weight:750}.chart-bar{filter:drop-shadow(0 0 5px rgba(79,223,255,.12));transition:opacity .15s ease}.chart-line-total{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(64,255,64,.36))}.chart-line-valid{fill:none;stroke:var(--cyan);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(79,223,255,.3))}.chart-point{stroke:#091014;stroke-width:1.5}.analytics-hit{cursor:crosshair}.analytics-svg [data-analytics-tooltip]{cursor:pointer;transition:opacity .15s ease}.analytics-svg [data-analytics-tooltip]:hover,.analytics-svg [data-analytics-tooltip]:focus{opacity:.76;outline:none}.analytics-empty{display:grid;place-items:center;min-height:220px;padding:24px;color:#84919a;text-align:center;font-size:12px;line-height:1.5}.analytics-foot{display:flex;justify-content:space-between;gap:14px;padding:0 14px 11px;color:#84919a;font-size:10px;line-height:1.45}.analytics-tooltip{position:fixed;z-index:1300;max-width:280px;padding:7px 9px;border:1px solid rgba(79,223,255,.48);border-radius:5px;background:rgba(4,7,9,.96);box-shadow:0 9px 30px rgba(0,0,0,.55);color:#eef7fa;font-size:11px;font-weight:750;line-height:1.35;pointer-events:none}.analytics-tooltip[hidden]{display:none}
+@media(max-width:1100px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-stage{min-height:245px}.analytics-svg{max-height:260px}}
+@media(max-width:720px){.analytics-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.analytics-toggle{align-items:flex-start;flex-direction:column;gap:6px}.analytics-summary{width:100%;justify-content:space-between}.analytics-grid{padding:8px;gap:8px}.analytics-card-head{flex-direction:column;gap:3px}.analytics-stage{min-height:225px;padding-left:2px;padding-right:2px}.analytics-foot{flex-direction:column;gap:3px}}
 </style>
 </head>
 <body>
@@ -186,6 +196,26 @@ td.driver{color:#dff7ff}td.kind{color:#87ddff;text-transform:uppercase;font-size
       <div class="service-content"><div class="service-view" id="service-health-view" role="tabpanel" aria-labelledby="service-health-tab"><div class="service-grid" id="service-health-grid"><div class="service-item">Checking service health…</div></div><div class="service-foot" id="service-health-foot"></div></div><div class="service-view" id="service-config-view" role="tabpanel" aria-labelledby="service-config-tab" hidden><div class="service-categories" id="service-categories"></div><div class="service-config-grid" id="service-config-grid">Loading configuration…</div><div class="service-foot" id="service-config-foot"></div></div><div class="service-view" id="service-versions-view" role="tabpanel" aria-labelledby="service-versions-tab" hidden><div class="version-layout"><section class="version-section"><h3>Release information</h3><div class="service-grid" id="version-release-grid"><div class="service-item">Loading release information…</div></div><div class="version-note" id="version-release-note"></div></section><section class="version-section"><h3>Run version distribution</h3><div id="version-distribution"><div class="version-empty">Waiting for run data…</div></div><div class="version-note" id="version-distribution-note"></div></section></div><div class="service-foot" id="service-versions-foot"></div></div></div>
     </div>
   </section>
+
+  <section class="analytics" aria-label="Live Run Analytics">
+    <button class="analytics-toggle" id="analytics-toggle" type="button" aria-expanded="true" aria-controls="analytics-body"><span class="analytics-heading">📊 Live Run Analytics</span><span class="analytics-summary"><span id="analytics-run-count">Waiting for run data…</span><span class="analytics-chevron" id="analytics-chevron">▴</span></span></button>
+    <div class="analytics-body" id="analytics-body">
+      <div class="analytics-grid">
+        <section class="analytics-card" aria-labelledby="run-types-title"><div class="analytics-card-head"><h3 id="run-types-title">Run Type Distribution</h3><span class="analytics-kicker">All loaded runs</span></div><div class="analytics-stage" id="run-types-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="run-activity-title"><div class="analytics-card-head"><h3 id="run-activity-title">Run Activity Over Time</h3><span class="analytics-kicker" id="activity-granularity">By time</span></div><div class="analytics-stage" id="run-activity-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="run-validity-title"><div class="analytics-card-head"><h3 id="run-validity-title">Valid vs. Invalid Runs</h3><span class="analytics-kicker">Current API window</span></div><div class="analytics-stage" id="run-validity-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="popular-cars-title"><div class="analytics-card-head"><h3 id="popular-cars-title">Top Five Most Popular Cars</h3><span class="analytics-kicker">Recorded runs</span></div><div class="analytics-stage" id="popular-cars-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="popular-tracks-title"><div class="analytics-card-head"><h3 id="popular-tracks-title">Top Five Tracks</h3><span class="analytics-kicker">Recorded runs</span></div><div class="analytics-stage" id="popular-tracks-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="membership-title"><div class="analytics-card-head"><h3 id="membership-title">Pro vs. Public Activity</h3><span class="analytics-kicker">All loaded runs</span></div><div class="analytics-stage" id="membership-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="active-hours-title"><div class="analytics-card-head"><h3 id="active-hours-title">Most Active Hours</h3><span class="analytics-kicker">Browser local time</span></div><div class="analytics-stage" id="active-hours-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="active-drivers-title"><div class="analytics-card-head"><h3 id="active-drivers-title">Most Active Drivers</h3><span class="analytics-kicker">Top five by runs</span></div><div class="analytics-stage" id="active-drivers-chart"></div></section>
+        <section class="analytics-card" aria-labelledby="popular-servers-title"><div class="analytics-card-head"><h3 id="popular-servers-title">Top Five Servers</h3><span class="analytics-kicker">Named servers</span></div><div class="analytics-stage" id="popular-servers-chart"></div></section>
+      </div>
+      <footer class="analytics-foot"><span>Calculated from all recently loaded runs; Run Database filters do not change these charts.</span><span id="analytics-updated">Waiting for first update…</span></footer>
+    </div>
+    <div class="analytics-tooltip" id="analytics-tooltip" role="tooltip" hidden></div>
+  </section>
+
   <section class="panel" aria-label="MyDragyPro live run database">
     <div class="panel-head">
       <div class="title">🏁 Run Database</div>
@@ -396,6 +426,114 @@ function updateStats(){
   $('#stat-latest').textContent=latest?formatDuration(latest.elapsed_time_s):'—';
   $('#stat-latest-sub').textContent=latest?`${driverName(latest)} · ${runLabel(latest)} · ${relativeTime(createdMs(latest))}`:'No data yet';
 }
+function analyticsEmpty(message){return `<div class="analytics-empty">${esc(message)}</div>`}
+function analyticsNiceScale(maximum){const step=Math.max(1,Math.ceil(Math.max(1,maximum)/4));return {step,max:step*4}}
+function analyticsTooltipAttributes(label){const safe=esc(label);return `data-analytics-tooltip="${safe}" tabindex="0" role="img" aria-label="${safe}"`}
+function analyticsSvg(content,label){return `<svg class="analytics-svg" viewBox="0 0 560 260" role="img" aria-label="${esc(label)}" preserveAspectRatio="xMidYMid meet">${content}</svg>`}
+function analyticsTypeLabel(kind){
+  if(TYPE_LABELS[kind])return TYPE_LABELS[kind];
+  if(!kind||kind==='unknown')return 'Unknown';
+  return kind.replaceAll('_',' ').replace(/\b\w/g,char=>char.toUpperCase());
+}
+function analyticsClip(value,limit=16){const string=String(value);return string.length>limit?`${string.slice(0,Math.max(1,limit-1))}…`:string}
+function renderRunTypesChart(){
+  const target=$('#run-types-chart');const counts=new Map();
+  state.runs.forEach(run=>{const kind=runType(run)||'unknown';counts.set(kind,(counts.get(kind)||0)+1)});
+  const rows=[...counts.entries()].map(([kind,count])=>({label:analyticsTypeLabel(kind),count})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label));
+  if(!rows.length){target.innerHTML=analyticsEmpty('Run type data will appear after the first successful refresh.');target.setAttribute('aria-label','No run type data available');return}
+  const left=116,right=534,top=19,bottom=238,rowHeight=(bottom-top)/rows.length;const scale=analyticsNiceScale(Math.max(...rows.map(row=>row.count)));let svg='';
+  for(let tick=0;tick<=4;tick++){const value=scale.step*tick,x=left+(right-left)*value/scale.max;svg+=`<line class="chart-grid-line" x1="${x}" y1="${top-4}" x2="${x}" y2="${bottom+1}"></line><text class="chart-axis" x="${x}" y="254" text-anchor="middle">${value}</text>`}
+  const colors=['#40ff40','#4fdfff','#8f51c9','#ed85ff','#ffc857','#71ffa4','#ff6767'];
+  rows.forEach((row,index)=>{const y=top+index*rowHeight+rowHeight*.18,height=Math.max(10,rowHeight*.64),width=Math.max(2,(right-left)*row.count/scale.max),tooltip=`${row.label}: ${row.count.toLocaleString()} run${row.count===1?'':'s'}`;svg+=`<text class="chart-label" x="${left-9}" y="${y+height*.68}" text-anchor="end">${esc(analyticsClip(row.label,17))}</text><rect class="chart-bar" x="${left}" y="${y}" width="${width}" height="${height}" rx="3" fill="${colors[index%colors.length]}" ${analyticsTooltipAttributes(tooltip)}><title>${esc(tooltip)}</title></rect><text class="chart-value" x="${Math.min(right-3,left+width+7)}" y="${y+height*.68}" text-anchor="${left+width+24>right?'end':'start'}">${row.count}</text>`});
+  target.innerHTML=analyticsSvg(svg,`Run type distribution across ${state.runs.length} loaded runs`);target.setAttribute('aria-label',`Run type distribution across ${state.runs.length} loaded runs`);
+}
+function analyticsBucketStart(ms,unit){const date=new Date(ms);if(unit==='hour')date.setMinutes(0,0,0);else date.setHours(0,0,0,0);return date.getTime()}
+function analyticsNextBucket(ms,unit){const date=new Date(ms);if(unit==='hour')date.setHours(date.getHours()+1);else date.setDate(date.getDate()+1);return date.getTime()}
+function analyticsActivityLabel(ms,unit){return new Intl.DateTimeFormat(undefined,unit==='hour'?{month:'short',day:'numeric',hour:'numeric'}:{month:'short',day:'numeric'}).format(new Date(ms))}
+function analyticsActivitySeries(){
+  const dated=state.runs.map(run=>({run,ms:createdMs(run)})).filter(item=>item.ms>0);if(!dated.length)return null;
+  const first=Math.min(...dated.map(item=>item.ms)),last=Math.max(...dated.map(item=>item.ms));const unit=last-first<=48*60*60*1000?'hour':'day';const map=new Map();
+  dated.forEach(item=>{const key=analyticsBucketStart(item.ms,unit);const bucket=map.get(key)||{time:key,total:0,valid:0};bucket.total++;if(isValid(item.run))bucket.valid++;map.set(key,bucket)});
+  const start=Math.min(...map.keys()),end=Math.max(...map.keys());const estimated=(end-start)/(unit==='hour'?3600000:86400000)+1;let buckets=[];
+  if(estimated<=180){for(let time=start;time<=end;time=analyticsNextBucket(time,unit)){const bucket=map.get(time)||{time,total:0,valid:0};buckets.push(bucket);const next=analyticsNextBucket(time,unit);if(next<=time)break}}
+  else buckets=[...map.values()].sort((a,b)=>a.time-b.time);
+  return {unit,buckets};
+}
+function renderActivityChart(){
+  const target=$('#run-activity-chart'),series=analyticsActivitySeries();
+  if(!series){target.innerHTML=analyticsEmpty('Activity data needs at least one run timestamp.');target.setAttribute('aria-label','No timestamped run activity available');$('#activity-granularity').textContent='By time';return}
+  const {unit,buckets}=series;$('#activity-granularity').textContent=unit==='hour'?'Grouped by hour':'Grouped by day';const left=42,right=542,top=24,bottom=211,width=right-left,height=bottom-top;const scale=analyticsNiceScale(Math.max(...buckets.map(bucket=>bucket.total)));let svg='';
+  for(let tick=0;tick<=4;tick++){const value=scale.step*tick,y=bottom-height*value/scale.max;svg+=`<line class="chart-grid-line" x1="${left}" y1="${y}" x2="${right}" y2="${y}"></line><text class="chart-axis" x="${left-8}" y="${y+3}" text-anchor="end">${value}</text>`}
+  const xAt=index=>buckets.length===1?(left+right)/2:left+width*index/(buckets.length-1),yAt=value=>bottom-height*value/scale.max,pathFor=key=>buckets.map((bucket,index)=>`${index?'L':'M'}${xAt(index).toFixed(2)} ${yAt(bucket[key]).toFixed(2)}`).join(' ');
+  svg+=`<path class="chart-line-total" d="${pathFor('total')}"></path><path class="chart-line-valid" d="${pathFor('valid')}"></path>`;
+  buckets.forEach((bucket,index)=>{const x=xAt(index),label=analyticsActivityLabel(bucket.time,unit),tooltip=`${label}: ${bucket.total.toLocaleString()} total · ${bucket.valid.toLocaleString()} valid`;svg+=`<circle class="chart-point" cx="${x}" cy="${yAt(bucket.total)}" r="${buckets.length>70?1.7:3}" fill="#40ff40"></circle><circle class="chart-point" cx="${x}" cy="${yAt(bucket.valid)}" r="${buckets.length>70?1.5:2.8}" fill="#4fdfff"></circle><rect class="analytics-hit" x="${Math.max(left,x-Math.max(3,width/Math.max(1,buckets.length)/2))}" y="${top}" width="${Math.max(6,width/Math.max(1,buckets.length))}" height="${height}" fill="transparent" ${analyticsTooltipAttributes(tooltip)}><title>${esc(tooltip)}</title></rect>`});
+  const labelIndexes=[...new Set([0,Math.round((buckets.length-1)*.25),Math.round((buckets.length-1)*.5),Math.round((buckets.length-1)*.75),buckets.length-1])];labelIndexes.forEach((index,position)=>{const anchor=position===0?'start':position===labelIndexes.length-1?'end':'middle';svg+=`<text class="chart-axis" x="${xAt(index)}" y="229" text-anchor="${anchor}">${esc(analyticsActivityLabel(buckets[index].time,unit))}</text>`});
+  svg+=`<circle cx="193" cy="249" r="4" fill="#40ff40"></circle><text class="chart-legend" x="202" y="252">Total runs</text><circle cx="286" cy="249" r="4" fill="#4fdfff"></circle><text class="chart-legend" x="295" y="252">Valid runs</text>`;
+  target.innerHTML=analyticsSvg(svg,`Run activity grouped by ${unit}, showing total and valid runs`);target.setAttribute('aria-label',`Run activity grouped by ${unit}, showing total and valid runs`);
+}
+function renderValidityChart(){
+  const target=$('#run-validity-chart'),total=state.runs.length;if(!total){target.innerHTML=analyticsEmpty('Validity data will appear after the first successful refresh.');target.setAttribute('aria-label','No run validity data available');return}
+  const valid=state.runs.filter(isValid).length,invalid=total-valid,percentage=Math.round(valid/total*100);const cx=178,cy=130,r=78,circumference=2*Math.PI*r,validLength=circumference*valid/total,invalidLength=circumference-validLength;const validTip=`Valid: ${valid.toLocaleString()} run${valid===1?'':'s'} (${(valid/total*100).toFixed(1)}%)`,invalidTip=`Invalid: ${invalid.toLocaleString()} run${invalid===1?'':'s'} (${(invalid/total*100).toFixed(1)}%)`;
+  let svg=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="28"></circle>`;
+  if(valid)svg+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#40ff40" stroke-width="28" stroke-linecap="butt" stroke-dasharray="${validLength} ${circumference}" transform="rotate(-90 ${cx} ${cy})" ${analyticsTooltipAttributes(validTip)}><title>${esc(validTip)}</title></circle>`;
+  if(invalid)svg+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ff6767" stroke-width="28" stroke-linecap="butt" stroke-dasharray="${invalidLength} ${circumference}" stroke-dashoffset="${-validLength}" transform="rotate(-90 ${cx} ${cy})" ${analyticsTooltipAttributes(invalidTip)}><title>${esc(invalidTip)}</title></circle>`;
+  svg+=`<text x="${cx}" y="${cy-1}" text-anchor="middle" fill="#f5fbf6" font-size="31" font-weight="950">${percentage}%</text><text class="chart-axis" x="${cx}" y="${cy+18}" text-anchor="middle">VALID</text><circle cx="342" cy="99" r="6" fill="#40ff40"></circle><text class="chart-legend" x="357" y="103">Valid runs</text><text class="chart-value" x="511" y="103" text-anchor="end">${valid.toLocaleString()}</text><circle cx="342" cy="143" r="6" fill="#ff6767"></circle><text class="chart-legend" x="357" y="147">Invalid runs</text><text class="chart-value" x="511" y="147" text-anchor="end">${invalid.toLocaleString()}</text><line class="chart-grid-line" x1="338" y1="164" x2="514" y2="164"></line><text class="chart-axis" x="342" y="187">TOTAL LOADED</text><text class="chart-value" x="511" y="187" text-anchor="end">${total.toLocaleString()}</text>`;
+  target.innerHTML=analyticsSvg(svg,`${valid} valid and ${invalid} invalid runs out of ${total} loaded`);target.setAttribute('aria-label',`${valid} valid and ${invalid} invalid runs out of ${total} loaded`);
+}
+function renderPopularCarsChart(){
+  const target=$('#popular-cars-chart'),counts=new Map();state.runs.forEach(run=>{const car=carName(run);counts.set(car,(counts.get(car)||0)+1)});const rows=[...counts.entries()].map(([label,count])=>({label,count})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)).slice(0,5);
+  if(!rows.length){target.innerHTML=analyticsEmpty('Car popularity will appear after the first successful refresh.');target.setAttribute('aria-label','No car popularity data available');return}
+  const left=45,right=542,top=23,bottom=205,width=right-left,height=bottom-top,slot=width/rows.length,barWidth=Math.min(68,slot*.62),scale=analyticsNiceScale(Math.max(...rows.map(row=>row.count)));let svg='';
+  for(let tick=0;tick<=4;tick++){const value=scale.step*tick,y=bottom-height*value/scale.max;svg+=`<line class="chart-grid-line" x1="${left}" y1="${y}" x2="${right}" y2="${y}"></line><text class="chart-axis" x="${left-8}" y="${y+3}" text-anchor="end">${value}</text>`}
+  const colors=['#40ff40','#4fdfff','#8f51c9','#ed85ff','#ffc857'];rows.forEach((row,index)=>{const x=left+slot*index+(slot-barWidth)/2,barHeight=Math.max(2,height*row.count/scale.max),y=bottom-barHeight,tooltip=`${row.label}: ${row.count.toLocaleString()} run${row.count===1?'':'s'}`;svg+=`<rect class="chart-bar" x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="4" fill="${colors[index]}" ${analyticsTooltipAttributes(tooltip)}><title>${esc(tooltip)}</title></rect><text class="chart-value" x="${x+barWidth/2}" y="${Math.max(14,y-6)}" text-anchor="middle">${row.count}</text><text class="chart-label" x="${x+barWidth/2}" y="224" text-anchor="middle">${esc(analyticsClip(row.label,12))}</text>`});
+  svg+=`<text class="chart-axis" x="${(left+right)/2}" y="249" text-anchor="middle">Top five vehicles by recorded runs</text>`;target.innerHTML=analyticsSvg(svg,`Top five most popular cars across ${state.runs.length} loaded runs`);target.setAttribute('aria-label',`Top five most popular cars across ${state.runs.length} loaded runs`);
+}
+function analyticsTopRows(values,limit=5){
+  const counts=new Map();values.forEach(value=>{const label=String(value??'').trim();if(!label||label==='—'||label.toLowerCase()==='unknown')return;counts.set(label,(counts.get(label)||0)+1)});
+  return [...counts.entries()].map(([label,count])=>({label,count})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)).slice(0,limit);
+}
+function renderAnalyticsHorizontalBars(targetSelector,rows,{emptyMessage,emptyLabel,ariaLabel}){
+  const target=$(targetSelector);if(!rows.length){target.innerHTML=analyticsEmpty(emptyMessage);target.setAttribute('aria-label',emptyLabel);return}
+  const left=142,right=532,top=18,bottom=224,rowHeight=(bottom-top)/rows.length,scale=analyticsNiceScale(Math.max(...rows.map(row=>row.count)));let svg='';
+  for(let tick=0;tick<=4;tick++){const value=scale.step*tick,x=left+(right-left)*value/scale.max;svg+=`<line class="chart-grid-line" x1="${x}" y1="${top-3}" x2="${x}" y2="${bottom}"></line><text class="chart-axis" x="${x}" y="244" text-anchor="middle">${value}</text>`}
+  const colors=['#40ff40','#4fdfff','#8f51c9','#ed85ff','#ffc857'];
+  rows.forEach((row,index)=>{const y=top+index*rowHeight+rowHeight*.18,height=Math.max(13,rowHeight*.64),width=Math.max(2,(right-left)*row.count/scale.max),tooltip=`${row.label}: ${row.count.toLocaleString()} run${row.count===1?'':'s'}`;svg+=`<text class="chart-label" x="${left-9}" y="${y+height*.68}" text-anchor="end">${esc(analyticsClip(row.label,19))}</text><rect class="chart-bar" x="${left}" y="${y}" width="${width}" height="${height}" rx="3" fill="${colors[index%colors.length]}" ${analyticsTooltipAttributes(tooltip)}><title>${esc(tooltip)}</title></rect><text class="chart-value" x="${Math.min(right-3,left+width+7)}" y="${y+height*.68}" text-anchor="${left+width+24>right?'end':'start'}">${row.count}</text>`});
+  target.innerHTML=analyticsSvg(svg,ariaLabel);target.setAttribute('aria-label',ariaLabel);
+}
+function renderPopularTracksChart(){
+  const rows=analyticsTopRows(state.runs.map(trackName));renderAnalyticsHorizontalBars('#popular-tracks-chart',rows,{emptyMessage:'Track popularity will appear after runs with track names are loaded.',emptyLabel:'No track popularity data available',ariaLabel:`Top five tracks across ${state.runs.length} loaded runs`});
+}
+function renderMembershipChart(){
+  const target=$('#membership-chart'),total=state.runs.length;if(!total){target.innerHTML=analyticsEmpty('Membership activity will appear after the first successful refresh.');target.setAttribute('aria-label','No membership activity data available');return}
+  const pro=state.runs.filter(isPro).length,publicRuns=total-pro,percentage=Math.round(pro/total*100),cx=178,cy=130,r=78,circumference=2*Math.PI*r,proLength=circumference*pro/total,publicLength=circumference-proLength;
+  const proTip=`Pro: ${pro.toLocaleString()} run${pro===1?'':'s'} (${(pro/total*100).toFixed(1)}%)`,publicTip=`Public: ${publicRuns.toLocaleString()} run${publicRuns===1?'':'s'} (${(publicRuns/total*100).toFixed(1)}%)`;let svg=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="28"></circle>`;
+  if(pro)svg+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ed85ff" stroke-width="28" stroke-dasharray="${proLength} ${circumference}" transform="rotate(-90 ${cx} ${cy})" ${analyticsTooltipAttributes(proTip)}><title>${esc(proTip)}</title></circle>`;
+  if(publicRuns)svg+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#40ff40" stroke-width="28" stroke-dasharray="${publicLength} ${circumference}" stroke-dashoffset="${-proLength}" transform="rotate(-90 ${cx} ${cy})" ${analyticsTooltipAttributes(publicTip)}><title>${esc(publicTip)}</title></circle>`;
+  svg+=`<text x="${cx}" y="${cy-1}" text-anchor="middle" fill="#f5fbf6" font-size="31" font-weight="950">${percentage}%</text><text class="chart-axis" x="${cx}" y="${cy+18}" text-anchor="middle">PRO</text><circle cx="342" cy="99" r="6" fill="#ed85ff"></circle><text class="chart-legend" x="357" y="103">Pro runs</text><text class="chart-value" x="511" y="103" text-anchor="end">${pro.toLocaleString()}</text><circle cx="342" cy="143" r="6" fill="#40ff40"></circle><text class="chart-legend" x="357" y="147">Public runs</text><text class="chart-value" x="511" y="147" text-anchor="end">${publicRuns.toLocaleString()}</text><line class="chart-grid-line" x1="338" y1="164" x2="514" y2="164"></line><text class="chart-axis" x="342" y="187">TOTAL LOADED</text><text class="chart-value" x="511" y="187" text-anchor="end">${total.toLocaleString()}</text>`;
+  target.innerHTML=analyticsSvg(svg,`${pro} Pro and ${publicRuns} Public runs out of ${total} loaded`);target.setAttribute('aria-label',`${pro} Pro and ${publicRuns} Public runs out of ${total} loaded`);
+}
+function analyticsHourLabel(hour){return new Intl.DateTimeFormat(undefined,{hour:'numeric'}).format(new Date(2000,0,1,hour))}
+function renderActiveHoursChart(){
+  const target=$('#active-hours-chart'),counts=Array(24).fill(0);let timestamped=0;state.runs.forEach(run=>{const ms=createdMs(run);if(ms>0){counts[new Date(ms).getHours()]++;timestamped++}});
+  if(!timestamped){target.innerHTML=analyticsEmpty('Hourly activity needs at least one run timestamp.');target.setAttribute('aria-label','No timestamped hourly activity available');return}
+  const left=42,right=542,top=23,bottom=207,width=right-left,height=bottom-top,slot=width/24,barWidth=Math.max(6,slot*.62),scale=analyticsNiceScale(Math.max(...counts));let svg='';
+  for(let tick=0;tick<=4;tick++){const value=scale.step*tick,y=bottom-height*value/scale.max;svg+=`<line class="chart-grid-line" x1="${left}" y1="${y}" x2="${right}" y2="${y}"></line><text class="chart-axis" x="${left-8}" y="${y+3}" text-anchor="end">${value}</text>`}
+  counts.forEach((count,hour)=>{const x=left+slot*hour+(slot-barWidth)/2,barHeight=count?Math.max(2,height*count/scale.max):0,y=bottom-barHeight,label=analyticsHourLabel(hour),next=analyticsHourLabel((hour+1)%24),tooltip=`${label}–${next}: ${count.toLocaleString()} run${count===1?'':'s'}`;if(count)svg+=`<rect class="chart-bar" x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="2" fill="${hour%3===0?'#ed85ff':'#4fdfff'}" ${analyticsTooltipAttributes(tooltip)}><title>${esc(tooltip)}</title></rect>`});
+  [0,3,6,9,12,15,18,21].forEach(hour=>{const x=left+slot*hour+slot/2;svg+=`<text class="chart-axis" x="${x}" y="226" text-anchor="middle">${esc(analyticsHourLabel(hour))}</text>`});
+  const peak=Math.max(...counts),peakHour=counts.indexOf(peak);svg+=`<text class="chart-axis" x="${(left+right)/2}" y="250" text-anchor="middle">Peak: ${esc(analyticsHourLabel(peakHour))} · ${peak.toLocaleString()} run${peak===1?'':'s'} · browser local time</text>`;
+  target.innerHTML=analyticsSvg(svg,`Run activity by local hour across ${timestamped} timestamped runs`);target.setAttribute('aria-label',`Run activity by local hour across ${timestamped} timestamped runs`);
+}
+function renderActiveDriversChart(){
+  const rows=analyticsTopRows(state.runs.map(driverName));renderAnalyticsHorizontalBars('#active-drivers-chart',rows,{emptyMessage:'Driver activity will appear after runs with driver names are loaded.',emptyLabel:'No driver activity data available',ariaLabel:`Top five most active drivers across ${state.runs.length} loaded runs`});
+}
+function renderPopularServersChart(){
+  const rows=analyticsTopRows(state.runs.map(serverName));renderAnalyticsHorizontalBars('#popular-servers-chart',rows,{emptyMessage:'Server popularity will appear after runs with server names are loaded.',emptyLabel:'No named server data available',ariaLabel:`Top five servers across ${state.runs.length} loaded runs`});
+}
+function renderAnalytics(){
+  const total=state.runs.length;$('#analytics-run-count').textContent=total?`Based on ${total.toLocaleString()} recently loaded run${total===1?'':'s'}`:'Waiting for run data…';
+  renderRunTypesChart();renderActivityChart();renderValidityChart();renderPopularCarsChart();renderPopularTracksChart();renderMembershipChart();renderActiveHoursChart();renderActiveDriversChart();renderPopularServersChart();
+  $('#analytics-updated').textContent=state.lastSuccess?`Analytics refreshed ${new Date(state.lastSuccess).toLocaleTimeString()}`:'Waiting for first update…';
+}
 function slopeClass(run){const slope=numberOrNull(run.slope_pct);if(slope===null)return 'muted';return slope>=-1?'slope-good':'slope-bad'}
 function validityBadge(run){
   const valid=isValid(run);const reason=text(nested(run,'validity.reason',run.validity_reason),'');
@@ -446,6 +584,7 @@ function detailInteractionActive(){
   return !$('#graph-modal').hidden||Boolean($('#rows .detail-row:hover'))||Boolean($('#rows .detail-row:focus-within'));
 }
 function render({preserveInteraction=false}={}){
+  renderAnalytics();
   if(preserveInteraction&&detailInteractionActive()){state.renderPending=true;return}
   state.renderPending=false;
   const runs=filteredRuns();$('#rows').innerHTML=runs.map(runRow).join('');
@@ -523,6 +662,18 @@ function closeGraphModal(){
   const triggerSource=graphModalTrigger?.dataset.graphSrc||'';if(state.renderPending)render();
   const trigger=graphModalTrigger?.isConnected?graphModalTrigger:$$('[data-graph-src]').find(button=>button.dataset.graphSrc===triggerSource);if(trigger)trigger.focus();graphModalTrigger=null;
 }
+
+function positionAnalyticsTooltip(x,y){
+  const tooltip=$('#analytics-tooltip'),gap=13;let left=x+gap,top=y+gap;const width=tooltip.offsetWidth,height=tooltip.offsetHeight;if(left+width>window.innerWidth-8)left=Math.max(8,x-width-gap);if(top+height>window.innerHeight-8)top=Math.max(8,y-height-gap);tooltip.style.left=`${left}px`;tooltip.style.top=`${top}px`;
+}
+function showAnalyticsTooltip(target,x,y){const tooltip=$('#analytics-tooltip');tooltip.textContent=target.dataset.analyticsTooltip;tooltip.hidden=false;positionAnalyticsTooltip(x,y)}
+function hideAnalyticsTooltip(){const tooltip=$('#analytics-tooltip');tooltip.hidden=true;tooltip.textContent=''}
+$('#analytics-toggle').addEventListener('click',()=>{const body=$('#analytics-body');body.hidden=!body.hidden;$('#analytics-toggle').setAttribute('aria-expanded',String(!body.hidden));$('#analytics-chevron').textContent=body.hidden?'▾':'▴';if(body.hidden)hideAnalyticsTooltip()});
+$('#analytics-body').addEventListener('pointerover',event=>{const target=event.target.closest('[data-analytics-tooltip]');if(target)showAnalyticsTooltip(target,event.clientX,event.clientY)});
+$('#analytics-body').addEventListener('pointermove',event=>{if(!$('#analytics-tooltip').hidden)positionAnalyticsTooltip(event.clientX,event.clientY)});
+$('#analytics-body').addEventListener('pointerout',event=>{if(event.target.closest('[data-analytics-tooltip]'))hideAnalyticsTooltip()});
+$('#analytics-body').addEventListener('focusin',event=>{const target=event.target.closest('[data-analytics-tooltip]');if(target){const rect=target.getBoundingClientRect();showAnalyticsTooltip(target,rect.left+rect.width/2,rect.top+rect.height/2)}});
+$('#analytics-body').addEventListener('focusout',event=>{if(event.target.closest('[data-analytics-tooltip]'))hideAnalyticsTooltip()});
 
 $('#refresh').addEventListener('click',()=>loadRuns({manual:true}));
 $('#pause').addEventListener('click',()=>{
