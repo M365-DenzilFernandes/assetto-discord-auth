@@ -1,7 +1,11 @@
 import express from "express";
 import axios from "axios";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { Transform } from "node:stream";
 import {
     installLiveRaceSyncRoute,
     liveRaceSyncKey
@@ -39,10 +43,23 @@ const UPDATE_AUTH_TTL_SECONDS = Math.max(300, Math.min(900,
     Number(process.env.UPDATE_AUTH_TTL_SECONDS) || 600));
 const UPDATE_SESSION_TTL_SECONDS = Math.max(300, Math.min(3600,
     Number(process.env.UPDATE_SESSION_TTL_SECONDS) || 900));
+// Full packages contain the Whisper runtime and models and can approach 1 GB.
+// Keep a hard ceiling, but stream packages through temporary disk instead of
+// retaining the complete archive in Render's memory.
 const UPDATE_PACKAGE_MAX_BYTES = Math.max(1024 * 1024, Math.min(
-    256 * 1024 * 1024,
-    Number(process.env.UPDATE_PACKAGE_MAX_BYTES) || 128 * 1024 * 1024
+    4 * 1024 * 1024 * 1024,
+    Number(process.env.UPDATE_PACKAGE_MAX_BYTES) || 2 * 1024 * 1024 * 1024
 ));
+const UPDATE_DOWNLOAD_TIMEOUT_MS = Math.max(120000, Math.min(
+    60 * 60 * 1000,
+    Number(process.env.UPDATE_DOWNLOAD_TIMEOUT_MS) || 30 * 60 * 1000
+));
+const UPDATE_MAX_CONCURRENT_DOWNLOADS = Math.max(1, Math.min(
+    4,
+    Number(process.env.UPDATE_MAX_CONCURRENT_DOWNLOADS) || 2
+));
+const UPDATE_TEMP_DIR = process.env.UPDATE_TEMP_DIR || os.tmpdir();
+let activeUpdateDownloads = 0;
 const PROSUBSCRIBER_DISCORD_URL =
     process.env.PROSUBSCRIBER_DISCORD_URL || "";
 const UPDATE_ENTITLEMENT_CACHE_MS = Math.max(
@@ -588,17 +605,16 @@ function cleanUpdateUrl(value) {
     }
 }
 
-function cleanUpdateRelease(value, channel) {
+function cleanUpdatePackage(value, packageType, version) {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
         return null;
     }
-    const version = versionText(value.version, "");
-    if (!version) return null;
     const filename = cleanText(value.filename, 240);
     const downloadUrl = cleanUpdateUrl(value.download_url);
     const packageSha256 = cleanHash(value.sha256);
     const packageSize = Math.max(0, Math.floor(Number(value.size_bytes) || 0));
-    const expectedFilename = `MyDragyPro-v${version}.zip`.toLowerCase();
+    const suffix = packageType === "full" ? "-Full" : "";
+    const expectedFilename = `MyDragyPro-v${version}${suffix}.zip`.toLowerCase();
     const packageAvailable = Boolean(
         value.package_available === true
         && downloadUrl
@@ -608,17 +624,52 @@ function cleanUpdateRelease(value, channel) {
         && filename.toLowerCase() === expectedFilename
     );
     return {
+        type: packageType,
+        filename: packageAvailable ? filename : "",
+        package_available: packageAvailable,
+        // Stored only in the protected Redis record. Public update checks never
+        // expose Discord attachment URLs.
+        download_url: packageAvailable ? downloadUrl : "",
+        sha256: packageAvailable ? packageSha256 : "",
+        size_bytes: packageAvailable ? packageSize : 0
+    };
+}
+
+function cleanUpdateRelease(value, channel) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return null;
+    }
+    const version = versionText(value.version, "");
+    if (!version) return null;
+    const packageSource = value.packages && typeof value.packages === "object"
+        ? value.packages
+        : {};
+    // Schema-v2 publishers sent one Standard package at release level. Accept
+    // that shape during rollout while preferring the dual-package schema.
+    const standard = cleanUpdatePackage(
+        packageSource.standard || value,
+        "standard",
+        version
+    );
+    const full = cleanUpdatePackage(packageSource.full, "full", version);
+    const packageAvailable = Boolean(
+        standard?.package_available || full?.package_available
+    );
+    return {
         channel,
         version,
         date: cleanText(value.date, 30),
         title: cleanText(value.title, 240),
-        filename: packageAvailable ? filename : "",
+        // Legacy Standard aliases remain for older Stage 2 clients.
+        filename: standard?.filename || "",
         package_available: packageAvailable,
-        // Kept only in the protected Redis record for a later stage. GET
-        // /updates/check deliberately never returns this value.
-        download_url: packageAvailable ? downloadUrl : "",
-        sha256: packageAvailable ? packageSha256 : "",
-        size_bytes: packageAvailable ? packageSize : 0,
+        download_url: standard?.download_url || "",
+        sha256: standard?.sha256 || "",
+        size_bytes: standard?.size_bytes || 0,
+        packages: {
+            standard: standard || cleanUpdatePackage({}, "standard", version),
+            full: full || cleanUpdatePackage({}, "full", version)
+        },
         release_post_url: cleanUpdateUrl(value.release_post_url),
         channel_id: cleanText(value.channel_id, 30),
         thread_id: cleanText(value.thread_id, 30),
@@ -637,7 +688,7 @@ function validateUpdateReleaseMetadata(raw) {
         throw new Error("Release metadata did not contain a valid Pro or Public release.");
     }
     return {
-        schema_version: 2,
+        schema_version: 3,
         generated_at: new Date().toISOString(),
         source_generated_at: cleanText(source.generated_at, 50),
         minimum_version: versionText(source.minimum_version, ""),
@@ -707,6 +758,84 @@ async function getDiscordUpdateEntitlement(discordId) {
 async function getUpdateReleaseMetadata() {
     const stored = await upstashCommand("GET", UPDATE_RELEASE_KEY);
     return parseStoredJson(stored, "update release metadata");
+}
+
+function publicUpdatePackage(packageInfo) {
+    return {
+        type: packageInfo?.type || null,
+        filename: packageInfo?.filename || null,
+        package_available: packageInfo?.package_available === true,
+        sha256: packageInfo?.sha256 || null,
+        size_bytes: packageInfo?.size_bytes || 0
+    };
+}
+
+function selectedUpdatePackage(release, requestedType) {
+    const packageType = String(requestedType || "standard").toLowerCase();
+    if (!new Set(["standard", "full"]).has(packageType)) return null;
+    if (release?.packages?.[packageType]) return release.packages[packageType];
+    // Compatibility with metadata accepted before schema 3.
+    if (packageType === "standard" && release) {
+        return {
+            type: "standard",
+            filename: release.filename || "",
+            package_available: release.package_available === true,
+            download_url: release.download_url || "",
+            sha256: release.sha256 || "",
+            size_bytes: release.size_bytes || 0
+        };
+    }
+    return null;
+}
+
+async function fetchVerifiedUpdatePackage(packageInfo) {
+    const tempName = `mydragypro-${crypto.randomBytes(16).toString("hex")}.zip.part`;
+    const tempPath = path.join(UPDATE_TEMP_DIR, tempName);
+    const hash = crypto.createHash("sha256");
+    let receivedBytes = 0;
+    const verifier = new Transform({
+        transform(chunk, _encoding, callback) {
+            receivedBytes += chunk.length;
+            if (receivedBytes > packageInfo.size_bytes
+                || receivedBytes > UPDATE_PACKAGE_MAX_BYTES) {
+                callback(new Error("Update package exceeded its authorized size."));
+                return;
+            }
+            hash.update(chunk);
+            callback(null, chunk);
+        }
+    });
+
+    await fs.promises.mkdir(UPDATE_TEMP_DIR, { recursive: true });
+    try {
+        const upstream = await axios.get(packageInfo.download_url, {
+            responseType: "stream",
+            timeout: UPDATE_DOWNLOAD_TIMEOUT_MS,
+            maxContentLength: UPDATE_PACKAGE_MAX_BYTES,
+            maxBodyLength: UPDATE_PACKAGE_MAX_BYTES,
+            decompress: false,
+            headers: { "User-Agent": "MyDragyPro-Updater/3" }
+        });
+        const upstreamLength = Number(upstream.headers["content-length"] || 0);
+        if (upstreamLength > 0 && upstreamLength !== packageInfo.size_bytes) {
+            upstream.data.destroy();
+            throw new Error("Discord package size changed before download.");
+        }
+        await pipeline(
+            upstream.data,
+            verifier,
+            fs.createWriteStream(tempPath, { flags: "wx" })
+        );
+        const actualHash = hash.digest("hex");
+        if (receivedBytes !== packageInfo.size_bytes
+            || !secureEqualText(actualHash, packageInfo.sha256)) {
+            throw new Error("Release package failed server-side integrity verification.");
+        }
+        return { tempPath, size: receivedBytes };
+    } catch (error) {
+        await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+        throw error;
+    }
 }
 
 function updateAuthStateKey(stateToken) {
@@ -1706,8 +1835,10 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
             : downgradeBlocked
                 ? "downgrade_blocked"
                 : "stage_2_download_only";
-        const integrityAvailable = Boolean(
-            selected.package_available && selected.sha256 && selected.size_bytes > 0
+        const standardPackage = selectedUpdatePackage(selected, "standard");
+        const fullPackage = selectedUpdatePackage(selected, "full");
+        const anyIntegrityAvailable = [standardPackage, fullPackage].some(
+            (item) => item?.package_available && item.sha256 && item.size_bytes > 0
         );
 
         return res.status(200).json({
@@ -1727,8 +1858,13 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
             below_minimum: belowMinimum,
             minimum_version: minimumVersion || null,
             download_available: selected.package_available === true,
-            download_enabled: updateAvailable && integrityAvailable,
-            integrity_available: integrityAvailable,
+            download_enabled: updateAvailable && anyIntegrityAvailable,
+            integrity_available: anyIntegrityAvailable,
+            default_package: "standard",
+            packages: {
+                standard: publicUpdatePackage(standardPackage),
+                full: publicUpdatePackage(fullPackage)
+            },
             install_allowed: false,
             install_block_reason: installBlockReason,
             developer_build: developerBuild,
@@ -1737,10 +1873,12 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
                 version: selected.version,
                 date: selected.date || null,
                 title: selected.title || null,
-                filename: selected.filename || null,
-                package_available: selected.package_available === true,
-                sha256: selected.sha256 || null,
-                size_bytes: selected.size_bytes || 0,
+                // Legacy Standard aliases for Stage 2 clients deployed before
+                // package selection was added.
+                filename: standardPackage?.filename || null,
+                package_available: standardPackage?.package_available === true,
+                sha256: standardPackage?.sha256 || null,
+                size_bytes: standardPackage?.size_bytes || 0,
                 release_post_url: selected.release_post_url || null
             },
             metadata_generated_at: metadata.generated_at || null,
@@ -1761,9 +1899,17 @@ app.get("/updates/check", requireLinkedIdentity, async (req, res) => {
 app.get("/updates/package", requireUpdateSession, async (req, res) => {
     const installedVersion = versionText(req.query.installed_version, "");
     const targetVersion = versionText(req.query.target_version, "");
-    if (!installedVersion || !targetVersion) {
-        return res.status(400).json({ success: false, error: "Missing or invalid update version." });
+    const packageType = cleanText(req.query.package || "standard", 20).toLowerCase();
+    if (!installedVersion || !targetVersion
+        || !new Set(["standard", "full"]).has(packageType)) {
+        return res.status(400).json({ success: false, error: "Missing or invalid update version or package." });
     }
+    if (activeUpdateDownloads >= UPDATE_MAX_CONCURRENT_DOWNLOADS) {
+        res.setHeader("Retry-After", "30");
+        return res.status(429).json({ success: false, error: "The update service is busy. Try again shortly." });
+    }
+    activeUpdateDownloads += 1;
+    let tempPath = "";
     try {
         const metadata = await getUpdateReleaseMetadata();
         const entitlementResult = await updateEntitlementForDiscord(
@@ -1778,37 +1924,37 @@ app.get("/updates/package", requireUpdateSession, async (req, res) => {
         if (compareVersions(installedVersion, selected.version) >= 0) {
             return res.status(409).json({ success: false, error: "Downgrades and same-version downloads are blocked." });
         }
-        if (!selected.package_available || !selected.download_url
-            || !selected.sha256 || !(selected.size_bytes > 0)) {
+        const packageInfo = selectedUpdatePackage(selected, packageType);
+        if (!packageInfo?.package_available || !packageInfo.download_url
+            || !packageInfo.sha256 || !(packageInfo.size_bytes > 0)) {
             return res.status(503).json({ success: false, error: "The selected release package is unavailable or lacks integrity metadata." });
         }
-        const upstream = await axios.get(selected.download_url, {
-            responseType: "arraybuffer",
-            timeout: 120000,
-            maxContentLength: UPDATE_PACKAGE_MAX_BYTES,
-            maxBodyLength: UPDATE_PACKAGE_MAX_BYTES,
-            headers: { "User-Agent": "MyDragyPro-Updater/2" }
-        });
-        const packageBody = Buffer.from(upstream.data);
-        const actualHash = crypto.createHash("sha256").update(packageBody).digest("hex");
-        if (packageBody.length !== selected.size_bytes
-            || !secureEqualText(actualHash, selected.sha256)) {
-            console.error(`[UPDATES] Discord package integrity mismatch for ${selected.filename}`);
-            return res.status(502).json({ success: false, error: "The release package failed server-side integrity verification." });
-        }
+        const verified = await fetchVerifiedUpdatePackage(packageInfo);
+        tempPath = verified.tempPath;
         noStore(res);
         res.set({
             "Content-Type": "application/zip",
-            "Content-Length": String(packageBody.length),
-            "Content-Disposition": `attachment; filename="${selected.filename}"`,
-            "X-MyDragyPro-SHA256": selected.sha256,
+            "Content-Length": String(verified.size),
+            "Content-Disposition": `attachment; filename="${packageInfo.filename}"`,
+            "X-MyDragyPro-SHA256": packageInfo.sha256,
+            "X-MyDragyPro-Package": packageType,
             "X-Content-Type-Options": "nosniff"
         });
-        return res.status(200).send(packageBody);
+        await pipeline(fs.createReadStream(tempPath), res);
+        return undefined;
     } catch (error) {
         console.error("[UPDATES] Authorized package download failed:",
             error.response?.status || error.message);
-        return res.status(502).json({ success: false, error: "The authorized package download failed." });
+        if (!res.headersSent) {
+            return res.status(502).json({ success: false, error: "The authorized package download failed." });
+        }
+        res.destroy();
+        return undefined;
+    } finally {
+        activeUpdateDownloads = Math.max(0, activeUpdateDownloads - 1);
+        if (tempPath) {
+            await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+        }
     }
 });
 
