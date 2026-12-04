@@ -155,7 +155,8 @@ td.driver{color:#dff7ff}td.kind{color:#87ddff;text-transform:uppercase;font-size
 .service-dot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#75818a}.service-dot.ok{background:var(--green);box-shadow:0 0 9px rgba(64,255,64,.4)}.service-dot.bad{background:var(--red)}.service-dot.warn{background:var(--amber)}
 .service-body[hidden]{display:none}.service-tabs{display:flex;gap:5px;padding:10px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.service-tab,.service-category,.service-refresh,.copy-run{padding:7px 11px;border:1px solid rgba(255,255,255,.16);border-radius:4px;background:#141a1e;color:#c3ced6;font-size:11px;font-weight:800;cursor:pointer}.service-tab.active,.service-category.active{color:var(--cyan);border-color:rgba(79,223,255,.55);background:rgba(79,223,255,.08)}.service-refresh{margin-left:auto;color:var(--green)}.service-tab:focus-visible,.service-category:focus-visible,.service-toggle:focus-visible,.service-refresh:focus-visible,.copy-run:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .service-content{padding:11px 14px}.service-view[hidden]{display:none}.service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.service-item{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.025)}.service-key{font-size:10px;color:#96aab7;text-transform:uppercase;letter-spacing:.055em}.service-value{margin-top:5px;color:#edf1f4;font-size:13px;font-weight:850;overflow-wrap:anywhere}.service-foot{display:flex;gap:15px;flex-wrap:wrap;margin-top:12px;color:#8fa0aa;font-size:11px}.service-categories{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.service-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.service-config-row{display:flex;justify-content:space-between;gap:16px;padding:9px 11px;border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.025);font-size:11px}.service-config-row span:first-child{color:#9bafbb;overflow-wrap:anywhere}.service-config-row strong{text-align:right;color:#e7f0f5;overflow-wrap:anywhere}.service-config-row strong.enabled{color:var(--green)}.service-config-row strong.disabled{color:var(--amber)}.service-error{color:#ff9292;font-size:12px}.copy-run{margin-left:8px;padding:3px 7px;font-size:10px}.export-button{color:var(--cyan)}
-@media(max-width:900px){.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.service-toggle{align-items:flex-start;flex-direction:column}.service-summary{gap:8px}.service-config-grid{grid-template-columns:1fr}.service-tabs{flex-wrap:wrap}.service-refresh{margin-left:0}}
+.version-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px}.version-section{min-width:0;padding:11px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.018)}.version-section h3{margin:0 0 9px;color:var(--cyan);font-size:11px;letter-spacing:.07em;text-transform:uppercase}.version-table{width:100%;table-layout:auto}.version-table th,.version-table td{padding:7px 5px;border-bottom:1px solid rgba(255,255,255,.065);font-size:11px}.version-table th{color:#96aab7;font-size:9px}.version-table tr:last-child td{border-bottom:0}.version-table td:last-child,.version-table th:last-child{text-align:right}.version-name{font-weight:850;color:#edf1f4}.version-note{margin-top:9px;color:#8fa0aa;font-size:10px;line-height:1.45}.version-empty{padding:12px 0;color:#8fa0aa;font-size:11px}.version-warning{color:var(--amber)}
+@media(max-width:900px){.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.version-layout{grid-template-columns:1fr}}@media(max-width:600px){.service-toggle{align-items:flex-start;flex-direction:column}.service-summary{gap:8px}.service-config-grid{grid-template-columns:1fr}.service-tabs{flex-wrap:wrap}.service-refresh{margin-left:0}}
 </style>
 </head>
 <body>
@@ -181,8 +182,8 @@ td.driver{color:#dff7ff}td.kind{color:#87ddff;text-transform:uppercase;font-size
   <section class="service-center" aria-label="Service Control Center">
     <button class="service-toggle" id="service-toggle" type="button" aria-expanded="false" aria-controls="service-body"><span class="service-title">⚙ Service Control Center</span><span class="service-summary"><span id="service-overall"><i class="service-dot"></i>Checking</span><span id="service-render"><i class="service-dot"></i>Render</span><span id="service-upstash"><i class="service-dot"></i>Upstash</span><span id="service-config-version">Config —</span><span class="service-chevron" id="service-chevron">▾</span></span></button>
     <div class="service-body" id="service-body" hidden>
-      <div class="service-tabs" role="tablist" aria-label="Service information"><button class="service-tab active" id="service-health-tab" type="button" role="tab" aria-selected="true" aria-controls="service-health-view" data-service-tab="health">Service Health</button><button class="service-tab" id="service-config-tab" type="button" role="tab" aria-selected="false" aria-controls="service-config-view" data-service-tab="config">Service Configuration</button><button class="service-refresh" id="service-refresh" type="button">Refresh status</button></div>
-      <div class="service-content"><div class="service-view" id="service-health-view" role="tabpanel" aria-labelledby="service-health-tab"><div class="service-grid" id="service-health-grid"><div class="service-item">Checking service health…</div></div><div class="service-foot" id="service-health-foot"></div></div><div class="service-view" id="service-config-view" role="tabpanel" aria-labelledby="service-config-tab" hidden><div class="service-categories" id="service-categories"></div><div class="service-config-grid" id="service-config-grid">Loading configuration…</div><div class="service-foot" id="service-config-foot"></div></div></div>
+      <div class="service-tabs" role="tablist" aria-label="Service information"><button class="service-tab active" id="service-health-tab" type="button" role="tab" aria-selected="true" aria-controls="service-health-view" data-service-tab="health">Service Health</button><button class="service-tab" id="service-config-tab" type="button" role="tab" aria-selected="false" aria-controls="service-config-view" data-service-tab="config">Service Configuration</button><button class="service-tab" id="service-versions-tab" type="button" role="tab" aria-selected="false" aria-controls="service-versions-view" data-service-tab="versions">Client Versions</button><button class="service-refresh" id="service-refresh" type="button">Refresh status</button></div>
+      <div class="service-content"><div class="service-view" id="service-health-view" role="tabpanel" aria-labelledby="service-health-tab"><div class="service-grid" id="service-health-grid"><div class="service-item">Checking service health…</div></div><div class="service-foot" id="service-health-foot"></div></div><div class="service-view" id="service-config-view" role="tabpanel" aria-labelledby="service-config-tab" hidden><div class="service-categories" id="service-categories"></div><div class="service-config-grid" id="service-config-grid">Loading configuration…</div><div class="service-foot" id="service-config-foot"></div></div><div class="service-view" id="service-versions-view" role="tabpanel" aria-labelledby="service-versions-tab" hidden><div class="version-layout"><section class="version-section"><h3>Release information</h3><div class="service-grid" id="version-release-grid"><div class="service-item">Loading release information…</div></div><div class="version-note" id="version-release-note"></div></section><section class="version-section"><h3>Run version distribution</h3><div id="version-distribution"><div class="version-empty">Waiting for run data…</div></div><div class="version-note" id="version-distribution-note"></div></section></div><div class="service-foot" id="service-versions-foot"></div></div></div>
     </div>
   </section>
   <section class="panel" aria-label="MyDragyPro live run database">
@@ -308,6 +309,16 @@ function isPro(run){return nested(run,'driver.pro',run.pro)===true}
 function isValid(run){return nested(run,'validity.valid',run.valid)===true}
 function routeName(run){return text(nested(run,'teleport.route_name',run.route_name),'')}
 function graphUrl(run){return text(nested(run,'graph.url',run.graph_url),'')}
+function shortVersion(value){
+  const match=String(value??'').trim().match(/\bv?(\d+(?:\.\d+){1,3})/i);
+  return match?`v${match[1]}`:'Unknown';
+}
+function clientVersion(run){return shortVersion(run.app_version)}
+function compareVersions(left,right){
+  if(left==='Unknown')return 1;if(right==='Unknown')return -1;
+  const parts=value=>value.replace(/^v/i,'').split(/[.+-]/).slice(0,4).map(part=>Number(part)||0);
+  const a=parts(left),b=parts(right);for(let index=0;index<Math.max(a.length,b.length);index++){const difference=(b[index]||0)-(a[index]||0);if(difference)return difference}return left.localeCompare(right);
+}
 function quickChartUrl(value){
   try{const url=new URL(value);return url.protocol==='https:'&&['quickchart.io','www.quickchart.io'].includes(url.hostname.toLowerCase())&&url.pathname.startsWith('/chart/render/')?url.href:''}catch{return ''}
 }
@@ -407,7 +418,7 @@ function detailMarkup(run){
       <dt>Run ID</dt><dd>${esc(text(run.run_id))}<button class="copy-run" type="button" data-copy-run="${esc(text(run.run_id))}">Copy</button></dd><dt>Completed</dt><dd>${esc(formatFullDate(run))}</dd>
       <dt>Driver</dt><dd>${esc(driverName(run))} · ${esc(roleName(run))}${isPro(run)?' · Pro':''}</dd>
       <dt>Vehicle</dt><dd>${esc(carName(run))}</dd><dt>Track</dt><dd>${esc(trackName(run))}${trackConfiguration(run)?` · ${esc(trackConfiguration(run))}`:''}</dd>
-      <dt>Server</dt><dd>${esc(serverName(run))}</dd>${route?`<dt>Route</dt><dd>${esc(route)}</dd>`:''}
+      <dt>Server</dt><dd>${esc(serverName(run))}</dd><dt>Client version</dt><dd>${esc(clientVersion(run))}</dd>${route?`<dt>Route</dt><dd>${esc(route)}</dd>`:''}
     </dl></section>
     <section class="detail-block"><h3>Measurement & verification</h3><dl class="detail-grid">
       <dt>Elapsed</dt><dd>${esc(formatDuration(run.elapsed_time_s))}</dd><dt>Distance</dt><dd>${esc(formatDistance(run.distance_m,run.unit_system))}</dd>
@@ -441,6 +452,7 @@ function render({preserveInteraction=false}={}){
   $('#runs-table').hidden=!runs.length;$('#empty').hidden=Boolean(runs.length);
   $('#result-count').textContent=`${runs.length.toLocaleString()} ${runs.length===1?'result':'results'} · ${state.runs.length.toLocaleString()} loaded`;
   updateStats();
+  serviceRenderVersions();
 }
 function flushPendingRender(){
   requestAnimationFrame(()=>{if(state.renderPending&&!detailInteractionActive())render()});
@@ -541,7 +553,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state.pa
 window.addEventListener('online',()=>loadRuns({manual:true}));
 
 // Service Control Center: read-only, independent of live run polling.
-const serviceState={health:null,config:null,healthAt:0,configAt:0,healthLatency:null,configLatency:null,healthError:'',configError:'',category:'network',busy:false};
+const serviceState={health:null,config:null,history:[],healthAt:0,configAt:0,historyAt:0,healthLatency:null,configLatency:null,historyLatency:null,healthError:'',configError:'',historyError:'',category:'network',busy:false};
 const serviceFields=[['Service','service'],['Render','render'],['Upstash','upstash'],['Run storage','run_storage'],['Discord delivery','run_discord_mode'],['Online presence','online_enabled'],['Beat My Time','beat_my_time'],['Touge synchronized start','touge_synchronized_start'],['Maintenance','maintenance'],['Presence TTL','presence_ttl_seconds'],['Heartbeat','heartbeat_seconds'],['Challenge TTL','challenge_ttl_seconds'],['Run schema','run_schema_version'],['Graph retention','run_graph_ttl_seconds'],['Pending run retention','run_pending_retention_days'],['Configuration source','config_source']];
 function serviceDisplay(value,key=''){
   if(value===undefined||value===null)return '—';
@@ -578,15 +590,40 @@ function serviceRenderConfig(){
   const selected=config[serviceState.category];$('#service-config-grid').innerHTML=flattenConfig(selected).map(([key,value])=>`<div class="service-config-row"><span>${esc(key.replaceAll('_',' '))}</span><strong class="${typeof value==='boolean'?(value?'enabled':'disabled'):''}">${esc(serviceDisplay(value,key))}</strong></div>`).join('')||'<div class="muted">No settings in this category.</div>';
   $('#service-config-foot').textContent=`Source: ${payload.source||'—'} · Last successful refresh: ${new Date(serviceState.configAt).toLocaleTimeString()} · API response: ${serviceState.configLatency} ms${serviceState.configError?' · Latest refresh failed: '+serviceState.configError:''}`;
 }
+function parseReleaseHistory(raw){
+  let source=String(raw??'').trim();
+  if(source.startsWith('{')){try{const payload=JSON.parse(source);source=String(payload.history??payload.release_history??payload.data??'')}catch{}}
+  return source.split(/\r?\n/).map(line=>{
+    const match=line.trim().match(/^(\d{4}-\d{2}-\d{2})\s*\|\s*v?(\d+(?:\.\d+){1,3}(?:[-+][0-9a-z.-]+)?)\s*\|\s*(.+)$/i);
+    return match?{date:match[1],version:`v${match[2]}`,summary:match[3].trim(),major:/\bMAJOR\b/i.test(match[3])}:null;
+  }).filter(Boolean);
+}
+function serviceRenderVersions(){
+  const config=serviceState.config?.config||{};const client=config.client||{};const history=serviceState.history;
+  const latest=history[0]||null;const latestMajor=history.find(item=>item.major)||null;
+  const releaseFields=[['Latest release',latest?.version||'—'],['Latest MAJOR',latestMajor?.version||'—'],['Minimum online',client.minimum_online_version?shortVersion(client.minimum_online_version):'—'],['Recommended',client.recommended_version?shortVersion(client.recommended_version):'—']];
+  $('#version-release-grid').innerHTML=releaseFields.map(([label,value])=>`<div class="service-item"><div class="service-key">${esc(label)}</div><div class="service-value">${esc(value)}</div></div>`).join('');
+  $('#version-release-note').textContent=serviceState.historyError?`Release history unavailable: ${serviceState.historyError}`:latest?`Release history synchronized through ${latest.date}. MAJOR is derived from the newest entry containing the MAJOR marker.`:'No valid release-history entries were returned.';
+  $('#version-release-note').classList.toggle('version-warning',Boolean(serviceState.historyError));
+  const counts=new Map();state.runs.forEach(run=>{const version=clientVersion(run);counts.set(version,(counts.get(version)||0)+1)});
+  const rows=[...counts.entries()].sort(([left],[right])=>compareVersions(left,right));
+  $('#version-distribution').innerHTML=rows.length?`<table class="version-table"><thead><tr><th>Client version</th><th>Recorded runs</th></tr></thead><tbody>${rows.map(([version,count])=>`<tr><td class="version-name">${esc(version)}</td><td>${count.toLocaleString()}</td></tr>`).join('')}</tbody></table>`:'<div class="version-empty">No loaded runs are available.</div>';
+  const known=state.runs.filter(run=>clientVersion(run)!=='Unknown').length;const unknown=state.runs.length-known;
+  $('#version-distribution-note').textContent=`Based on ${state.runs.length.toLocaleString()} loaded runs, not unique drivers.${unknown?` ${unknown.toLocaleString()} run${unknown===1?' has':'s have'} no recognizable client version.`:''}`;
+  const checks=[];if(serviceState.historyAt)checks.push(`History refreshed ${new Date(serviceState.historyAt).toLocaleTimeString()}`);if(serviceState.historyLatency!==null)checks.push(`API response: ${serviceState.historyLatency} ms`);if(serviceState.configAt)checks.push(`Configuration refreshed ${new Date(serviceState.configAt).toLocaleTimeString()}`);
+  $('#service-versions-foot').textContent=checks.join(' · ');
+}
 async function serviceFetch(path){const started=performance.now();const response=await fetch(apiUrl(path),{headers:{Accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);const payload=await response.json();if(!payload||payload.success!==true)throw new Error('Unexpected API response');return {payload,latency:Math.round(performance.now()-started)}}
+async function serviceFetchHistory(){const started=performance.now();const response=await fetch(apiUrl('/updates/history'),{headers:{Accept:'text/plain, application/json'},cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);const history=parseReleaseHistory(await response.text());if(!history.length)throw new Error('No valid history entries');return {history,latency:Math.round(performance.now()-started)}}
 async function serviceLoadHealth(){try{const {payload,latency}=await serviceFetch('/health');serviceState.health=payload;serviceState.healthAt=Date.now();serviceState.healthLatency=latency;serviceState.healthError=''}catch(error){serviceState.healthError=error.message||'Request failed'}serviceRenderHealth()}
-async function serviceLoadConfig(){try{const {payload,latency}=await serviceFetch('/config');if(!payload.config||typeof payload.config!=='object')throw new Error('Configuration missing');serviceState.config=payload;serviceState.configAt=Date.now();serviceState.configLatency=latency;serviceState.configError=''}catch(error){serviceState.configError=error.message||'Request failed'}serviceRenderConfig()}
-async function serviceRefresh(){if(serviceState.busy)return;serviceState.busy=true;$('#service-refresh').disabled=true;try{await Promise.all([serviceLoadHealth(),serviceLoadConfig()])}finally{serviceState.busy=false;$('#service-refresh').disabled=false}}
+async function serviceLoadConfig(){try{const {payload,latency}=await serviceFetch('/config');if(!payload.config||typeof payload.config!=='object')throw new Error('Configuration missing');serviceState.config=payload;serviceState.configAt=Date.now();serviceState.configLatency=latency;serviceState.configError=''}catch(error){serviceState.configError=error.message||'Request failed'}serviceRenderConfig();serviceRenderVersions()}
+async function serviceLoadHistory(){try{const {history,latency}=await serviceFetchHistory();serviceState.history=history;serviceState.historyAt=Date.now();serviceState.historyLatency=latency;serviceState.historyError=''}catch(error){serviceState.historyError=error.message||'Request failed'}serviceRenderVersions()}
+async function serviceRefresh(){if(serviceState.busy)return;serviceState.busy=true;$('#service-refresh').disabled=true;try{await Promise.all([serviceLoadHealth(),serviceLoadConfig(),serviceLoadHistory()])}finally{serviceState.busy=false;$('#service-refresh').disabled=false}}
 $('#service-toggle').addEventListener('click',()=>{const body=$('#service-body');body.hidden=!body.hidden;$('#service-toggle').setAttribute('aria-expanded',String(!body.hidden));$('#service-chevron').textContent=body.hidden?'▾':'▴'});
-$$('[data-service-tab]').forEach(button=>button.addEventListener('click',()=>{$$('[data-service-tab]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active))});$('#service-health-view').hidden=button.dataset.serviceTab!=='health';$('#service-config-view').hidden=button.dataset.serviceTab!=='config'}));
+$$('[data-service-tab]').forEach(button=>button.addEventListener('click',()=>{$$('[data-service-tab]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active))});$$('.service-view').forEach(view=>{view.hidden=view.id!==`service-${button.dataset.serviceTab}-view`})}));
 $('#service-categories').addEventListener('click',event=>{const button=event.target.closest('[data-service-category]');if(button){serviceState.category=button.dataset.serviceCategory;serviceRenderConfig()}});
 $('#service-refresh').addEventListener('click',serviceRefresh);
-setInterval(()=>{if(!document.hidden)serviceLoadHealth()},30000);setInterval(()=>{if(!document.hidden)serviceLoadConfig()},60000);serviceRefresh();
+setInterval(()=>{if(!document.hidden)serviceLoadHealth()},30000);setInterval(()=>{if(!document.hidden)serviceLoadConfig()},60000);setInterval(()=>{if(!document.hidden)serviceLoadHistory()},60000);serviceRefresh();
 // Export only the currently visible/filtered API window, never private backend records.
 function exportCsv(){
   const fields=[['Run ID',r=>r.run_id],['Driver',driverName],['Run',runLabel],['Car',carName],['Track',trackName],['Server',serverName],['Elapsed (s)',r=>r.elapsed_time_s],['Slope (%)',r=>r.slope_pct],['Valid',r=>isValid(r)],['Date',formatFullDate]];
