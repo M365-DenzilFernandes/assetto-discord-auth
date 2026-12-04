@@ -12,6 +12,17 @@ import {
 } from "./live-race-sync.mjs";
 const app = express();
 const RUN_MAX_BODY_KB = Math.max(8, Math.min(64, Number(process.env.RUN_MAX_BODY_KB) || 32));
+const RELEASE_HISTORY_MAX_BODY_KB = Math.max(
+    64,
+    Math.min(512, Number(process.env.RELEASE_HISTORY_MAX_BODY_KB) || 256)
+);
+// Release history can be larger than normal API payloads. Apply the larger
+// parser only to its trusted sync route, leaving every existing route's body
+// limit unchanged.
+app.use(
+    "/updates/history/sync",
+    express.json({ limit: `${RELEASE_HISTORY_MAX_BODY_KB}kb` })
+);
 app.use(express.json({ limit: `${RUN_MAX_BODY_KB}kb` }));
 
 // Allow public browser access to Service Control Center endpoints.
@@ -37,6 +48,9 @@ const DISCORD_DASHBOARD_SECRET =
 // Discord attachment URLs never leave Render: Stage 2 authorizes a short-lived
 // session and proxies only a verified, entitlement-appropriate ZIP.
 const UPDATE_RELEASE_KEY = "mydragypro:updates:release-metadata";
+const UPDATE_RELEASE_HISTORY_KEY = "mydragypro:updates:release-history";
+const UPDATE_RELEASE_HISTORY_SCHEMA_VERSION = 1;
+const UPDATE_RELEASE_HISTORY_MAX_BYTES = RELEASE_HISTORY_MAX_BODY_KB * 1024;
 const UPDATE_AUTH_STATE_PREFIX = "mydragypro:updates:auth-state:";
 const UPDATE_SESSION_PREFIX = "mydragypro:updates:session:";
 const UPDATE_AUTH_TTL_SECONDS = Math.max(300, Math.min(900,
@@ -694,6 +708,75 @@ function validateUpdateReleaseMetadata(raw) {
         minimum_version: versionText(source.minimum_version, ""),
         pro,
         public: publicRelease
+    };
+}
+
+function releaseHistoryValidationError(message) {
+    const error = new Error(message);
+    error.code = "INVALID_RELEASE_HISTORY";
+    return error;
+}
+
+function normalizeReleaseHistoryDocument(rawValue) {
+    if (typeof rawValue !== "string") {
+        throw releaseHistoryValidationError("Release history must be plain text.");
+    }
+    let normalized = rawValue
+        .replace(/^\uFEFF/, "")
+        .replace(/\r\n?/g, "\n");
+    if (Buffer.byteLength(normalized, "utf8") > UPDATE_RELEASE_HISTORY_MAX_BYTES) {
+        throw releaseHistoryValidationError("Release history exceeded the size limit.");
+    }
+    const lines = normalized.split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    if (lines.length === 0) {
+        throw releaseHistoryValidationError("Release history contained no entries.");
+    }
+    const releasePattern = /^(\d{4}-\d{2}-\d{2})\s*\|\s*(v?\d+\.\d+\.\d+)\s*\|\s*(.+)$/i;
+    const seenVersions = new Set();
+    for (const line of lines) {
+        const match = releasePattern.exec(line);
+        if (!match) {
+            throw releaseHistoryValidationError(`Malformed release-history entry: ${line.slice(0, 160)}`);
+        }
+        const [year, month, day] = match[1].split("-").map(Number);
+        const candidateDate = new Date(Date.UTC(year, month - 1, day));
+        if (candidateDate.getUTCFullYear() !== year
+            || candidateDate.getUTCMonth() !== month - 1
+            || candidateDate.getUTCDate() !== day) {
+            throw releaseHistoryValidationError(`Invalid release date: ${match[1]}`);
+        }
+        const versionKey = match[2].replace(/^v/i, "").toLowerCase();
+        if (seenVersions.has(versionKey)) {
+            throw releaseHistoryValidationError(`Duplicate release version: ${match[2]}`);
+        }
+        seenVersions.add(versionKey);
+        const description = match[3].trim();
+        if (!description || description.length > 2000 || /[\u0000-\u001f\u007f]/.test(description)) {
+            throw releaseHistoryValidationError(`Invalid release description for ${match[2]}.`);
+        }
+    }
+    normalized = `${lines.join("\n")}\n`;
+    return {
+        history: normalized,
+        entryCount: lines.length,
+        sha256: crypto.createHash("sha256").update(normalized, "utf8").digest("hex")
+    };
+}
+
+function parseStoredReleaseHistory(rawValue) {
+    const stored = parseStoredJson(rawValue, "release history");
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return null;
+    const validated = normalizeReleaseHistoryDocument(stored.history);
+    if (stored.sha256 && !secureEqualText(stored.sha256, validated.sha256)) {
+        throw new Error("Stored release history failed its integrity check.");
+    }
+    return {
+        ...stored,
+        history: validated.history,
+        entry_count: validated.entryCount,
+        sha256: validated.sha256
     };
 }
 
@@ -1774,6 +1857,106 @@ app.post("/updates/releases", requireDashboardAccess, async (req, res) => {
             success: false,
             error: "Release metadata was rejected."
         });
+    }
+});
+
+// Stage 1A one-way history handoff. The Gist remains authoritative; this route
+// only accepts a complete, validated snapshot from the trusted Discord bot.
+// It uses a separate Upstash key and does not touch update/download metadata.
+app.post("/updates/history/sync", requireDashboardAccess, async (req, res) => {
+    noStore(res);
+    let validated;
+    try {
+        validated = normalizeReleaseHistoryDocument(req.body?.history);
+        const rawSuppliedHash = String(req.body?.source_sha256 || "").trim();
+        const suppliedHash = cleanHash(rawSuppliedHash);
+        if (rawSuppliedHash && !suppliedHash) {
+            throw releaseHistoryValidationError("Release-history digest was malformed.");
+        }
+        if (suppliedHash && !secureEqualText(suppliedHash, validated.sha256)) {
+            throw releaseHistoryValidationError("Release-history digest did not match the payload.");
+        }
+    } catch (error) {
+        console.error("[UPDATES] Release-history validation failed:", error.message);
+        return res.status(400).json({
+            success: false,
+            error: "Release history was rejected."
+        });
+    }
+    try {
+        const existingRaw = await upstashCommand("GET", UPDATE_RELEASE_HISTORY_KEY);
+        let existing = null;
+        if (existingRaw) {
+            try {
+                existing = parseStoredReleaseHistory(existingRaw);
+            } catch (error) {
+                console.error("[UPDATES] Replacing invalid stored release history:", error.message);
+            }
+        }
+        if (existing?.sha256 && secureEqualText(existing.sha256, validated.sha256)) {
+            return res.status(200).json({
+                success: true,
+                changed: false,
+                schema_version: UPDATE_RELEASE_HISTORY_SCHEMA_VERSION,
+                entry_count: validated.entryCount,
+                sha256: validated.sha256,
+                synced_at: existing.synced_at || null
+            });
+        }
+        const record = {
+            schema_version: UPDATE_RELEASE_HISTORY_SCHEMA_VERSION,
+            source: "github_gist",
+            source_url: cleanUpdateUrl(req.body?.source_url),
+            source_updated_at: cleanText(req.body?.source_updated_at, 50),
+            synced_at: new Date().toISOString(),
+            entry_count: validated.entryCount,
+            sha256: validated.sha256,
+            history: validated.history
+        };
+        await upstashCommand(
+            "SET",
+            UPDATE_RELEASE_HISTORY_KEY,
+            JSON.stringify(record)
+        );
+        return res.status(200).json({
+            success: true,
+            changed: true,
+            schema_version: record.schema_version,
+            entry_count: record.entry_count,
+            sha256: record.sha256,
+            synced_at: record.synced_at
+        });
+    } catch (error) {
+        console.error("[UPDATES] Release-history sync failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            error: "Release history could not be stored."
+        });
+    }
+});
+
+// Public Stage 1A retrieval endpoint. It intentionally returns the same plain-
+// text shape as the Gist so a later client migration can reuse its parser.
+app.get("/updates/history", async (req, res) => {
+    noStore(res);
+    res.set("Access-Control-Allow-Origin", "*");
+    try {
+        const storedRaw = await upstashCommand("GET", UPDATE_RELEASE_HISTORY_KEY);
+        const stored = parseStoredReleaseHistory(storedRaw);
+        if (!stored) {
+            return res.status(503).type("text/plain").send("Release history is not available yet.\n");
+        }
+        const etag = `"${stored.sha256}"`;
+        res.set("ETag", etag);
+        res.set("X-MyDragyPro-History-SHA256", stored.sha256);
+        res.set("X-MyDragyPro-History-Entries", String(stored.entry_count));
+        if (String(req.get("If-None-Match") || "") === etag) {
+            return res.status(304).end();
+        }
+        return res.status(200).type("text/plain; charset=utf-8").send(stored.history);
+    } catch (error) {
+        console.error("[UPDATES] Release-history read failed:", error.response?.status || error.message);
+        return res.status(503).type("text/plain").send("Release history is temporarily unavailable.\n");
     }
 });
 
