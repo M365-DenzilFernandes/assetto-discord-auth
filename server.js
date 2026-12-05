@@ -63,6 +63,9 @@ const ADMIN_AUTH_STATE_TTL_SECONDS = Math.max(300, Math.min(900,
 const ADMIN_SESSION_TTL_SECONDS = Math.max(900, Math.min(86400,
     Number(process.env.ADMIN_SESSION_TTL_SECONDS) || 14400));
 const ADMIN_SESSION_COOKIE = "__Secure-mdp_admin_session";
+// Bound each bulk request so an accidental or forged payload cannot monopolize
+// the Render worker. The dashboard transparently chunks larger selections.
+const ADMIN_BULK_DELETE_MAX = 100;
 // Update metadata is written by the existing Discord bot and stored server-side.
 // Discord attachment URLs never leave Render: Stage 2 authorizes a short-lived
 // session and proxies only a verified, entitlement-appropriate ZIP.
@@ -4372,60 +4375,66 @@ function recordTypeOrder(runType) {
     return index < 0 ? RUN_RECORD_TYPE_ORDER.length : index;
 }
 
+async function permanentlyDeleteStoredRun(runId) {
+    const record = parseStoredJson(
+        await upstashCommand("GET", runKey(runId)),
+        "run selected for permanent deletion"
+    );
+    if (!record) {
+        return { run_id: runId, status: "not_found", error: "Run not found or already deleted." };
+    }
+    if (cleanRunId(record.run_id) !== runId) {
+        throw new Error("Stored run identity does not match the requested run ID.");
+    }
+
+    const playerKey = cleanRunObjectText(record.player_key, 128);
+    const runType = cleanRunType(record.run_type);
+    if (!playerKey || !runType) {
+        throw new Error("Stored run is missing required deletion index metadata.");
+    }
+
+    const indexKeys = [
+        RUN_ALL_INDEX_KEY,
+        runPlayerIndexKey(playerKey),
+        runKindIndexKey(runType),
+        RUN_PENDING_INDEX_KEY,
+        RUN_PROCESSING_INDEX_KEY,
+        RUN_FAILED_INDEX_KEY,
+        // Remove this member defensively even if an old record's eligibility
+        // flag is inconsistent with its leaderboard index.
+        runLeaderboardKey(runType)
+    ];
+    const teleportRouteKey = runRecordRouteKey(record);
+    if (teleportRouteKey) indexKeys.push(runTeleportIndexKey(teleportRouteKey));
+
+    const keys = [
+        runKey(runId),
+        runGraphKey(runId),
+        runOutboxKey(runId),
+        RUN_RECORD_CACHE_VERSION_KEY,
+        ...indexKeys
+    ];
+    const deleted = Number(await upstashCommand(
+        "EVAL",
+        DELETE_RUN_SCRIPT,
+        keys.length,
+        ...keys,
+        runId
+    )) === 1;
+    return deleted
+        ? { run_id: runId, status: "deleted" }
+        : { run_id: runId, status: "not_found", error: "Run not found or already deleted." };
+}
+
 app.delete("/admin/runs/:runId", requireRunStorage, requireAdminRunDeletion, async (req, res) => {
     try {
         const runId = cleanRunId(req.params.runId);
         if (!runId) {
             return res.status(400).json({ success: false, error: "Invalid run ID." });
         }
-
-        const record = parseStoredJson(
-            await upstashCommand("GET", runKey(runId)),
-            "run selected for permanent deletion"
-        );
-        if (!record) {
-            return res.status(404).json({ success: false, error: "Run not found or already deleted." });
-        }
-        if (cleanRunId(record.run_id) !== runId) {
-            throw new Error("Stored run identity does not match the requested run ID.");
-        }
-
-        const playerKey = cleanRunObjectText(record.player_key, 128);
-        const runType = cleanRunType(record.run_type);
-        if (!playerKey || !runType) {
-            throw new Error("Stored run is missing required deletion index metadata.");
-        }
-
-        const indexKeys = [
-            RUN_ALL_INDEX_KEY,
-            runPlayerIndexKey(playerKey),
-            runKindIndexKey(runType),
-            RUN_PENDING_INDEX_KEY,
-            RUN_PROCESSING_INDEX_KEY,
-            RUN_FAILED_INDEX_KEY,
-            // Remove this member defensively even if an old record's eligibility
-            // flag is inconsistent with its leaderboard index.
-            runLeaderboardKey(runType)
-        ];
-        const teleportRouteKey = runRecordRouteKey(record);
-        if (teleportRouteKey) indexKeys.push(runTeleportIndexKey(teleportRouteKey));
-
-        const keys = [
-            runKey(runId),
-            runGraphKey(runId),
-            runOutboxKey(runId),
-            RUN_RECORD_CACHE_VERSION_KEY,
-            ...indexKeys
-        ];
-        const deleted = Number(await upstashCommand(
-            "EVAL",
-            DELETE_RUN_SCRIPT,
-            keys.length,
-            ...keys,
-            runId
-        )) === 1;
-        if (!deleted) {
-            return res.status(404).json({ success: false, error: "Run not found or already deleted." });
+        const result = await permanentlyDeleteStoredRun(runId);
+        if (result.status !== "deleted") {
+            return res.status(404).json({ success: false, error: result.error });
         }
 
         // PB and leaderboard responses are process-local caches over Redis
@@ -4448,6 +4457,62 @@ app.delete("/admin/runs/:runId", requireRunStorage, requireAdminRunDeletion, asy
             error: "The run could not be permanently deleted. No success was reported; verify the record before retrying."
         });
     }
+});
+
+app.post("/admin/runs/bulk-delete", requireRunStorage, requireAdminRunDeletion, async (req, res) => {
+    const supplied = req.body?.run_ids;
+    if (!Array.isArray(supplied) || supplied.length < 1 || supplied.length > ADMIN_BULK_DELETE_MAX) {
+        return res.status(400).json({
+            success: false,
+            error: `run_ids must contain between 1 and ${ADMIN_BULK_DELETE_MAX} run IDs.`
+        });
+    }
+    const runIds = supplied.map(cleanRunId);
+    if (runIds.some((runId) => !runId)) {
+        return res.status(400).json({ success: false, error: "One or more run IDs are invalid." });
+    }
+    if (new Set(runIds).size !== runIds.length) {
+        return res.status(400).json({ success: false, error: "Duplicate run IDs are not allowed." });
+    }
+
+    const results = [];
+    // Keep requests sequential: each record is removed atomically by Redis, and
+    // bounded sequencing avoids burst pressure on Upstash. A failure for one run
+    // is reported without hiding or rolling back successful deletions.
+    for (const runId of runIds) {
+        try {
+            results.push(await permanentlyDeleteStoredRun(runId));
+        } catch (error) {
+            console.error(
+                `[ADMIN RUNS] Bulk deletion failed for ${runId}:`,
+                error.response?.status || error.message
+            );
+            results.push({
+                run_id: runId,
+                status: "failed",
+                error: "This run could not be deleted. Verify it before retrying."
+            });
+        }
+    }
+
+    const deletedCount = results.filter((item) => item.status === "deleted").length;
+    const notFoundCount = results.filter((item) => item.status === "not_found").length;
+    const failedCount = results.length - deletedCount - notFoundCount;
+    if (deletedCount) runRecordResponseCache.clear();
+    console.warn(
+        `[ADMIN RUNS] Bulk permanent deletion by Discord administrator ${req.mdpAdmin.discord_id}: `
+        + `${deletedCount} deleted, ${notFoundCount} not found, ${failedCount} failed.`
+    );
+    return res.status(deletedCount === results.length ? 200 : 207).json({
+        success: deletedCount === results.length,
+        complete: deletedCount === results.length,
+        permanently_deleted: deletedCount,
+        not_found: notFoundCount,
+        failed: failedCount,
+        requested: results.length,
+        results,
+        server_time: nowUnixSeconds()
+    });
 });
 
 app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => {
