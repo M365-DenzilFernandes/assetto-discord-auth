@@ -935,7 +935,7 @@ async function fetchVerifiedUpdatePackage(packageInfo) {
         }
         return { tempPath, size: receivedBytes };
     } catch (error) {
-        await fs.promises.rm(tempPath, { force: true }).catch(() => { });
+        await fs.promises.rm(tempPath, { force: true }).catch(() => {});
         throw error;
     }
 }
@@ -1093,6 +1093,50 @@ async function readAdminSession(req) {
         && secureEqualText(session.discord_id, MYDRAGYPRO_ADMIN_DISCORD_ID)
         && Number(session?.expires_at || 0) > Date.now();
     return { token, session: valid ? session : null };
+}
+async function requireAdminRunDeletion(req, res, next) {
+    noStore(res);
+    res.set("X-Content-Type-Options", "nosniff");
+    if (!adminAuthConfigured()) {
+        return res.status(503).json({
+            success: false,
+            error: "Administrator authentication is not configured."
+        });
+    }
+    if (!requestOriginMatchesHost(req)) {
+        return res.status(403).json({
+            success: false,
+            error: "Invalid request origin."
+        });
+    }
+    try {
+        const { token, session } = await readAdminSession(req);
+        if (!session) {
+            if (token) {
+                await upstashCommand("DEL", adminSessionKey(token)).catch(() => {});
+                clearAdminSessionCookie(res);
+            }
+            return res.status(401).json({
+                success: false,
+                error: "A verified administrator session is required."
+            });
+        }
+        const suppliedCsrf = String(req.get("X-CSRF-Token") || "");
+        if (!suppliedCsrf || !secureEqualText(suppliedCsrf, session.csrf_token)) {
+            return res.status(403).json({
+                success: false,
+                error: "Invalid CSRF token."
+            });
+        }
+        req.mdpAdmin = session;
+        return next();
+    } catch (error) {
+        console.error("[ADMIN RUNS] Authorization failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            error: "Administrator authorization is temporarily unavailable."
+        });
+    }
 }
 function discordAuthorizeUrl(state) {
     const query = new URLSearchParams({
@@ -1687,7 +1731,7 @@ app.get("/admin/auth/callback", async (req, res) => {
         if (!secureEqualText(discordId, MYDRAGYPRO_ADMIN_DISCORD_ID)) {
             const previousToken = adminSessionToken(req);
             if (previousToken) {
-                await upstashCommand("DEL", adminSessionKey(previousToken)).catch(() => { });
+                await upstashCommand("DEL", adminSessionKey(previousToken)).catch(() => {});
             }
             clearAdminSessionCookie(res);
             console.warn(`[ADMIN AUTH] Access denied for Discord user ${discordId}.`);
@@ -1732,7 +1776,7 @@ app.get("/admin/auth/callback", async (req, res) => {
             success: true,
             title: "Administrator Verified",
             message: "Your Discord identity matches the configured MyDragyPro administrator.",
-            detail: "Stage A authentication is active. Run deletion is not implemented or enabled."
+            detail: "Administrator authentication is active. Permanent run deletion is enabled in Historical Run Explorer."
         });
     } catch (error) {
         console.error(
@@ -1763,7 +1807,7 @@ app.get("/admin/auth/session", async (req, res) => {
         const { token, session } = await readAdminSession(req);
         if (!session) {
             if (token) {
-                await upstashCommand("DEL", adminSessionKey(token)).catch(() => { });
+                await upstashCommand("DEL", adminSessionKey(token)).catch(() => {});
                 clearAdminSessionCookie(res);
             }
             return res.status(200).json({
@@ -1785,7 +1829,7 @@ app.get("/admin/auth/session", async (req, res) => {
             },
             csrf_token: session.csrf_token,
             expires_at: new Date(session.expires_at).toISOString(),
-            deletion_enabled: false
+            deletion_enabled: RUN_STORAGE_ENABLED
         });
     } catch (error) {
         console.error("[ADMIN AUTH] Session check failed:", error.response?.status || error.message);
@@ -2531,7 +2575,7 @@ app.get("/updates/package", requireUpdateSession, async (req, res) => {
     } finally {
         activeUpdateDownloads = Math.max(0, activeUpdateDownloads - 1);
         if (tempPath) {
-            await fs.promises.rm(tempPath, { force: true }).catch(() => { });
+            await fs.promises.rm(tempPath, { force: true }).catch(() => {});
         }
     }
 });
@@ -2888,34 +2932,34 @@ app.get(
             }
             const multiplayer = players.filter((player) => player.session_type === "multiplayer").length;
             const retentionSeconds = Math.min(config.challenges.ttl_seconds, config.experience.results_retention_seconds);
-            const challengeCutoff = now - retentionSeconds;
-            const [, challengeIdsRaw] = await upstashPipeline([
-                ["ZREMRANGEBYSCORE", CHALLENGE_INDEX_KEY, 0, challengeCutoff - 1],
-                ["ZREVRANGEBYSCORE", CHALLENGE_INDEX_KEY, now, challengeCutoff, "LIMIT", 0, 50]
-            ]);
-            const challengeIds = Array.isArray(challengeIdsRaw)
-                ? challengeIdsRaw.map((value) => cleanText(value, 64)).filter((value) => /^[a-f0-9]{32}$/.test(value))
-                : [];
-            let challengeRecords = [];
-            if (challengeIds.length > 0) {
-                challengeRecords = await upstashPipeline(challengeIds.map((id) => ["GET", challengeKey(id)]));
+        const challengeCutoff = now - retentionSeconds;
+        const [, challengeIdsRaw] = await upstashPipeline([
+            ["ZREMRANGEBYSCORE", CHALLENGE_INDEX_KEY, 0, challengeCutoff - 1],
+            ["ZREVRANGEBYSCORE", CHALLENGE_INDEX_KEY, now, challengeCutoff, "LIMIT", 0, 50]
+        ]);
+        const challengeIds = Array.isArray(challengeIdsRaw)
+            ? challengeIdsRaw.map((value) => cleanText(value, 64)).filter((value) => /^[a-f0-9]{32}$/.test(value))
+            : [];
+        let challengeRecords = [];
+        if (challengeIds.length > 0) {
+            challengeRecords = await upstashPipeline(challengeIds.map((id) => ["GET", challengeKey(id)]));
+        }
+        const challenges = [];
+        const results = [];
+        for (let index = 0; index < challengeIds.length; index += 1) {
+            try {
+                const parsed = parseStoredJson(challengeRecords[index], "challenge record");
+                const item = dashboardChallenge(parsed);
+                if (!item) continue;
+                if (["pending", "accepted"].includes(item.status) && item.expires_at > now) challenges.push(item);
+                else if (["completed", "forfeited"].includes(item.status)) results.push(item);
+            } catch {
+                console.warn("[DASHBOARD] Invalid challenge record skipped:", challengeIds[index]);
             }
-            const challenges = [];
-            const results = [];
-            for (let index = 0; index < challengeIds.length; index += 1) {
-                try {
-                    const parsed = parseStoredJson(challengeRecords[index], "challenge record");
-                    const item = dashboardChallenge(parsed);
-                    if (!item) continue;
-                    if (["pending", "accepted"].includes(item.status) && item.expires_at > now) challenges.push(item);
-                    else if (["completed", "forfeited"].includes(item.status)) results.push(item);
-                } catch {
-                    console.warn("[DASHBOARD] Invalid challenge record skipped:", challengeIds[index]);
-                }
-            }
-            challenges.sort((a, b) => b.created_at - a.created_at);
-            results.sort((a, b) => (b.terminal_at || b.completed_at) - (a.terminal_at || a.completed_at));
-            return res.status(200).json({
+        }
+        challenges.sort((a, b) => b.created_at - a.created_at);
+        results.sort((a, b) => (b.terminal_at || b.completed_at) - (a.terminal_at || a.completed_at));
+        return res.status(200).json({
                 success: true,
                 source: "mydragypro_game_heartbeat",
                 server_time: now,
@@ -2926,11 +2970,11 @@ app.get(
                 multiplayer_count: multiplayer,
                 singleplayer_count: players.length - multiplayer,
                 challenge_count: challenges.length,
-                result_count: results.length,
-                players,
-                challenges: challenges.slice(0, 5),
-                results: results.slice(0, 5)
-            });
+            result_count: results.length,
+            players,
+            challenges: challenges.slice(0, 5),
+            results: results.slice(0, 5)
+        });
         } catch (error) {
             console.error(
                 "[DASHBOARD] Presence lookup failed:",
@@ -3216,7 +3260,7 @@ app.post(
                     challengeTtl
                 ],
                 ["ZADD", CHALLENGE_INDEX_KEY, now, challengeId],
-                ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
+        ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
                 ["ZADD", challengeOutboxKey(fromPlayerId), expiresAt, challengeId],
                 ["EXPIRE", challengeInboxKey(toPlayerId), challengeTtl],
                 ["EXPIRE", challengeOutboxKey(fromPlayerId), challengeTtl],
@@ -3734,6 +3778,7 @@ const RUN_PLAYER_INDEX_PREFIX = "mydragypro:runs:player:";
 const RUN_KIND_INDEX_PREFIX = "mydragypro:runs:kind:";
 const RUN_TELEPORT_INDEX_PREFIX = "mydragypro:runs:teleport:";
 const RUN_LEADERBOARD_PREFIX = "mydragypro:leaderboard:";
+const RUN_RECORD_CACHE_VERSION_KEY = "mydragypro:runs:record-cache-version";
 const RUN_PENDING_INDEX_KEY = "mydragypro:discord:pending";
 const RUN_PROCESSING_INDEX_KEY = "mydragypro:discord:processing";
 const RUN_FAILED_INDEX_KEY = "mydragypro:discord:failed";
@@ -3941,6 +3986,21 @@ if KEYS[5] ~= '' and ARGV[4] ~= '' then redis.call('ZADD', KEYS[5], ARGV[5], ARG
 if KEYS[6] ~= '' then redis.call('ZADD', KEYS[6], ARGV[2], ARGV[3]) end
 redis.call('SET', KEYS[7], ARGV[6])
 if ARGV[7] == '1' then redis.call('ZADD', KEYS[8], ARGV[8], ARGV[3]) end
+return 1
+`;
+
+// Permanently remove the run bundle and every exact sorted-set reference in a
+// single Redis operation. KEYS[1..3] are the run, graph, and Discord outbox
+// records; KEYS[4] is a cross-instance cache generation; the remaining keys
+// are indexes whose member is ARGV[1] (run_id).
+const DELETE_RUN_SCRIPT = String.raw`
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])
+redis.call('INCR', KEYS[4])
+for index = 5, #KEYS do
+  redis.call('ZREM', KEYS[index], ARGV[1])
+end
 return 1
 `;
 
@@ -4312,6 +4372,84 @@ function recordTypeOrder(runType) {
     return index < 0 ? RUN_RECORD_TYPE_ORDER.length : index;
 }
 
+app.delete("/admin/runs/:runId", requireRunStorage, requireAdminRunDeletion, async (req, res) => {
+    try {
+        const runId = cleanRunId(req.params.runId);
+        if (!runId) {
+            return res.status(400).json({ success: false, error: "Invalid run ID." });
+        }
+
+        const record = parseStoredJson(
+            await upstashCommand("GET", runKey(runId)),
+            "run selected for permanent deletion"
+        );
+        if (!record) {
+            return res.status(404).json({ success: false, error: "Run not found or already deleted." });
+        }
+        if (cleanRunId(record.run_id) !== runId) {
+            throw new Error("Stored run identity does not match the requested run ID.");
+        }
+
+        const playerKey = cleanRunObjectText(record.player_key, 128);
+        const runType = cleanRunType(record.run_type);
+        if (!playerKey || !runType) {
+            throw new Error("Stored run is missing required deletion index metadata.");
+        }
+
+        const indexKeys = [
+            RUN_ALL_INDEX_KEY,
+            runPlayerIndexKey(playerKey),
+            runKindIndexKey(runType),
+            RUN_PENDING_INDEX_KEY,
+            RUN_PROCESSING_INDEX_KEY,
+            RUN_FAILED_INDEX_KEY,
+            // Remove this member defensively even if an old record's eligibility
+            // flag is inconsistent with its leaderboard index.
+            runLeaderboardKey(runType)
+        ];
+        const teleportRouteKey = runRecordRouteKey(record);
+        if (teleportRouteKey) indexKeys.push(runTeleportIndexKey(teleportRouteKey));
+
+        const keys = [
+            runKey(runId),
+            runGraphKey(runId),
+            runOutboxKey(runId),
+            RUN_RECORD_CACHE_VERSION_KEY,
+            ...indexKeys
+        ];
+        const deleted = Number(await upstashCommand(
+            "EVAL",
+            DELETE_RUN_SCRIPT,
+            keys.length,
+            ...keys,
+            runId
+        )) === 1;
+        if (!deleted) {
+            return res.status(404).json({ success: false, error: "Run not found or already deleted." });
+        }
+
+        // PB and leaderboard responses are process-local caches over Redis
+        // indexes. Clearing them makes any replacement best run visible on the
+        // next request immediately.
+        runRecordResponseCache.clear();
+        console.warn(
+            `[ADMIN RUNS] Permanently deleted run ${runId} by Discord administrator ${req.mdpAdmin.discord_id}.`
+        );
+        return res.status(200).json({
+            success: true,
+            permanently_deleted: true,
+            run_id: runId,
+            server_time: nowUnixSeconds()
+        });
+    } catch (error) {
+        console.error("[ADMIN RUNS] Permanent deletion failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            error: "The run could not be permanently deleted. No success was reported; verify the record before retrying."
+        });
+    }
+});
+
 app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => {
     noStore(res);
     try {
@@ -4525,7 +4663,11 @@ app.get("/runs/public/personal-bests", preparePublicRunResponse, requireRunStora
             track: cleanRunFilter(req.query.track, 200),
             route: cleanRunFilter(req.query.route, 220)
         };
-        const cacheKey = recordsCacheKey("personal-bests", { scope, run_type: selectedType || "all", ...filters });
+        const cacheVersion = cleanText(
+            await upstashCommand("GET", RUN_RECORD_CACHE_VERSION_KEY),
+            40
+        ) || "0";
+        const cacheKey = recordsCacheKey(`personal-bests:${cacheVersion}`, { scope, run_type: selectedType || "all", ...filters });
         const cached = getRecordsCache(cacheKey);
         if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
         const bestByGroup = new Map();
@@ -4592,7 +4734,11 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
             route: cleanRunFilter(req.query.route, 220)
         };
         if (runType === "teleport" && !filters.route) return res.status(400).json({ success: false, error: "Enter a Teleport route so only matching routes are compared." });
-        const cacheKey = recordsCacheKey("leaderboard", { run_type: runType, sort, limit, ...filters });
+        const cacheVersion = cleanText(
+            await upstashCommand("GET", RUN_RECORD_CACHE_VERSION_KEY),
+            40
+        ) || "0";
+        const cacheKey = recordsCacheKey(`leaderboard:${cacheVersion}`, { run_type: runType, sort, limit, ...filters });
         const cached = getRecordsCache(cacheKey);
         if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
         const matchedRecords = [];
