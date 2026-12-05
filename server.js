@@ -3355,15 +3355,6 @@ const RUN_FALLBACK_GRACE_SECONDS = Math.max(15, Math.min(3600, Number(process.en
 const RUN_QUEUE_MAX_ATTEMPTS = Math.max(1, Math.min(50, Number(process.env.RUN_QUEUE_MAX_ATTEMPTS) || 10));
 const RUN_BOT_API_KEY = process.env.RUN_BOT_API_KEY || DISCORD_DASHBOARD_SECRET || "";
 const RUN_ACCEPTED_TYPES = new Set(["60-130", "100-150", "100-200", "200-250", "1320", "2640", "teleport"]);
-const RUN_TYPE_ORDER = Object.freeze(["60-130", "100-150", "100-200", "200-250", "1320", "2640", "teleport"]);
-const RUN_HISTORY_PAGE_MAX = 100;
-const RUN_HISTORY_SCAN_MAX = 2500;
-const RUN_READ_BATCH_SIZE = 250;
-const RUN_PB_CACHE_MS = Math.max(5000, Math.min(300000, Number(process.env.RUN_PB_CACHE_MS) || 30000));
-const RUN_PB_CACHE_MAX_ENTRIES = 40;
-const RUN_PB_MAX_CONCURRENT = Math.max(1, Math.min(4, Number(process.env.RUN_PB_MAX_CONCURRENT) || 2));
-const runPersonalBestCache = new Map();
-let runPersonalBestActiveCalculations = 0;
 const RUN_FORBIDDEN_GRAPH_FIELDS = new Set([
     "graphSm", "gGraphSm", "slopeGraphSm", "graphData", "gGraphData",
     "slopeGraphData", "telemetry", "chart", "chart_config", "graph_payload"
@@ -3764,137 +3755,166 @@ function preparePublicRunResponse(_req, res, next) {
     return next();
 }
 
-// Stage A/B public analysis helpers. They only read the permanent run records
-// and deliberately reuse the stored validity and leaderboard_eligible flags.
-function cleanRunQueryText(value, maximum = 200) {
-    const normalized = String(value ?? "").trim().replace(/\s+/g, " ");
-    if (normalized.length > maximum) throw new Error("A run filter is too long.");
-    return normalized;
+// All-history History, Personal Bests, and Records leaderboard helpers.
+const RUN_HISTORY_PAGE_MAX = 100;
+const RUN_HISTORY_SCAN_CHUNK = 250;
+const RUN_HISTORY_SCAN_MAX = 5000;
+const RUN_RECORD_SCAN_CHUNK = 500;
+const RUN_RECORD_CACHE_SECONDS = (() => {
+    const configured = Number(process.env.RUN_RECORD_CACHE_SECONDS);
+    return Number.isFinite(configured) ? Math.max(0, Math.min(120, configured)) : 10;
+})();
+const RUN_RECORD_TYPE_ORDER = [...RUN_ACCEPTED_TYPES];
+const runRecordResponseCache = new Map();
+
+function cleanRunFilter(value, maximum = 200) {
+    return cleanText(value, maximum).toLocaleLowerCase();
 }
-function runQueryIncludes(value, filter) {
-    return !filter || String(value ?? "").toLocaleLowerCase().includes(filter.toLocaleLowerCase());
+function runRecordCreatedAt(record) {
+    return Number(record?.created_at_server) || Number(record?.created_at_client) || 0;
 }
-function runTrackSearchText(record) {
-    const track = isPlainObject(record?.track) ? record.track : {};
-    return `${track.display_name || ""} ${track.configuration || ""} ${track.id || ""}`.trim();
+function runRecordDriverName(record) {
+    return cleanRunObjectText(record?.driver?.display_name, 100) || "Driver";
 }
-function runCarSearchText(record) {
-    const car = isPlainObject(record?.car) ? record.car : {};
-    return `${car.display_name || ""} ${car.id || ""}`.trim();
+function runRecordCarName(record) {
+    return cleanRunObjectText(record?.car?.display_name, 160) || "Unknown";
 }
-function runDriverSearchText(record) {
-    const driver = isPlainObject(record?.driver) ? record.driver : {};
-    return String(driver.display_name || "");
+function runRecordTrackText(record) {
+    return [record?.track?.display_name, record?.track?.configuration]
+        .map((value) => cleanRunObjectText(value, 200))
+        .filter(Boolean)
+        .join(" ");
 }
-function runTeleportSearchText(record) {
-    const teleport = isPlainObject(record?.teleport) ? record.teleport : {};
-    return `${teleport.route_name || ""} ${teleport.start_group || ""} ${teleport.start_point || ""} ${teleport.end_group || ""} ${teleport.end_point || ""}`.trim();
+function runRecordRouteText(record) {
+    return [
+        record?.teleport?.route_name,
+        record?.teleport?.start_group,
+        record?.teleport?.start_point,
+        record?.teleport?.end_group,
+        record?.teleport?.end_point
+    ].map((value) => cleanRunObjectText(value, 220)).filter(Boolean).join(" ");
 }
-function parseRunDateFilter(value, endOfDay = false) {
-    if (value === undefined || value === null || value === "") return null;
-    const source = String(value).trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(source)) throw new Error("Run dates must use YYYY-MM-DD.");
-    const suffix = endOfDay ? "T23:59:59.999Z" : "T00:00:00.000Z";
-    const milliseconds = Date.parse(`${source}${suffix}`);
-    if (!Number.isFinite(milliseconds) || new Date(milliseconds).toISOString().slice(0, 10) !== source) {
-        throw new Error("A run date is invalid.");
+function runRecordContains(value, query) {
+    return !query || String(value || "").toLocaleLowerCase().includes(query);
+}
+function runRecordElapsed(record) {
+    const elapsed = Number(record?.elapsed_time_s);
+    return Number.isFinite(elapsed) && elapsed > 0 ? elapsed : Number.POSITIVE_INFINITY;
+}
+function runRecordDriverKey(record) {
+    const playerKey = cleanRunObjectText(record?.player_key, 128);
+    if (playerKey) return `player:${playerKey}`;
+    return `name:${runRecordDriverName(record).toLocaleLowerCase()}`;
+}
+function runRecordRouteKey(record) {
+    const stored = cleanRunObjectText(record?.teleport?.route_key, 80);
+    if (stored) return stored;
+    const start = cleanRunObjectText(record?.teleport?.start_point, 100).toLocaleLowerCase();
+    const end = cleanRunObjectText(record?.teleport?.end_point, 100).toLocaleLowerCase();
+    return start && end ? runDigest(`${start}\n${end}`).slice(0, 32) : "";
+}
+function publicRunRoute(record) {
+    if (record?.run_type !== "teleport" || !isPlainObject(record.teleport)) return null;
+    return {
+        route_name: cleanRunObjectText(record.teleport.route_name, 220),
+        start_point: cleanRunObjectText(record.teleport.start_point, 100),
+        end_point: cleanRunObjectText(record.teleport.end_point, 100)
+    };
+}
+function betterRunRecord(candidate, current) {
+    if (!current) return true;
+    const timeDifference = runRecordElapsed(candidate) - runRecordElapsed(current);
+    if (timeDifference !== 0) return timeDifference < 0;
+    const dateDifference = runRecordCreatedAt(candidate) - runRecordCreatedAt(current);
+    if (dateDifference !== 0) return dateDifference > 0;
+    return String(candidate?.run_id || "").localeCompare(String(current?.run_id || "")) < 0;
+}
+function recordsCacheKey(prefix, query) {
+    const values = Object.entries(query || {})
+        .filter(([, value]) => value !== undefined && value !== null && value !== "")
+        .sort(([left], [right]) => left.localeCompare(right));
+    return `${prefix}:${JSON.stringify(values)}`;
+}
+function getRecordsCache(key) {
+    if (!RUN_RECORD_CACHE_SECONDS) return null;
+    const cached = runRecordResponseCache.get(key);
+    if (!cached || cached.expiresAt <= Date.now()) {
+        if (cached) runRecordResponseCache.delete(key);
+        return null;
     }
+    return cached.payload;
+}
+function setRecordsCache(key, payload) {
+    if (!RUN_RECORD_CACHE_SECONDS) return;
+    if (runRecordResponseCache.size >= 100) {
+        const oldestKey = runRecordResponseCache.keys().next().value;
+        if (oldestKey !== undefined) runRecordResponseCache.delete(oldestKey);
+    }
+    runRecordResponseCache.set(key, {
+        expiresAt: Date.now() + RUN_RECORD_CACHE_SECONDS * 1000,
+        payload
+    });
+}
+function parseHistoryDate(value, endOfDay = false) {
+    const text = String(value || "").trim();
+    if (!text) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error("History dates must use YYYY-MM-DD.");
+    const milliseconds = Date.parse(`${text}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
+    if (!Number.isFinite(milliseconds)) throw new Error("A history date is invalid.");
     return Math.floor(milliseconds / 1000);
 }
-function normalizeRunTypeFilter(value) {
-    const source = String(value || "all").trim().toLowerCase();
-    if (!source || source === "all") return "";
-    const kind = cleanRunType(source);
-    if (!kind) throw new Error("Run type filter is invalid.");
-    return kind;
+function encodeHistoryCursor(offset) {
+    return Buffer.from(JSON.stringify({ v: 1, offset }), "utf8").toString("base64url");
 }
-function normalizeRunValidityFilter(value) {
-    const source = String(value || "all").trim().toLowerCase();
-    if (!["all", "valid", "invalid"].includes(source)) throw new Error("Validity filter is invalid.");
-    return source;
-}
-function encodeRunHistoryCursor(payload) {
-    return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
-}
-function decodeRunHistoryCursor(value) {
-    const source = String(value || "");
-    if (!source || source.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(source)) throw new Error("History cursor is invalid.");
+function decodeHistoryCursor(value) {
+    if (!value) return 0;
     try {
-        const parsed = JSON.parse(Buffer.from(source, "base64url").toString("utf8"));
-        if (!isPlainObject(parsed) || parsed.v !== 1 || !Number.isInteger(parsed.offset) || parsed.offset < 0 ||
-            !Number.isFinite(parsed.snapshot_max) || typeof parsed.filter_hash !== "string") {
-            throw new Error("invalid");
-        }
-        return parsed;
+        const parsed = JSON.parse(Buffer.from(String(value), "base64url").toString("utf8"));
+        const offset = Number(parsed?.offset);
+        if (parsed?.v !== 1 || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000000) throw new Error("bad cursor");
+        return offset;
     } catch {
-        throw new Error("History cursor is invalid.");
+        throw new Error("The history cursor is invalid. Start a new search.");
     }
 }
-function recordPassesRunFilters(record, filters, { requireEligible = false } = {}) {
-    if (!isPlainObject(record)) return false;
-    if (requireEligible && !(record.leaderboard_eligible === true && record.validity?.valid === true)) return false;
-    if (filters.runType && cleanRunType(record.run_type) !== filters.runType) return false;
-    if (filters.validity === "valid" && record.validity?.valid !== true) return false;
-    if (filters.validity === "invalid" && record.validity?.valid === true) return false;
-    if (!runQueryIncludes(runDriverSearchText(record), filters.driver)) return false;
-    if (!runQueryIncludes(runCarSearchText(record), filters.car)) return false;
-    if (!runQueryIncludes(runTrackSearchText(record), filters.track)) return false;
-    if (!runQueryIncludes(runTeleportSearchText(record), filters.route)) return false;
-    return true;
-}
-async function readRunRecords(runIds, label) {
+async function loadStoredRuns(runIds) {
     const ids = (Array.isArray(runIds) ? runIds : []).map(cleanRunId).filter(Boolean);
     if (!ids.length) return [];
     const rawRecords = await upstashCommand("MGET", ...ids.map((runId) => runKey(runId)));
-    return (Array.isArray(rawRecords) ? rawRecords : []).map((raw) => {
-        try { return parseStoredJson(raw, label); }
-        catch (error) { console.warn(`[RUNS] Skipping malformed ${label}:`, error.message); return null; }
-    });
+    return (Array.isArray(rawRecords) ? rawRecords : [])
+        .map((raw) => parseStoredJson(raw, "indexed run"));
 }
-function pruneRunPersonalBestCache() {
-    const now = Date.now();
-    for (const [key, entry] of runPersonalBestCache) {
-        if (!entry || entry.expiresAt <= now) runPersonalBestCache.delete(key);
+async function scanEligibleRunRecords(runTypes, visit) {
+    let scanned = 0;
+    let eligibleConsidered = 0;
+    for (const runType of runTypes) {
+        let offset = 0;
+        while (true) {
+            const ids = await upstashCommand("ZRANGE", runLeaderboardKey(runType), offset, offset + RUN_RECORD_SCAN_CHUNK - 1);
+            const pageIds = Array.isArray(ids) ? ids.map(cleanRunId).filter(Boolean) : [];
+            if (!pageIds.length) break;
+            const records = await loadStoredRuns(pageIds);
+            scanned += pageIds.length;
+            for (const record of records) {
+                if (!record || record.leaderboard_eligible !== true || record.run_type !== runType || !Number.isFinite(runRecordElapsed(record))) continue;
+                eligibleConsidered += 1;
+                visit(record);
+            }
+            offset += pageIds.length;
+            if (pageIds.length < RUN_RECORD_SCAN_CHUNK) break;
+        }
     }
-    while (runPersonalBestCache.size >= RUN_PB_CACHE_MAX_ENTRIES) {
-        runPersonalBestCache.delete(runPersonalBestCache.keys().next().value);
-    }
+    return { scanned, eligibleConsidered };
 }
-function betterRunCandidate(candidate, current) {
-    if (!current) return true;
-    const candidateTime = Number(candidate.elapsed_time_s);
-    const currentTime = Number(current.elapsed_time_s);
-    if (candidateTime !== currentTime) return candidateTime < currentTime;
-    const candidateDate = Number(candidate.created_at_server) || Number(candidate.created_at_client) || 0;
-    const currentDate = Number(current.created_at_server) || Number(current.created_at_client) || 0;
-    if (candidateDate !== currentDate) return candidateDate < currentDate;
-    return String(candidate.run_id || "").localeCompare(String(current.run_id || "")) < 0;
+function runRecordMatchesCommonFilters(record, filters) {
+    if (filters.car && !runRecordContains(runRecordCarName(record), filters.car)) return false;
+    if (filters.track && !runRecordContains(runRecordTrackText(record), filters.track)) return false;
+    if (filters.route && !runRecordContains(runRecordRouteText(record), filters.route)) return false;
+    return true;
 }
-function teleportRouteKey(record) {
-    const teleport = isPlainObject(record?.teleport) ? record.teleport : {};
-    const stored = cleanRunObjectText(teleport.route_key, 64);
-    if (stored) return stored;
-    const start = cleanRunObjectText(teleport.start_point, 100).toLocaleLowerCase();
-    const end = cleanRunObjectText(teleport.end_point, 100).toLocaleLowerCase();
-    return start && end ? runDigest(`${start}\n${end}`).slice(0, 32) : "";
-}
-function publicPersonalBest(record, groupKey) {
-    const run = publicRunRecord(record);
-    if (!run) return null;
-    const teleport = isPlainObject(record.teleport) ? record.teleport : null;
-    return {
-        // Never expose player_key when Driver PBs use it as an internal grouping key.
-        group_key: runDigest(groupKey).slice(0, 24),
-        run_type: run.run_type,
-        route: teleport ? {
-            route_name: cleanRunObjectText(teleport.route_name, 220) || `${cleanRunObjectText(teleport.start_point, 100)} → ${cleanRunObjectText(teleport.end_point, 100)}`,
-            start_group: cleanRunObjectText(teleport.start_group, 80),
-            start_point: cleanRunObjectText(teleport.start_point, 100),
-            end_group: cleanRunObjectText(teleport.end_group, 80),
-            end_point: cleanRunObjectText(teleport.end_point, 100)
-        } : null,
-        run
-    };
+function recordTypeOrder(runType) {
+    const index = RUN_RECORD_TYPE_ORDER.indexOf(runType);
+    return index < 0 ? RUN_RECORD_TYPE_ORDER.length : index;
 }
 
 app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => {
@@ -3924,7 +3944,6 @@ app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => 
             JSON.stringify(record), record.created_at_server, record.run_id,
             record.leaderboard_eligible ? "1" : "", record.elapsed_time_s,
             JSON.stringify(outbox), queueEnabled ? "1" : "0", dueAt)) === 1;
-        if (created && record.leaderboard_eligible) runPersonalBestCache.clear();
         return res.status(created ? 201 : 200).json({ success: true, status: created ? "stored" : "already_stored", run_id: record.run_id, server_time: nowUnixSeconds() });
     } catch (error) {
         const validation = !error.response && /invalid|required|accepted|outside|Unexpected|oversized|Graph telemetry|splits|teleport/i.test(String(error.message));
@@ -4024,194 +4043,221 @@ app.get("/runs/public/recent", preparePublicRunResponse, requireRunStorage, asyn
     }
 });
 
-// Stage A: complete-history browsing. The cursor pins a timestamp snapshot so
-// newly submitted runs do not shift an in-progress Load More sequence.
+
 app.get("/runs/public/history", preparePublicRunResponse, requireRunStorage, async (req, res) => {
     try {
         const limit = Math.max(1, Math.min(RUN_HISTORY_PAGE_MAX, Math.floor(Number(req.query.limit) || 50)));
+        const runTypeQuery = String(req.query.run_type || "").trim().toLowerCase();
+        const runType = runTypeQuery && runTypeQuery !== "all" ? cleanRunType(runTypeQuery) : "";
+        if (runTypeQuery && runTypeQuery !== "all" && !runType) return res.status(400).json({ success: false, error: "The requested run type is invalid." });
+        const validity = ["valid", "invalid"].includes(String(req.query.validity || "").toLowerCase())
+            ? String(req.query.validity).toLowerCase()
+            : "all";
+        const from = parseHistoryDate(req.query.from, false);
+        const to = parseHistoryDate(req.query.to, true);
+        if (from !== null && to !== null && from > to) return res.status(400).json({ success: false, error: "The history start date must not be after the end date." });
         const filters = {
-            driver: cleanRunQueryText(req.query.driver, 100),
-            car: cleanRunQueryText(req.query.car, 160),
-            track: cleanRunQueryText(req.query.track, 200),
-            route: "",
-            runType: normalizeRunTypeFilter(req.query.run_type),
-            validity: normalizeRunValidityFilter(req.query.validity)
+            driver: cleanRunFilter(req.query.driver, 100),
+            car: cleanRunFilter(req.query.car, 160),
+            track: cleanRunFilter(req.query.track, 200)
         };
-        const fromDate = cleanRunQueryText(req.query.from, 10);
-        const toDate = cleanRunQueryText(req.query.to, 10);
-        const fromScore = parseRunDateFilter(fromDate, false) ?? 0;
-        const requestedTo = parseRunDateFilter(toDate, true) ?? nowUnixSeconds();
-        if (fromScore > requestedTo) return res.status(400).json({ success: false, error: "History start date must not be after the end date." });
-        const filterHash = runDigest(JSON.stringify({ ...filters, fromDate, toDate })).slice(0, 32);
-        const cursor = req.query.cursor ? decodeRunHistoryCursor(req.query.cursor) : null;
-        if (cursor && !secureEqualText(cursor.filter_hash, filterHash)) {
-            return res.status(400).json({ success: false, error: "History cursor does not match these filters." });
-        }
-        const snapshotMax = cursor ? cursor.snapshot_max : Math.min(requestedTo, nowUnixSeconds());
-        let offset = cursor ? cursor.offset : 0;
-        let scanned = 0;
+        const indexKey = runType ? runKindIndexKey(runType) : RUN_ALL_INDEX_KEY;
+        const maximum = to === null ? "+inf" : to;
+        const minimum = from === null ? "-inf" : from;
+        const candidateCount = Number(await upstashCommand("ZCOUNT", indexKey, minimum, maximum)) || 0;
+        let offset = decodeHistoryCursor(req.query.cursor);
+        if (offset > candidateCount) offset = candidateCount;
         const runs = [];
-        const indexKey = filters.runType ? runKindIndexKey(filters.runType) : RUN_ALL_INDEX_KEY;
-        const candidateCount = Number(await upstashCommand("ZCOUNT", indexKey, fromScore, snapshotMax)) || 0;
+        let scanned = 0;
         let exhausted = offset >= candidateCount;
-        while (!exhausted && runs.length < limit && scanned < RUN_HISTORY_SCAN_MAX) {
-            const batchSize = Math.min(RUN_READ_BATCH_SIZE, RUN_HISTORY_SCAN_MAX - scanned, candidateCount - offset);
-            if (batchSize <= 0) break;
-            const ids = await upstashCommand("ZREVRANGEBYSCORE", indexKey, snapshotMax, fromScore, "LIMIT", offset, batchSize);
-            const runIds = Array.isArray(ids) ? ids.map(cleanRunId).filter(Boolean) : [];
-            const batchOffset = offset;
-            offset += Array.isArray(ids) ? ids.length : 0;
-            scanned += Array.isArray(ids) ? ids.length : 0;
-            if (!Array.isArray(ids) || ids.length < batchSize) exhausted = true;
-            const records = await readRunRecords(runIds, "history run");
-            for (let index = 0; index < records.length; index++) {
-                const record = records[index];
-                if (!recordPassesRunFilters(record, filters)) continue;
+        while (runs.length < limit && !exhausted && scanned < RUN_HISTORY_SCAN_MAX) {
+            const batchSize = Math.min(RUN_HISTORY_SCAN_CHUNK, RUN_HISTORY_SCAN_MAX - scanned);
+            const ids = await upstashCommand("ZREVRANGEBYSCORE", indexKey, maximum, minimum, "LIMIT", offset, batchSize);
+            const pageIds = Array.isArray(ids) ? ids.map(cleanRunId).filter(Boolean) : [];
+            if (!pageIds.length) { exhausted = true; break; }
+            const records = await loadStoredRuns(pageIds);
+            let consumed = 0;
+            for (const record of records) {
+                consumed += 1;
+                scanned += 1;
+                if (!record) continue;
+                if (runType && record.run_type !== runType) continue;
+                if (validity === "valid" && record.validity?.valid !== true) continue;
+                if (validity === "invalid" && record.validity?.valid === true) continue;
+                if (filters.driver && !runRecordContains(runRecordDriverName(record), filters.driver)) continue;
+                if (filters.car && !runRecordContains(runRecordCarName(record), filters.car)) continue;
+                if (filters.track && !runRecordContains(runRecordTrackText(record), filters.track)) continue;
                 const publicRecord = publicRunRecord(record);
                 if (publicRecord) runs.push(publicRecord);
-                if (runs.length >= limit) {
-                    const unprocessed = Math.max(0, runIds.length - index - 1);
-                    offset = batchOffset + index + 1;
-                    scanned -= unprocessed;
-                    exhausted = false;
-                    break;
-                }
+                if (runs.length >= limit) break;
             }
+            offset += consumed;
+            if (consumed < pageIds.length) break;
+            if (pageIds.length < batchSize || offset >= candidateCount) exhausted = true;
         }
         const hasMore = !exhausted && offset < candidateCount;
         return res.json({
             success: true,
             runs,
             count: runs.length,
-            limit,
             scanned,
             candidate_count: candidateCount,
+            next_cursor: hasMore ? encodeHistoryCursor(offset) : null,
             has_more: hasMore,
-            next_cursor: hasMore ? encodeRunHistoryCursor({ v: 1, offset, snapshot_max: snapshotMax, filter_hash: filterHash }) : null,
-            snapshot_at: snapshotMax,
+            limit,
+            order: "newest_first",
             server_time: nowUnixSeconds()
         });
     } catch (error) {
-        const badRequest = !error.response && /filter|date|cursor|too long|invalid/i.test(String(error.message));
+        const validation = /history|cursor|date|run type/i.test(String(error.message));
         console.error("[RUNS] Public history lookup failed:", error.response?.status || error.message);
-        return res.status(badRequest ? 400 : 503).json({
-            success: false,
-            error: badRequest ? error.message : "Historical runs are temporarily unavailable."
-        });
+        return res.status(validation ? 400 : 503).json({ success: false, error: validation ? error.message : "Historical runs are temporarily unavailable." });
     }
 });
 
-// Stage B: exact PB calculation over every member of the existing eligible
-// leaderboard indexes. Standard runs are grouped by run type; Teleport runs
-// are grouped by route so unrelated routes are never compared.
 app.get("/runs/public/personal-bests", preparePublicRunResponse, requireRunStorage, async (req, res) => {
-    let calculationSlot = false;
     try {
-        const scope = String(req.query.scope || "global").trim().toLowerCase();
-        if (!["driver", "global"].includes(scope)) return res.status(400).json({ success: false, error: "Personal-best scope must be driver or global." });
+        const scope = String(req.query.scope || "driver").toLowerCase();
+        if (!new Set(["driver", "global"]).has(scope)) return res.status(400).json({ success: false, error: "Best type must be Driver or Global." });
+        const driver = cleanRunFilter(req.query.driver, 100);
+        if (scope === "driver" && !driver) return res.status(400).json({ success: false, error: "Enter a driver name for Driver Personal Bests." });
+        const runTypeQuery = String(req.query.run_type || "").trim().toLowerCase();
+        const selectedType = runTypeQuery && runTypeQuery !== "all" ? cleanRunType(runTypeQuery) : "";
+        if (runTypeQuery && runTypeQuery !== "all" && !selectedType) return res.status(400).json({ success: false, error: "The requested run type is invalid." });
         const filters = {
-            driver: cleanRunQueryText(req.query.driver, 100),
-            car: cleanRunQueryText(req.query.car, 160),
-            track: cleanRunQueryText(req.query.track, 200),
-            route: cleanRunQueryText(req.query.route, 220),
-            runType: normalizeRunTypeFilter(req.query.run_type),
-            validity: "valid"
+            driver,
+            car: cleanRunFilter(req.query.car, 160),
+            track: cleanRunFilter(req.query.track, 200),
+            route: cleanRunFilter(req.query.route, 220)
         };
-        if (scope === "driver" && !filters.driver) {
-            return res.status(400).json({ success: false, error: "Enter a driver name for Driver Personal Bests." });
-        }
-        if (scope === "global") filters.driver = "";
-        const kinds = filters.runType ? [filters.runType] : [...RUN_TYPE_ORDER];
-        const cacheKey = JSON.stringify({ scope, ...filters, kinds });
-        pruneRunPersonalBestCache();
-        const cached = runPersonalBestCache.get(cacheKey);
-        if (cached && cached.expiresAt > Date.now()) {
-            return res.json({ ...cached.payload, cached: true, server_time: nowUnixSeconds() });
-        }
-        if (runPersonalBestActiveCalculations >= RUN_PB_MAX_CONCURRENT) {
-            res.set("Retry-After", "5");
-            return res.status(429).json({ success: false, retryable: true, retry_after_seconds: 5, error: "Personal Best calculation capacity is busy. Try again shortly." });
-        }
-        runPersonalBestActiveCalculations++;
-        calculationSlot = true;
+        const cacheKey = recordsCacheKey("personal-bests", { scope, run_type: selectedType || "all", ...filters });
+        const cached = getRecordsCache(cacheKey);
+        if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
         const bestByGroup = new Map();
-        let scanned = 0;
-        let eligibleConsidered = 0;
         let matched = 0;
-        const scannedByType = {};
-        for (const kind of kinds) {
-            const key = runLeaderboardKey(kind);
-            let offset = 0;
-            let kindScanned = 0;
-            while (true) {
-                const ids = await upstashCommand("ZRANGE", key, offset, offset + RUN_READ_BATCH_SIZE - 1);
-                const rawIds = Array.isArray(ids) ? ids : [];
-                if (!rawIds.length) break;
-                offset += rawIds.length;
-                kindScanned += rawIds.length;
-                scanned += rawIds.length;
-                const records = await readRunRecords(rawIds, "personal-best run");
-                for (const record of records) {
-                    if (!(record?.leaderboard_eligible === true && record?.validity?.valid === true)) continue;
-                    eligibleConsidered++;
-                    if (!recordPassesRunFilters(record, filters, { requireEligible: true })) continue;
-                    const elapsed = Number(record.elapsed_time_s);
-                    if (!Number.isFinite(elapsed) || elapsed <= 0) continue;
-                    const driverGroup = scope === "driver"
-                        ? (cleanRunObjectText(record.player_key, 64) || runDigest(runDriverSearchText(record).toLocaleLowerCase()).slice(0, 32))
-                        : "";
-                    let groupKey = scope === "driver" ? `driver:${driverGroup}:${kind}` : kind;
-                    if (kind === "teleport") {
-                        const routeKey = teleportRouteKey(record);
-                        if (!routeKey) continue;
-                        groupKey = scope === "driver" ? `driver:${driverGroup}:teleport:${routeKey}` : `teleport:${routeKey}`;
-                    }
-                    matched++;
-                    if (betterRunCandidate(record, bestByGroup.get(groupKey))) bestByGroup.set(groupKey, record);
-                }
-                if (rawIds.length < RUN_READ_BATCH_SIZE) break;
-            }
-            scannedByType[kind] = kindScanned;
-        }
-        const typeOrder = new Map(RUN_TYPE_ORDER.map((kind, index) => [kind, index]));
-        const pbs = [...bestByGroup.entries()].map(([groupKey, record]) => publicPersonalBest(record, groupKey)).filter(Boolean).sort((left, right) => {
-            const order = (typeOrder.get(left.run_type) ?? 99) - (typeOrder.get(right.run_type) ?? 99);
-            if (order) return order;
-            const routeOrder = String(left.route?.route_name || "").localeCompare(String(right.route?.route_name || ""), undefined, { sensitivity: "base" });
-            if (routeOrder) return routeOrder;
-            return Number(left.run.elapsed_time_s) - Number(right.run.elapsed_time_s);
+        const types = selectedType ? [selectedType] : RUN_RECORD_TYPE_ORDER;
+        const counts = await scanEligibleRunRecords(types, (record) => {
+            if (scope === "driver" && !runRecordContains(runRecordDriverName(record), filters.driver)) return;
+            if (!runRecordMatchesCommonFilters(record, filters)) return;
+            const routeKey = record.run_type === "teleport" ? runRecordRouteKey(record) : "";
+            if (record.run_type === "teleport" && !routeKey) return;
+            matched += 1;
+            const categoryKey = record.run_type === "teleport" ? `teleport:${routeKey}` : record.run_type;
+            const groupKey = scope === "driver" ? `${runRecordDriverKey(record)}:${categoryKey}` : categoryKey;
+            const current = bestByGroup.get(groupKey);
+            if (betterRunRecord(record, current?.record)) bestByGroup.set(groupKey, { record, categoryKey });
+        });
+        const pbs = [...bestByGroup.values()].map(({ record, categoryKey }) => ({
+            group_key: categoryKey,
+            run_type: record.run_type,
+            route: publicRunRoute(record),
+            run: publicRunRecord(record)
+        })).filter((entry) => entry.run).sort((left, right) => {
+            const typeDifference = recordTypeOrder(left.run_type) - recordTypeOrder(right.run_type);
+            if (typeDifference) return typeDifference;
+            const routeDifference = String(left.route?.route_name || "").localeCompare(String(right.route?.route_name || ""), undefined, { sensitivity: "base" });
+            if (routeDifference) return routeDifference;
+            const driverDifference = runRecordDriverName(left.run).localeCompare(runRecordDriverName(right.run), undefined, { sensitivity: "base" });
+            if (driverDifference) return driverDifference;
+            return runRecordElapsed(left.run) - runRecordElapsed(right.run);
         });
         const payload = {
             success: true,
             scope,
-            filters: {
-                driver: filters.driver,
-                car: filters.car,
-                track: filters.track,
-                run_type: filters.runType || "all",
-                route: filters.route
-            },
             pbs,
             count: pbs.length,
-            scanned,
-            eligible_considered: eligibleConsidered,
+            scanned: counts.scanned,
+            eligible_considered: counts.eligibleConsidered,
             matched,
-            scanned_by_type: scannedByType,
-            calculated_from: "all eligible leaderboard records",
-            cached: false
+            cached: false,
+            server_time: nowUnixSeconds()
         };
-        pruneRunPersonalBestCache();
-        runPersonalBestCache.set(cacheKey, { expiresAt: Date.now() + RUN_PB_CACHE_MS, payload });
-        return res.json({ ...payload, server_time: nowUnixSeconds() });
+        setRecordsCache(cacheKey, payload);
+        return res.json(payload);
     } catch (error) {
-        const badRequest = !error.response && /filter|scope|driver name|too long|invalid/i.test(String(error.message));
-        console.error("[RUNS] Public personal-best lookup failed:", error.response?.status || error.message);
-        return res.status(badRequest ? 400 : 503).json({
-            success: false,
-            error: badRequest ? error.message : "Personal bests are temporarily unavailable."
+        const validation = /best type|driver name|run type/i.test(String(error.message));
+        console.error("[RUNS] Personal Best lookup failed:", error.response?.status || error.message);
+        return res.status(validation ? 400 : 503).json({ success: false, error: validation ? error.message : "Personal Bests are temporarily unavailable." });
+    }
+});
+
+app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage, async (req, res) => {
+    try {
+        const requestedType = String(req.query.run_type || "60-130").trim().toLowerCase();
+        const runType = cleanRunType(requestedType);
+        if (!runType) return res.status(400).json({ success: false, error: "Choose one valid run type for the leaderboard." });
+        const sort = new Set(["fastest", "latest", "slowest", "driver"]).has(String(req.query.sort || "").toLowerCase())
+            ? String(req.query.sort).toLowerCase()
+            : "fastest";
+        const requestedLimit = Math.floor(Number(req.query.limit) || 10);
+        const limit = new Set([10, 25, 50]).has(requestedLimit) ? requestedLimit : 10;
+        const filters = {
+            car: cleanRunFilter(req.query.car, 160),
+            track: cleanRunFilter(req.query.track, 200),
+            route: cleanRunFilter(req.query.route, 220)
+        };
+        if (runType === "teleport" && !filters.route) return res.status(400).json({ success: false, error: "Enter a Teleport route so only matching routes are compared." });
+        const cacheKey = recordsCacheKey("leaderboard", { run_type: runType, sort, limit, ...filters });
+        const cached = getRecordsCache(cacheKey);
+        if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
+        const matchedRecords = [];
+        const routeKeys = new Map();
+        const counts = await scanEligibleRunRecords([runType], (record) => {
+            if (!runRecordMatchesCommonFilters(record, filters)) return;
+            if (runType === "teleport") {
+                const key = runRecordRouteKey(record);
+                if (!key) return;
+                routeKeys.set(key, publicRunRoute(record));
+            }
+            matchedRecords.push(record);
         });
-    } finally {
-        if (calculationSlot) runPersonalBestActiveCalculations = Math.max(0, runPersonalBestActiveCalculations - 1);
+        if (runType === "teleport" && routeKeys.size > 1) {
+            return res.status(400).json({ success: false, error: "That route filter matches multiple Teleport routes. Enter a more specific route name or start/end point." });
+        }
+        const bestByDriver = new Map();
+        for (const record of matchedRecords) {
+            const key = runRecordDriverKey(record);
+            const current = bestByDriver.get(key);
+            if (betterRunRecord(record, current)) bestByDriver.set(key, record);
+        }
+        const fastest = [...bestByDriver.values()].sort((left, right) => {
+            const timeDifference = runRecordElapsed(left) - runRecordElapsed(right);
+            if (timeDifference) return timeDifference;
+            const dateDifference = runRecordCreatedAt(right) - runRecordCreatedAt(left);
+            if (dateDifference) return dateDifference;
+            return runRecordDriverName(left).localeCompare(runRecordDriverName(right), undefined, { sensitivity: "base" });
+        });
+        const speedRank = new Map(fastest.map((record, index) => [record.run_id, index + 1]));
+        const displayed = fastest.slice();
+        if (sort === "latest") displayed.sort((left, right) => runRecordCreatedAt(right) - runRecordCreatedAt(left) || runRecordElapsed(left) - runRecordElapsed(right));
+        else if (sort === "slowest") displayed.sort((left, right) => runRecordElapsed(right) - runRecordElapsed(left) || runRecordCreatedAt(right) - runRecordCreatedAt(left));
+        else if (sort === "driver") displayed.sort((left, right) => runRecordDriverName(left).localeCompare(runRecordDriverName(right), undefined, { sensitivity: "base" }) || runRecordElapsed(left) - runRecordElapsed(right));
+        const leaderboard = displayed.slice(0, limit).map((record) => ({
+            rank: speedRank.get(record.run_id),
+            run: publicRunRecord(record),
+            route: publicRunRoute(record)
+        })).filter((entry) => entry.run);
+        const payload = {
+            success: true,
+            leaderboard,
+            count: leaderboard.length,
+            total_drivers: fastest.length,
+            matched: matchedRecords.length,
+            scanned: counts.scanned,
+            eligible_considered: counts.eligibleConsidered,
+            run_type: runType,
+            sort,
+            limit,
+            route: runType === "teleport" ? ([...routeKeys.values()][0] || null) : null,
+            cached: false,
+            server_time: nowUnixSeconds()
+        };
+        setRecordsCache(cacheKey, payload);
+        return res.json(payload);
+    } catch (error) {
+        const validation = /run type|Teleport route|route filter|specific route/i.test(String(error.message));
+        console.error("[RUNS] Leaderboard lookup failed:", error.response?.status || error.message);
+        return res.status(validation ? 400 : 503).json({ success: false, error: validation ? error.message : "The leaderboard is temporarily unavailable." });
     }
 });
 
