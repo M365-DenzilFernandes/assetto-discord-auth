@@ -4646,6 +4646,14 @@ app.post("/runs/:runId/webhook-status", requireRunStorage, requireLinkedIdentity
 });
 
 // MyDragyPro Live Runs dashboard.
+// Redirect only the custom-domain homepage to /runs.
+app.get("/", (req, res, next) => {
+    if (req.hostname === "runs.mydragypro.com") {
+        return res.redirect(302, "/runs");
+    }
+    return next();
+});
+
 app.get("/runs", (req, res) => {
     res.sendFile(path.resolve("runs.html"));
 });
