@@ -554,7 +554,7 @@ function detailMarkup(run){
   return `<div class="details">
     <section class="detail-block"><h3>Run details</h3><dl class="detail-grid">
       <dt>Run ID</dt><dd>${esc(text(run.run_id))}<button class="copy-run" type="button" data-copy-run="${esc(text(run.run_id))}">Copy</button></dd><dt>Completed</dt><dd>${esc(formatFullDate(run))}</dd>
-      <dt>Driver</dt><dd>${esc(driverName(run))} · ${esc(roleName(run))}${isPro(run)?' · Pro':''}</dd>
+      <dt>Driver</dt><dd>${esc(driverName(run))} · ${esc(roleName(run))}</dd>
       <dt>Vehicle</dt><dd>${esc(carName(run))}</dd><dt>Track</dt><dd>${esc(trackName(run))}${trackConfiguration(run)?` · ${esc(trackConfiguration(run))}`:''}</dd>
       <dt>Server</dt><dd>${esc(serverName(run))}</dd><dt>Client version</dt><dd>${esc(clientVersion(run))}</dd>${route?`<dt>Route</dt><dd>${esc(route)}</dd>`:''}
     </dl></section>
