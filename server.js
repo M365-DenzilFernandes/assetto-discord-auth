@@ -3343,6 +3343,12 @@ const RUN_PENDING_INDEX_KEY = "mydragypro:discord:pending";
 const RUN_PROCESSING_INDEX_KEY = "mydragypro:discord:processing";
 const RUN_FAILED_INDEX_KEY = "mydragypro:discord:failed";
 const RUN_RATE_KEY_PREFIX = "mydragypro:runs:rate:";
+// Historical searches are read-only and deliberately bounded per request. A
+// cursor lets the browser continue scanning the permanent sorted-set indexes
+// without ever downloading the full run database at once.
+const RUN_HISTORY_PAGE_MAX = 100;
+const RUN_HISTORY_SCAN_BATCH = 200;
+const RUN_HISTORY_SCAN_MAX = 2500;
 
 const RUN_STORAGE_ENABLED = /^(1|true|yes|on)$/i.test(String(process.env.RUN_STORAGE_ENABLED || "false"));
 const RUN_SCHEMA_VERSION = Math.max(1, Math.min(10, Number(process.env.RUN_SCHEMA_VERSION) || 1));
@@ -3755,6 +3761,103 @@ function preparePublicRunResponse(_req, res, next) {
     return next();
 }
 
+function historyQueryError(message) {
+    const error = new Error(message);
+    error.statusCode = 400;
+    return error;
+}
+
+function parseHistoryDateBoundary(value, endOfDay = false) {
+    const source = String(value || "").trim();
+    if (!source) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(source)) {
+        const [year, month, day] = source.split("-").map(Number);
+        const milliseconds = Date.UTC(
+            year,
+            month - 1,
+            day,
+            endOfDay ? 23 : 0,
+            endOfDay ? 59 : 0,
+            endOfDay ? 59 : 0
+        );
+        const check = new Date(milliseconds);
+        if (
+            check.getUTCFullYear() !== year ||
+            check.getUTCMonth() !== month - 1 ||
+            check.getUTCDate() !== day
+        ) {
+            throw historyQueryError("The history date range is invalid.");
+        }
+        return Math.floor(milliseconds / 1000);
+    }
+    const numeric = Number(source);
+    if (Number.isFinite(numeric) && numeric >= 1 && numeric <= 4102444800) {
+        return Math.floor(numeric);
+    }
+    const parsed = Date.parse(source);
+    if (!Number.isFinite(parsed)) {
+        throw historyQueryError("History dates must use YYYY-MM-DD, an ISO timestamp, or Unix seconds.");
+    }
+    const seconds = Math.floor(parsed / 1000);
+    if (seconds < 1 || seconds > 4102444800) {
+        throw historyQueryError("The history date range is outside the accepted range.");
+    }
+    return seconds;
+}
+
+function cleanHistoryFilter(value, maximum) {
+    return cleanText(value, maximum).toLocaleLowerCase("en-US");
+}
+
+function historyFilterFingerprint(filters) {
+    return runDigest(JSON.stringify(filters)).slice(0, 20);
+}
+
+function encodeHistoryCursor(payload) {
+    return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+}
+
+function decodeHistoryCursor(value) {
+    const source = String(value || "").trim();
+    if (!source || source.length > 512 || !/^[A-Za-z0-9_-]+$/.test(source)) {
+        throw historyQueryError("The history cursor is invalid.");
+    }
+    try {
+        const parsed = JSON.parse(Buffer.from(source, "base64url").toString("utf8"));
+        const offset = Number(parsed?.offset);
+        const maximum = Number(parsed?.maximum);
+        const fingerprint = String(parsed?.fingerprint || "");
+        if (
+            parsed?.version !== 1 ||
+            !Number.isSafeInteger(offset) || offset < 0 || offset > 10000000 ||
+            !Number.isFinite(maximum) || maximum < 1 || maximum > 4102444800 ||
+            !/^[a-f0-9]{20}$/.test(fingerprint)
+        ) {
+            throw new Error("invalid cursor payload");
+        }
+        return { offset, maximum, fingerprint };
+    } catch {
+        throw historyQueryError("The history cursor is invalid or expired.");
+    }
+}
+
+function publicRunMatchesHistoryFilters(run, filters) {
+    if (!run) return false;
+    if (filters.runType && run.run_type !== filters.runType) return false;
+    if (filters.validity === "valid" && run.validity?.valid !== true) return false;
+    if (filters.validity === "invalid" && run.validity?.valid === true) return false;
+    const driver = String(run.driver?.display_name || "").toLocaleLowerCase("en-US");
+    const car = String(run.car?.display_name || "").toLocaleLowerCase("en-US");
+    const track = [run.track?.display_name, run.track?.configuration]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase("en-US");
+    if (filters.driver && !driver.includes(filters.driver)) return false;
+    if (filters.car && !car.includes(filters.car)) return false;
+    if (filters.track && !track.includes(filters.track)) return false;
+    return true;
+}
+
 app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => {
     noStore(res);
     try {
@@ -3877,6 +3980,136 @@ app.get("/runs/public/recent", preparePublicRunResponse, requireRunStorage, asyn
         return res.status(503).json({
             success: false,
             error: "Recent runs are temporarily unavailable."
+        });
+    }
+});
+
+// Read-only, cursor-paginated access to all permanently recorded run history.
+// Existing run records and indexes are never changed by this endpoint.
+app.get("/runs/public/history", preparePublicRunResponse, requireRunStorage, async (req, res) => {
+    try {
+        const limit = Math.max(
+            1,
+            Math.min(RUN_HISTORY_PAGE_MAX, Math.floor(Number(req.query.limit) || 50))
+        );
+        const requestedType = String(req.query.run_type || "").trim().toLowerCase();
+        if (requestedType && requestedType !== "all" && !RUN_ACCEPTED_TYPES.has(requestedType)) {
+            throw historyQueryError("The history run type is invalid.");
+        }
+        const validity = String(req.query.validity || "all").trim().toLowerCase();
+        if (!["all", "valid", "invalid"].includes(validity)) {
+            throw historyQueryError("The history validity filter is invalid.");
+        }
+        const minimum = parseHistoryDateBoundary(req.query.from, false);
+        const requestedMaximum = parseHistoryDateBoundary(req.query.to, true);
+        const filters = {
+            runType: requestedType === "all" ? "" : requestedType,
+            validity,
+            driver: cleanHistoryFilter(req.query.driver, 100),
+            car: cleanHistoryFilter(req.query.car, 160),
+            track: cleanHistoryFilter(req.query.track, 240),
+            minimum: minimum === null ? 0 : minimum,
+            requestedMaximum: requestedMaximum === null ? 0 : requestedMaximum
+        };
+        const fingerprint = historyFilterFingerprint(filters);
+        const cursor = req.query.cursor ? decodeHistoryCursor(req.query.cursor) : null;
+        if (cursor && cursor.fingerprint !== fingerprint) {
+            throw historyQueryError("The history cursor does not match the current filters.");
+        }
+        const maximum = cursor
+            ? cursor.maximum
+            : Math.min(requestedMaximum === null ? nowUnixSeconds() : requestedMaximum, nowUnixSeconds());
+        const lowerBound = minimum === null ? "-inf" : minimum;
+        if (minimum !== null && minimum > maximum) {
+            throw historyQueryError("The history start date must not be after the end date.");
+        }
+
+        const indexKey = filters.runType
+            ? runKindIndexKey(filters.runType)
+            : RUN_ALL_INDEX_KEY;
+        const candidateCount = Number(
+            await upstashCommand("ZCOUNT", indexKey, lowerBound, maximum)
+        ) || 0;
+        let offset = cursor?.offset || 0;
+        let scanned = 0;
+        const runs = [];
+
+        while (
+            runs.length < limit &&
+            scanned < RUN_HISTORY_SCAN_MAX &&
+            offset < candidateCount
+        ) {
+            const fetchCount = Math.min(
+                RUN_HISTORY_SCAN_BATCH,
+                RUN_HISTORY_SCAN_MAX - scanned,
+                candidateCount - offset
+            );
+            const ids = await upstashCommand(
+                "ZREVRANGEBYSCORE",
+                indexKey,
+                maximum,
+                lowerBound,
+                "LIMIT",
+                offset,
+                fetchCount
+            );
+            const indexedIds = (Array.isArray(ids) ? ids : [])
+                .map((value) => cleanRunId(value));
+            if (!indexedIds.length) {
+                offset = candidateCount;
+                break;
+            }
+            const validIds = indexedIds.filter(Boolean);
+            const rawRecords = validIds.length
+                ? await upstashCommand("MGET", ...validIds.map((runId) => runKey(runId)))
+                : [];
+            const storedRecords = Array.isArray(rawRecords) ? rawRecords : [];
+            let storedIndex = 0;
+            for (let index = 0; index < indexedIds.length; index += 1) {
+                offset += 1;
+                scanned += 1;
+                let run = null;
+                const indexedId = indexedIds[index];
+                if (indexedId) {
+                    try {
+                        run = publicRunRecord(parseStoredJson(storedRecords[storedIndex], "public historical run"));
+                    } catch (error) {
+                        console.warn("[RUNS] Skipping unreadable historical run:", indexedId, error.message);
+                    }
+                    storedIndex += 1;
+                }
+                if (publicRunMatchesHistoryFilters(run, filters)) runs.push(run);
+                if (runs.length >= limit || scanned >= RUN_HISTORY_SCAN_MAX) break;
+            }
+        }
+
+        const hasMore = offset < candidateCount;
+        return res.json({
+            success: true,
+            runs,
+            count: runs.length,
+            limit,
+            scanned,
+            candidate_count: candidateCount,
+            has_more: hasMore,
+            next_cursor: hasMore
+                ? encodeHistoryCursor({
+                    version: 1,
+                    offset,
+                    maximum,
+                    fingerprint
+                })
+                : null,
+            server_time: nowUnixSeconds()
+        });
+    } catch (error) {
+        if (error.statusCode === 400) {
+            return res.status(400).json({ success: false, error: error.message });
+        }
+        console.error("[RUNS] Public history lookup failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            error: "Historical runs are temporarily unavailable."
         });
     }
 });
