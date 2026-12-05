@@ -938,7 +938,7 @@ async function fetchVerifiedUpdatePackage(packageInfo) {
         }
         return { tempPath, size: receivedBytes };
     } catch (error) {
-        await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+        await fs.promises.rm(tempPath, { force: true }).catch(() => { });
         throw error;
     }
 }
@@ -1116,7 +1116,7 @@ async function requireAdminRunDeletion(req, res, next) {
         const { token, session } = await readAdminSession(req);
         if (!session) {
             if (token) {
-                await upstashCommand("DEL", adminSessionKey(token)).catch(() => {});
+                await upstashCommand("DEL", adminSessionKey(token)).catch(() => { });
                 clearAdminSessionCookie(res);
             }
             return res.status(401).json({
@@ -1734,7 +1734,7 @@ app.get("/admin/auth/callback", async (req, res) => {
         if (!secureEqualText(discordId, MYDRAGYPRO_ADMIN_DISCORD_ID)) {
             const previousToken = adminSessionToken(req);
             if (previousToken) {
-                await upstashCommand("DEL", adminSessionKey(previousToken)).catch(() => {});
+                await upstashCommand("DEL", adminSessionKey(previousToken)).catch(() => { });
             }
             clearAdminSessionCookie(res);
             console.warn(`[ADMIN AUTH] Access denied for Discord user ${discordId}.`);
@@ -1810,7 +1810,7 @@ app.get("/admin/auth/session", async (req, res) => {
         const { token, session } = await readAdminSession(req);
         if (!session) {
             if (token) {
-                await upstashCommand("DEL", adminSessionKey(token)).catch(() => {});
+                await upstashCommand("DEL", adminSessionKey(token)).catch(() => { });
                 clearAdminSessionCookie(res);
             }
             return res.status(200).json({
@@ -2578,7 +2578,7 @@ app.get("/updates/package", requireUpdateSession, async (req, res) => {
     } finally {
         activeUpdateDownloads = Math.max(0, activeUpdateDownloads - 1);
         if (tempPath) {
-            await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+            await fs.promises.rm(tempPath, { force: true }).catch(() => { });
         }
     }
 });
@@ -2935,34 +2935,34 @@ app.get(
             }
             const multiplayer = players.filter((player) => player.session_type === "multiplayer").length;
             const retentionSeconds = Math.min(config.challenges.ttl_seconds, config.experience.results_retention_seconds);
-        const challengeCutoff = now - retentionSeconds;
-        const [, challengeIdsRaw] = await upstashPipeline([
-            ["ZREMRANGEBYSCORE", CHALLENGE_INDEX_KEY, 0, challengeCutoff - 1],
-            ["ZREVRANGEBYSCORE", CHALLENGE_INDEX_KEY, now, challengeCutoff, "LIMIT", 0, 50]
-        ]);
-        const challengeIds = Array.isArray(challengeIdsRaw)
-            ? challengeIdsRaw.map((value) => cleanText(value, 64)).filter((value) => /^[a-f0-9]{32}$/.test(value))
-            : [];
-        let challengeRecords = [];
-        if (challengeIds.length > 0) {
-            challengeRecords = await upstashPipeline(challengeIds.map((id) => ["GET", challengeKey(id)]));
-        }
-        const challenges = [];
-        const results = [];
-        for (let index = 0; index < challengeIds.length; index += 1) {
-            try {
-                const parsed = parseStoredJson(challengeRecords[index], "challenge record");
-                const item = dashboardChallenge(parsed);
-                if (!item) continue;
-                if (["pending", "accepted"].includes(item.status) && item.expires_at > now) challenges.push(item);
-                else if (["completed", "forfeited"].includes(item.status)) results.push(item);
-            } catch {
-                console.warn("[DASHBOARD] Invalid challenge record skipped:", challengeIds[index]);
+            const challengeCutoff = now - retentionSeconds;
+            const [, challengeIdsRaw] = await upstashPipeline([
+                ["ZREMRANGEBYSCORE", CHALLENGE_INDEX_KEY, 0, challengeCutoff - 1],
+                ["ZREVRANGEBYSCORE", CHALLENGE_INDEX_KEY, now, challengeCutoff, "LIMIT", 0, 50]
+            ]);
+            const challengeIds = Array.isArray(challengeIdsRaw)
+                ? challengeIdsRaw.map((value) => cleanText(value, 64)).filter((value) => /^[a-f0-9]{32}$/.test(value))
+                : [];
+            let challengeRecords = [];
+            if (challengeIds.length > 0) {
+                challengeRecords = await upstashPipeline(challengeIds.map((id) => ["GET", challengeKey(id)]));
             }
-        }
-        challenges.sort((a, b) => b.created_at - a.created_at);
-        results.sort((a, b) => (b.terminal_at || b.completed_at) - (a.terminal_at || a.completed_at));
-        return res.status(200).json({
+            const challenges = [];
+            const results = [];
+            for (let index = 0; index < challengeIds.length; index += 1) {
+                try {
+                    const parsed = parseStoredJson(challengeRecords[index], "challenge record");
+                    const item = dashboardChallenge(parsed);
+                    if (!item) continue;
+                    if (["pending", "accepted"].includes(item.status) && item.expires_at > now) challenges.push(item);
+                    else if (["completed", "forfeited"].includes(item.status)) results.push(item);
+                } catch {
+                    console.warn("[DASHBOARD] Invalid challenge record skipped:", challengeIds[index]);
+                }
+            }
+            challenges.sort((a, b) => b.created_at - a.created_at);
+            results.sort((a, b) => (b.terminal_at || b.completed_at) - (a.terminal_at || a.completed_at));
+            return res.status(200).json({
                 success: true,
                 source: "mydragypro_game_heartbeat",
                 server_time: now,
@@ -2973,11 +2973,11 @@ app.get(
                 multiplayer_count: multiplayer,
                 singleplayer_count: players.length - multiplayer,
                 challenge_count: challenges.length,
-            result_count: results.length,
-            players,
-            challenges: challenges.slice(0, 5),
-            results: results.slice(0, 5)
-        });
+                result_count: results.length,
+                players,
+                challenges: challenges.slice(0, 5),
+                results: results.slice(0, 5)
+            });
         } catch (error) {
             console.error(
                 "[DASHBOARD] Presence lookup failed:",
@@ -3263,7 +3263,7 @@ app.post(
                     challengeTtl
                 ],
                 ["ZADD", CHALLENGE_INDEX_KEY, now, challengeId],
-        ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
+                ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
                 ["ZADD", challengeOutboxKey(fromPlayerId), expiresAt, challengeId],
                 ["EXPIRE", challengeInboxKey(toPlayerId), challengeTtl],
                 ["EXPIRE", challengeOutboxKey(fromPlayerId), challengeTtl],
@@ -4264,19 +4264,31 @@ function runRecordDriverKey(record) {
     if (playerKey) return `player:${playerKey}`;
     return `name:${runRecordDriverName(record).toLocaleLowerCase()}`;
 }
+function runRecordTrackKey(record) {
+    const id = cleanRunObjectText(record?.track?.id, 200).toLocaleLowerCase();
+    const name = cleanRunObjectText(record?.track?.display_name, 200).toLocaleLowerCase();
+    const configuration = cleanRunObjectText(record?.track?.configuration, 120).toLocaleLowerCase();
+    const identity = id || name;
+    return identity ? `${identity}\n${configuration}` : "";
+}
 function runRecordRouteKey(record) {
-    const stored = cleanRunObjectText(record?.teleport?.route_key, 80);
-    if (stored) return stored;
     const start = cleanRunObjectText(record?.teleport?.start_point, 100).toLocaleLowerCase();
     const end = cleanRunObjectText(record?.teleport?.end_point, 100).toLocaleLowerCase();
+    const track = runRecordTrackKey(record);
+    if (track && start && end) return runDigest(`${track}\n${start}\n${end}`).slice(0, 32);
+    const stored = cleanRunObjectText(record?.teleport?.route_key, 80).toLowerCase();
+    if (/^[a-f0-9]{32}$/.test(stored)) return stored;
     return start && end ? runDigest(`${start}\n${end}`).slice(0, 32) : "";
 }
 function publicRunRoute(record) {
     if (record?.run_type !== "teleport" || !isPlainObject(record.teleport)) return null;
     return {
+        route_key: runRecordRouteKey(record),
         route_name: cleanRunObjectText(record.teleport.route_name, 220),
         start_point: cleanRunObjectText(record.teleport.start_point, 100),
-        end_point: cleanRunObjectText(record.teleport.end_point, 100)
+        end_point: cleanRunObjectText(record.teleport.end_point, 100),
+        track_name: cleanRunObjectText(record?.track?.display_name, 200),
+        track_configuration: cleanRunObjectText(record?.track?.configuration, 120)
     };
 }
 function betterRunRecord(candidate, current) {
@@ -4363,6 +4375,26 @@ async function scanEligibleRunRecords(runTypes, visit) {
         }
     }
     return { scanned, eligibleConsidered };
+}
+async function scanStoredRunRecordsForType(runType, visit) {
+    let offset = 0;
+    let scanned = 0;
+    let storedConsidered = 0;
+    while (true) {
+        const ids = await upstashCommand("ZRANGE", runKindIndexKey(runType), offset, offset + RUN_RECORD_SCAN_CHUNK - 1);
+        const pageIds = Array.isArray(ids) ? ids.map(cleanRunId).filter(Boolean) : [];
+        if (!pageIds.length) break;
+        const records = await loadStoredRuns(pageIds);
+        scanned += pageIds.length;
+        for (const record of records) {
+            if (!record || record.run_type !== runType) continue;
+            storedConsidered += 1;
+            visit(record);
+        }
+        offset += pageIds.length;
+        if (pageIds.length < RUN_RECORD_SCAN_CHUNK) break;
+    }
+    return { scanned, storedConsidered };
 }
 function runRecordMatchesCommonFilters(record, filters) {
     if (filters.car && !runRecordContains(runRecordCarName(record), filters.car)) return false;
@@ -4542,6 +4574,17 @@ app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => 
             JSON.stringify(record), record.created_at_server, record.run_id,
             record.leaderboard_eligible ? "1" : "", record.elapsed_time_s,
             JSON.stringify(outbox), queueEnabled ? "1" : "0", dueAt)) === 1;
+        if (created && (record.leaderboard_eligible === true || record.run_type === "teleport")) {
+            runRecordResponseCache.clear();
+            try {
+                await upstashCommand("INCR", RUN_RECORD_CACHE_VERSION_KEY);
+            } catch (cacheError) {
+                // The run is already durably stored. Cache invalidation is
+                // best-effort and must never turn a successful submission into
+                // a client-visible failure.
+                console.warn("[RUNS] Record cache version update failed:", cacheError.response?.status || cacheError.message);
+            }
+        }
         return res.status(created ? 201 : 200).json({ success: true, status: created ? "stored" : "already_stored", run_id: record.run_id, server_time: nowUnixSeconds() });
     } catch (error) {
         const validation = !error.response && /invalid|required|accepted|outside|Unexpected|oversized|Graph telemetry|splits|teleport/i.test(String(error.message));
@@ -4783,6 +4826,104 @@ app.get("/runs/public/personal-bests", preparePublicRunResponse, requireRunStora
     }
 });
 
+// Complete-history route catalogue for the Records leaderboard selector.
+// Every historical Teleport record contributes to route discovery; the eligible
+// count remains separate because only eligible runs can appear on a leaderboard.
+// Route keys bind the track identity to the exact directional start/end pair, so
+// similarly named, cross-track, and reverse routes stay separate.
+app.get("/runs/public/teleport-routes", preparePublicRunResponse, requireRunStorage, async (req, res) => {
+    try {
+        const track = cleanRunFilter(req.query.track, 200);
+        const cacheVersion = cleanText(
+            await upstashCommand("GET", RUN_RECORD_CACHE_VERSION_KEY),
+            40
+        ) || "0";
+        const cacheKey = recordsCacheKey(`teleport-routes:${cacheVersion}`, { track });
+        const cached = getRecordsCache(cacheKey);
+        if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
+
+        const routesByKey = new Map();
+        let matched = 0;
+        let eligibleMatched = 0;
+        const counts = await scanStoredRunRecordsForType("teleport", (record) => {
+            if (track && !runRecordContains(runRecordTrackText(record), track)) return;
+            const routeKey = runRecordRouteKey(record);
+            if (!routeKey) return;
+            matched += 1;
+            const eligible = record.leaderboard_eligible === true && Number.isFinite(runRecordElapsed(record));
+            if (eligible) eligibleMatched += 1;
+
+            const route = publicRunRoute(record);
+            const current = routesByKey.get(routeKey);
+            const createdAt = runRecordCreatedAt(record);
+            if (!current) {
+                routesByKey.set(routeKey, {
+                    route_key: routeKey,
+                    route_name: route?.route_name || "",
+                    start_point: route?.start_point || "",
+                    end_point: route?.end_point || "",
+                    track_name: route?.track_name || "",
+                    track_configuration: route?.track_configuration || "",
+                    total_runs: 1,
+                    eligible_runs: eligible ? 1 : 0,
+                    latest_run_at: createdAt
+                });
+                return;
+            }
+
+            current.total_runs += 1;
+            if (eligible) current.eligible_runs += 1;
+            if (createdAt > current.latest_run_at) {
+                current.route_name = route?.route_name || current.route_name;
+                current.start_point = route?.start_point || current.start_point;
+                current.end_point = route?.end_point || current.end_point;
+                current.track_name = route?.track_name || current.track_name;
+                current.track_configuration = route?.track_configuration || current.track_configuration;
+                current.latest_run_at = createdAt;
+            }
+        });
+
+        const routes = [...routesByKey.values()].map((route) => ({
+            route_key: route.route_key,
+            route_name: route.route_name || [route.start_point, route.end_point].filter(Boolean).join(" → "),
+            start_point: route.start_point,
+            end_point: route.end_point,
+            track_name: route.track_name,
+            track_configuration: route.track_configuration,
+            total_runs: route.total_runs,
+            eligible_runs: route.eligible_runs
+        })).sort((left, right) => {
+            const nameDifference = left.route_name.localeCompare(right.route_name, undefined, { sensitivity: "base" });
+            if (nameDifference) return nameDifference;
+            const startDifference = left.start_point.localeCompare(right.start_point, undefined, { sensitivity: "base" });
+            if (startDifference) return startDifference;
+            const endDifference = left.end_point.localeCompare(right.end_point, undefined, { sensitivity: "base" });
+            if (endDifference) return endDifference;
+            const trackDifference = left.track_name.localeCompare(right.track_name, undefined, { sensitivity: "base" });
+            if (trackDifference) return trackDifference;
+            return left.track_configuration.localeCompare(right.track_configuration, undefined, { sensitivity: "base" });
+        });
+
+        const payload = {
+            success: true,
+            routes,
+            count: routes.length,
+            matched,
+            scanned: counts.scanned,
+            stored_considered: counts.storedConsidered,
+            eligible_considered: eligibleMatched,
+            track: track || "",
+            cached: false,
+            server_time: nowUnixSeconds()
+        };
+        setRecordsCache(cacheKey, payload);
+        return res.json(payload);
+    } catch (error) {
+        console.error("[RUNS] Teleport route catalogue failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, error: "Teleport routes are temporarily unavailable." });
+    }
+});
+
 app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage, async (req, res) => {
     try {
         const requestedType = String(req.query.run_type || "60-130").trim().toLowerCase();
@@ -4798,12 +4939,19 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
             track: cleanRunFilter(req.query.track, 200),
             route: cleanRunFilter(req.query.route, 220)
         };
-        if (runType === "teleport" && !filters.route) return res.status(400).json({ success: false, error: "Enter a Teleport route so only matching routes are compared." });
+        const requestedRouteKey = cleanRunFilter(req.query.route_key, 80);
+        const routeKey = requestedRouteKey && /^[a-f0-9]{32}$/.test(requestedRouteKey) ? requestedRouteKey : "";
+        if (requestedRouteKey && !routeKey) return res.status(400).json({ success: false, error: "The selected Teleport route key is invalid." });
+        if (runType === "teleport" && !routeKey && !filters.route) return res.status(400).json({ success: false, error: "Select one Teleport route so only that exact direction is compared." });
+        // The searchable dashboard selector sends route_key. Keep the legacy
+        // text route filter for older clients, but never combine fuzzy text
+        // matching with an exact route-key selection.
+        if (routeKey) filters.route = "";
         const cacheVersion = cleanText(
             await upstashCommand("GET", RUN_RECORD_CACHE_VERSION_KEY),
             40
         ) || "0";
-        const cacheKey = recordsCacheKey(`leaderboard:${cacheVersion}`, { run_type: runType, sort, limit, ...filters });
+        const cacheKey = recordsCacheKey(`leaderboard:${cacheVersion}`, { run_type: runType, route_key: routeKey, sort, limit, ...filters });
         const cached = getRecordsCache(cacheKey);
         if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
         const matchedRecords = [];
@@ -4813,6 +4961,7 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
             if (runType === "teleport") {
                 const key = runRecordRouteKey(record);
                 if (!key) return;
+                if (routeKey && key !== routeKey) return;
                 routeKeys.set(key, publicRunRoute(record));
             }
             matchedRecords.push(record);
@@ -4854,6 +5003,7 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
             run_type: runType,
             sort,
             limit,
+            route_key: runType === "teleport" ? routeKey : "",
             route: runType === "teleport" ? ([...routeKeys.values()][0] || null) : null,
             cached: false,
             server_time: nowUnixSeconds()
@@ -4861,7 +5011,7 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
         setRecordsCache(cacheKey, payload);
         return res.json(payload);
     } catch (error) {
-        const validation = /run type|Teleport route|route filter|specific route/i.test(String(error.message));
+        const validation = /run type|Teleport route|route filter|route key|specific route/i.test(String(error.message));
         console.error("[RUNS] Leaderboard lookup failed:", error.response?.status || error.message);
         return res.status(validation ? 400 : 503).json({ success: false, error: validation ? error.message : "The leaderboard is temporarily unavailable." });
     }
