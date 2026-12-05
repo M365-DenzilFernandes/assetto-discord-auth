@@ -54,7 +54,7 @@ const MYDRAGYPRO_ADMIN_DISCORD_ID = String(
 ).trim();
 const ADMIN_REDIRECT_URI = String(
     process.env.MYDRAGYPRO_ADMIN_REDIRECT_URI
-    || "https://assetto-discord-auth.onrender.com/admin/auth/callback"
+    || "https://runs.mydragypro.com/admin/auth/callback"
 ).trim();
 const ADMIN_AUTH_STATE_PREFIX = "mydragypro:admin-auth-state:";
 const ADMIN_SESSION_PREFIX = "mydragypro:admin-session:";
