@@ -1953,6 +1953,143 @@
       line-height: 1.45
     }
 
+    .leaderboard-route-field {
+      z-index: 12
+    }
+
+    #records-leaderboard {
+      overflow: visible
+    }
+
+    .route-combobox {
+      position: relative
+    }
+
+    .route-combobox input {
+      padding-right: 42px
+    }
+
+    .route-combobox-toggle {
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      width: 38px;
+      height: 36px;
+      padding: 0;
+      border: 0;
+      border-left: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 0 5px 5px 0;
+      background: #171d21;
+      color: #c7d4db;
+      font-size: 15px;
+      cursor: pointer
+    }
+
+    .route-combobox-toggle:hover,
+    .route-combobox-toggle:focus-visible {
+      color: #fff;
+      background: #20282d
+    }
+
+    .route-combobox-toggle:disabled {
+      color: #65717a;
+      cursor: not-allowed
+    }
+
+    .route-combobox-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      left: 0;
+      z-index: 80;
+      width: min(500px, calc(100vw - 40px));
+      max-height: 320px;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid rgba(79, 223, 255, .38);
+      border-radius: 7px;
+      background: #0b1013;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, .72);
+      scrollbar-width: thin
+    }
+
+    .route-combobox-option {
+      display: block;
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer
+    }
+
+    .route-combobox-option:hover,
+    .route-combobox-option:focus-visible,
+    .route-combobox-option.active {
+      border-color: rgba(255, 200, 87, .42);
+      background: rgba(255, 200, 87, .09)
+    }
+
+    .route-combobox-option[aria-selected="true"] {
+      border-color: rgba(79, 223, 255, .5);
+      background: rgba(79, 223, 255, .1)
+    }
+
+    .route-combobox-option:disabled {
+      opacity: .55;
+      cursor: not-allowed
+    }
+
+    .route-option-name {
+      display: block;
+      color: #f6fbfd;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.35
+    }
+
+    .route-option-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 3px;
+      color: #92a2ab;
+      font-size: 10px;
+      line-height: 1.35
+    }
+
+    .route-option-points {
+      min-width: 0;
+      overflow-wrap: anywhere
+    }
+
+    .route-option-count {
+      flex: 0 0 auto;
+      color: #8fe9ff;
+      font-weight: 800;
+      white-space: nowrap
+    }
+
+    .route-combobox-empty {
+      padding: 13px 11px;
+      color: #9ba8b0;
+      font-size: 11px;
+      line-height: 1.45
+    }
+
+    .route-combobox-status {
+      min-height: 16px;
+      margin-top: 4px;
+      color: #81909a;
+      font-size: 9px;
+      line-height: 1.35
+    }
+
+    .route-combobox-status.selected {
+      color: #8fe9ff
+    }
+
     .leaderboard-rank {
       color: #ffd76a;
       font-weight: 950;
@@ -1988,6 +2125,11 @@
       .records-panel-heading {
         align-items: flex-start
       }
+
+      .route-combobox-menu {
+        right: 0;
+        left: auto
+      }
     }
 
     @media(max-width:560px) {
@@ -2005,6 +2147,17 @@
 
       .records-panel-heading .pb-eligible {
         align-self: flex-start
+      }
+
+      .route-combobox-menu {
+        right: auto;
+        left: 0;
+        width: 100%
+      }
+
+      .route-option-meta {
+        flex-direction: column;
+        gap: 3px
       }
     }
 
@@ -3793,7 +3946,15 @@
               <option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
             </select></div>
           <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off" id="leaderboard-car" placeholder="All cars" type="search" /></div>
-          <div class="field"><label for="leaderboard-route">Teleport route</label><input autocomplete="off" disabled id="leaderboard-route" placeholder="Select Teleport to filter a route" type="search" /></div>
+          <div class="field leaderboard-route-field"><label for="leaderboard-route">Teleport route</label>
+            <div class="route-combobox" id="leaderboard-route-combobox">
+              <input aria-autocomplete="list" aria-controls="leaderboard-route-options" aria-expanded="false" autocomplete="off" disabled id="leaderboard-route" placeholder="Select Teleport to choose a route" role="combobox" spellcheck="false" type="search" />
+              <button aria-label="Show Teleport routes" class="route-combobox-toggle" disabled id="leaderboard-route-toggle" type="button">▾</button>
+              <div class="route-combobox-menu" hidden id="leaderboard-route-options" role="listbox"></div>
+            </div>
+            <input id="leaderboard-route-key" type="hidden" value="" />
+            <div aria-live="polite" class="route-combobox-status" id="leaderboard-route-status">Select Teleport to load routes.</div>
+          </div>
           <div class="field"><label for="leaderboard-sort">Sort</label><select id="leaderboard-sort">
               <option value="fastest">Fastest first</option><option value="latest">Latest run</option><option value="slowest">Slowest first</option><option value="driver">Driver name</option>
             </select></div>
@@ -3802,7 +3963,7 @@
             </select></div>
           <div class="pb-filter-actions records-filter-actions"><button class="action" id="leaderboard-clear" type="button">Clear</button><button class="action primary" id="leaderboard-search" type="button">Show records</button></div>
         </div>
-        <div class="records-route-help" hidden id="leaderboard-route-help">Teleport leaderboards require one specific route. Enter its route name or start/end point so unrelated routes are never compared.</div>
+        <div class="records-route-help" hidden id="leaderboard-route-help">Choose a recorded route from the searchable list. Routes come from all recorded history, are filtered by Track, show eligible counts, and preserve exact track plus start → end identity. Routes with zero eligible runs are shown but cannot be selected.</div>
         <div class="message info" hidden="" id="leaderboard-message"></div>
         <div class="table-wrap pb-table-wrap">
           <table hidden="" id="leaderboard-table">
@@ -3995,6 +4156,7 @@
       historyLimit: 50,
       personalBestsPath: '/runs/public/personal-bests',
       leaderboardPath: '/runs/public/leaderboard',
+      teleportRoutesPath: '/runs/public/teleport-routes',
       deleteRunPath: id => `/admin/runs/${encodeURIComponent(id)}`,
       bulkDeleteRunsPath: '/admin/runs/bulk-delete',
       bulkDeleteChunkSize: 50,
@@ -4030,6 +4192,11 @@
       entries: [], loading: false, searched: false, expanded: new Set(),
       detailsLoaded: new Set(), detailCache: new Map(), filters: null,
       scanned: 0, matched: 0, totalDrivers: 0, cached: false
+    };
+
+    const leaderboardRouteState = {
+      routes: [], filtered: [], loading: false, error: '', selectedKey: '',
+      loadedTrack: null, activeIndex: -1, requestId: 0, debounceTimer: null
     };
 
     const $ = selector => document.querySelector(selector);
@@ -4473,13 +4640,216 @@
       $('#leaderboard-search').textContent = loading ? 'Calculating…' : 'Show records';
     }
 
+    function leaderboardRoutePoints(route) {
+      return [text(route?.start_point, ''), text(route?.end_point, '')].filter(Boolean).join(' → ');
+    }
+
+    function leaderboardRouteTrack(route) {
+      return [text(route?.track_name, ''), text(route?.track_configuration, '')].filter(Boolean).join(' · ');
+    }
+
+    function leaderboardRouteLabel(route) {
+      const name = text(route?.route_name, '');
+      const points = leaderboardRoutePoints(route);
+      const track = leaderboardRouteTrack(route);
+      const routeLabel = name && points && name.toLocaleLowerCase() !== points.toLocaleLowerCase() ? `${name} · ${points}` : (name || points || 'Teleport route');
+      return track ? `${routeLabel} · ${track}` : routeLabel;
+    }
+
+    function leaderboardRouteSearchText(route) {
+      return [route?.route_name, route?.start_point, route?.end_point, route?.track_name, route?.track_configuration, leaderboardRouteLabel(route)].filter(Boolean).join(' ').toLocaleLowerCase();
+    }
+
+    function selectedLeaderboardRoute() {
+      return leaderboardRouteState.routes.find(route => route.route_key === leaderboardRouteState.selectedKey) || null;
+    }
+
+    function updateLeaderboardRouteStatus() {
+      const status = $('#leaderboard-route-status');
+      status.classList.remove('selected');
+      if ($('#leaderboard-type').value !== 'teleport') {
+        status.textContent = 'Select Teleport to load routes.';
+        return;
+      }
+      if (leaderboardRouteState.loading) {
+        status.textContent = 'Loading eligible routes from all history…';
+        return;
+      }
+      if (leaderboardRouteState.error) {
+        status.textContent = leaderboardRouteState.error;
+        return;
+      }
+      const selected = selectedLeaderboardRoute();
+      if (selected) {
+        const count = Math.max(0, Number(selected.eligible_runs) || 0);
+        status.textContent = `${count.toLocaleString()} eligible ${count === 1 ? 'run' : 'runs'} on the selected route.`;
+        status.classList.add('selected');
+        return;
+      }
+      if (leaderboardRouteState.routes.length) {
+        const eligible = leaderboardRouteState.routes.reduce((sum, route) => sum + Math.max(0, Number(route.eligible_runs) || 0), 0);
+        const eligibleRoutes = leaderboardRouteState.routes.filter(route => Number(route.eligible_runs) > 0).length;
+        status.textContent = `${leaderboardRouteState.routes.length.toLocaleString()} recorded ${leaderboardRouteState.routes.length === 1 ? 'route' : 'routes'} · ${eligibleRoutes.toLocaleString()} leaderboard-ready · ${eligible.toLocaleString()} eligible ${eligible === 1 ? 'run' : 'runs'}${leaderboardRouteState.loadedTrack ? ' for this track filter' : ' across all tracks'}.`;
+        return;
+      }
+      status.textContent = leaderboardRouteState.loadedTrack ? 'No eligible Teleport routes match this track filter.' : 'No eligible Teleport routes are recorded yet.';
+    }
+
+    function setLeaderboardRouteActive(index) {
+      const options = $$('#leaderboard-route-options [data-route-key]:not(:disabled)');
+      if (!options.length) {
+        leaderboardRouteState.activeIndex = -1;
+        $('#leaderboard-route').removeAttribute('aria-activedescendant');
+        return;
+      }
+      leaderboardRouteState.activeIndex = Math.max(0, Math.min(options.length - 1, index));
+      options.forEach((option, optionIndex) => option.classList.toggle('active', optionIndex === leaderboardRouteState.activeIndex));
+      const active = options[leaderboardRouteState.activeIndex];
+      $('#leaderboard-route').setAttribute('aria-activedescendant', active.id);
+      active.scrollIntoView({ block: 'nearest' });
+    }
+
+    function renderLeaderboardRouteOptions(query = '') {
+      const menu = $('#leaderboard-route-options');
+      leaderboardRouteState.activeIndex = -1;
+      $('#leaderboard-route').removeAttribute('aria-activedescendant');
+      if (leaderboardRouteState.loading) {
+        leaderboardRouteState.filtered = [];
+        menu.innerHTML = '<div class="route-combobox-empty">Loading eligible routes from all recorded history…</div>';
+        return;
+      }
+      if (leaderboardRouteState.error) {
+        leaderboardRouteState.filtered = [];
+        menu.innerHTML = `<div class="route-combobox-empty">${esc(leaderboardRouteState.error)}</div>`;
+        return;
+      }
+      const needle = String(query || '').trim().toLocaleLowerCase();
+      leaderboardRouteState.filtered = leaderboardRouteState.routes.filter(route => !needle || leaderboardRouteSearchText(route).includes(needle));
+      if (!leaderboardRouteState.filtered.length) {
+        menu.innerHTML = `<div class="route-combobox-empty">${needle ? 'No routes match this search. Try a route name, start point, or end point.' : 'No eligible Teleport routes match the selected track.'}</div>`;
+        return;
+      }
+      menu.innerHTML = leaderboardRouteState.filtered.map((route, index) => {
+        const count = Math.max(0, Number(route.eligible_runs) || 0);
+        const name = text(route.route_name, '') || leaderboardRoutePoints(route) || 'Teleport route';
+        const points = leaderboardRoutePoints(route);
+        const track = leaderboardRouteTrack(route);
+        const identity = [track, points].filter(Boolean).join(' · ');
+        return `<button aria-disabled="${count === 0}" aria-selected="${route.route_key === leaderboardRouteState.selectedKey}" class="route-combobox-option" data-route-key="${esc(route.route_key)}" ${count === 0 ? 'disabled ' : ''}id="leaderboard-route-option-${index}" role="option" type="button"><span class="route-option-name">${esc(name)}</span><span class="route-option-meta"><span class="route-option-points">${esc(identity || 'Direction preserved by route identity')}</span><span class="route-option-count">${count.toLocaleString()} eligible ${count === 1 ? 'run' : 'runs'}</span></span></button>`;
+      }).join('');
+    }
+
+    function openLeaderboardRouteMenu({ showAll = false } = {}) {
+      if ($('#leaderboard-route').disabled) return;
+      renderLeaderboardRouteOptions(showAll ? '' : $('#leaderboard-route').value);
+      $('#leaderboard-route-options').hidden = false;
+      $('#leaderboard-route').setAttribute('aria-expanded', 'true');
+    }
+
+    function closeLeaderboardRouteMenu() {
+      $('#leaderboard-route-options').hidden = true;
+      $('#leaderboard-route').setAttribute('aria-expanded', 'false');
+      $('#leaderboard-route').removeAttribute('aria-activedescendant');
+      leaderboardRouteState.activeIndex = -1;
+    }
+
+    function clearLeaderboardRouteSelection({ clearInput = true } = {}) {
+      leaderboardRouteState.selectedKey = '';
+      $('#leaderboard-route-key').value = '';
+      if (clearInput) $('#leaderboard-route').value = '';
+      updateLeaderboardRouteStatus();
+    }
+
+    function selectLeaderboardRoute(routeKey) {
+      const route = leaderboardRouteState.routes.find(candidate => candidate.route_key === routeKey);
+      if (!route || Number(route.eligible_runs) < 1) return;
+      leaderboardRouteState.selectedKey = route.route_key;
+      $('#leaderboard-route-key').value = route.route_key;
+      $('#leaderboard-route').value = leaderboardRouteLabel(route);
+      $('#leaderboard-route').title = leaderboardRouteLabel(route);
+      closeLeaderboardRouteMenu();
+      updateLeaderboardRouteStatus();
+      setLeaderboardMessage('');
+    }
+
+    async function loadLeaderboardRoutes({ force = false } = {}) {
+      if ($('#leaderboard-type').value !== 'teleport') return;
+      const track = $('#leaderboard-track').value.trim();
+      if (!force && leaderboardRouteState.loadedTrack === track && !leaderboardRouteState.error) {
+        updateLeaderboardRouteStatus();
+        return;
+      }
+      const requestId = ++leaderboardRouteState.requestId;
+      leaderboardRouteState.loading = true;
+      leaderboardRouteState.error = '';
+      updateLeaderboardRouteStatus();
+      if (!$('#leaderboard-route-options').hidden) renderLeaderboardRouteOptions('');
+      try {
+        const url = new URL(apiUrl(CONFIG.teleportRoutesPath), location.href);
+        if (track) url.searchParams.set('track', track);
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.error || `Teleport route request failed (${response.status}).`);
+        if (requestId !== leaderboardRouteState.requestId) return;
+        const source = Array.isArray(payload?.routes) ? payload.routes : [];
+        leaderboardRouteState.routes = source.map(route => ({
+          route_key: String(route?.route_key || '').toLocaleLowerCase(),
+          route_name: text(route?.route_name, ''),
+          start_point: text(route?.start_point, ''),
+          end_point: text(route?.end_point, ''),
+          track_name: text(route?.track_name, ''),
+          track_configuration: text(route?.track_configuration, ''),
+          total_runs: Math.max(0, Number(route?.total_runs) || 0),
+          eligible_runs: Math.max(0, Number(route?.eligible_runs) || 0)
+        })).filter(route => /^[a-f0-9]{32}$/.test(route.route_key));
+        leaderboardRouteState.loadedTrack = track;
+        if (leaderboardRouteState.selectedKey && !selectedLeaderboardRoute()) clearLeaderboardRouteSelection();
+      } catch (error) {
+        if (requestId !== leaderboardRouteState.requestId) return;
+        console.error('[MyDragyPro Teleport Routes]', error);
+        leaderboardRouteState.routes = [];
+        leaderboardRouteState.error = error instanceof Error ? error.message : 'Teleport routes could not be loaded.';
+        leaderboardRouteState.loadedTrack = track;
+        clearLeaderboardRouteSelection();
+      } finally {
+        if (requestId !== leaderboardRouteState.requestId) return;
+        leaderboardRouteState.loading = false;
+        updateLeaderboardRouteStatus();
+        if (!$('#leaderboard-route-options').hidden) renderLeaderboardRouteOptions('');
+      }
+    }
+
+    function scheduleLeaderboardRouteReload() {
+      if ($('#leaderboard-type').value !== 'teleport') return;
+      if (leaderboardRouteState.debounceTimer) clearTimeout(leaderboardRouteState.debounceTimer);
+      leaderboardRouteState.requestId += 1;
+      leaderboardRouteState.loadedTrack = null;
+      leaderboardRouteState.loading = true;
+      clearLeaderboardRouteSelection();
+      leaderboardRouteState.debounceTimer = setTimeout(() => loadLeaderboardRoutes({ force: true }), 300);
+    }
+
     function syncLeaderboardRoute() {
       const teleport = $('#leaderboard-type').value === 'teleport';
       $('#leaderboard-route').disabled = !teleport;
+      $('#leaderboard-route-toggle').disabled = !teleport;
       $('#leaderboard-route').required = teleport;
-      $('#leaderboard-route').placeholder = teleport ? 'Required route name or points' : 'Select Teleport to filter a route';
+      $('#leaderboard-route').placeholder = teleport ? 'Search or select a recorded route…' : 'Select Teleport to choose a route';
       $('#leaderboard-route-help').hidden = !teleport;
-      if (!teleport) $('#leaderboard-route').value = '';
+      if (!teleport) {
+        if (leaderboardRouteState.debounceTimer) clearTimeout(leaderboardRouteState.debounceTimer);
+        leaderboardRouteState.requestId += 1;
+        leaderboardRouteState.routes = [];
+        leaderboardRouteState.filtered = [];
+        leaderboardRouteState.loadedTrack = null;
+        leaderboardRouteState.loading = false;
+        leaderboardRouteState.error = '';
+        clearLeaderboardRouteSelection();
+        closeLeaderboardRouteMenu();
+        return;
+      }
+      updateLeaderboardRouteStatus();
+      loadLeaderboardRoutes();
     }
 
     function leaderboardFiltersFromControls() {
@@ -4487,11 +4857,11 @@
         track: $('#leaderboard-track').value.trim(),
         run_type: $('#leaderboard-type').value,
         car: $('#leaderboard-car').value.trim(),
-        route: $('#leaderboard-route').value.trim(),
+        route_key: $('#leaderboard-route-key').value.trim(),
         sort: $('#leaderboard-sort').value,
         limit: $('#leaderboard-limit').value
       };
-      if (filters.run_type === 'teleport' && !filters.route) throw new Error('Enter a Teleport route so unrelated routes are never compared.');
+      if (filters.run_type === 'teleport' && !filters.route_key) throw new Error('Select one Teleport route from the list so only that exact direction is compared.');
       return filters;
     }
 
@@ -4504,7 +4874,7 @@
           $('#leaderboard-empty-copy').textContent = 'Choose a run type, optionally filter by track or car, then show records.';
         } else {
           $('#leaderboard-empty-title').textContent = 'No eligible leaderboard records matched.';
-          $('#leaderboard-empty-copy').textContent = 'Try a broader track or car filter. Teleport searches must identify one matching route.';
+          $('#leaderboard-empty-copy').textContent = 'Try a broader track or car filter. For Teleport, choose another recorded route from the list.';
         }
       }
       const limitLabel = leaderboardState.filters ? `Top ${leaderboardState.filters.limit}` : 'Top 10';
@@ -4550,8 +4920,10 @@
     }
 
     function resetLeaderboard() {
-      $('#leaderboard-track').value = ''; $('#leaderboard-car').value = ''; $('#leaderboard-route').value = '';
+      $('#leaderboard-track').value = ''; $('#leaderboard-car').value = ''; $('#leaderboard-route').value = ''; $('#leaderboard-route-key').value = '';
       $('#leaderboard-type').value = '60-130'; $('#leaderboard-sort').value = 'fastest'; $('#leaderboard-limit').value = '10';
+      leaderboardRouteState.selectedKey = ''; leaderboardRouteState.routes = []; leaderboardRouteState.filtered = [];
+      leaderboardRouteState.loadedTrack = null; leaderboardRouteState.error = ''; leaderboardRouteState.loading = false;
       syncLeaderboardRoute(); leaderboardState.entries = []; leaderboardState.searched = false; leaderboardState.filters = null;
       leaderboardState.scanned = 0; leaderboardState.matched = 0; leaderboardState.totalDrivers = 0; leaderboardState.cached = false; leaderboardState.expanded.clear();
       setLeaderboardMessage(''); renderLeaderboard();
@@ -5081,6 +5453,48 @@
       switchRecordsView(tabs[nextIndex].dataset.recordsTab, { focusTab: true });
     });
     $('#leaderboard-type').addEventListener('change', syncLeaderboardRoute);
+    $('#leaderboard-track').addEventListener('input', scheduleLeaderboardRouteReload);
+    $('#leaderboard-route').addEventListener('focus', () => openLeaderboardRouteMenu({ showAll: true }));
+    $('#leaderboard-route').addEventListener('input', () => {
+      clearLeaderboardRouteSelection({ clearInput: false });
+      openLeaderboardRouteMenu();
+    });
+    $('#leaderboard-route').addEventListener('keydown', event => {
+      const menuOpen = !$('#leaderboard-route-options').hidden;
+      if (event.key === 'Escape' && menuOpen) {
+        event.preventDefault(); event.stopPropagation(); closeLeaderboardRouteMenu(); return;
+      }
+      if (event.key === 'Tab') { closeLeaderboardRouteMenu(); return }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault(); event.stopPropagation();
+        if (!menuOpen) openLeaderboardRouteMenu({ showAll: true });
+        const count = $$('#leaderboard-route-options [data-route-key]:not(:disabled)').length;
+        if (!count) return;
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        const start = leaderboardRouteState.activeIndex < 0 ? (direction > 0 ? -1 : 0) : leaderboardRouteState.activeIndex;
+        setLeaderboardRouteActive((start + direction + count) % count);
+        return;
+      }
+      if (event.key === 'Enter' && menuOpen) {
+        event.preventDefault(); event.stopPropagation();
+        const active = $('#leaderboard-route-options .route-combobox-option.active:not(:disabled)');
+        if (active) selectLeaderboardRoute(active.dataset.routeKey);
+      }
+    });
+    $('#leaderboard-route-toggle').addEventListener('click', () => {
+      const menu = $('#leaderboard-route-options');
+      if (menu.hidden) {
+        openLeaderboardRouteMenu({ showAll: true });
+        $('#leaderboard-route').focus();
+      } else closeLeaderboardRouteMenu();
+    });
+    $('#leaderboard-route-options').addEventListener('click', event => {
+      const option = event.target.closest('[data-route-key]');
+      if (option) selectLeaderboardRoute(option.dataset.routeKey);
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!event.target.closest('#leaderboard-route-combobox')) closeLeaderboardRouteMenu();
+    });
     $('#leaderboard-search').addEventListener('click', loadLeaderboard);
     $('#leaderboard-clear').addEventListener('click', resetLeaderboard);
     $('#leaderboard-filter-grid').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.target.closest('button')) { event.preventDefault(); loadLeaderboard() } });
