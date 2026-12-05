@@ -1,13 +1,19 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="en">
 
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#07090b">
+  <meta charset="utf-8" />
+  <meta content="width=device-width,initial-scale=1" name="viewport" />
+  <meta content="dark" name="color-scheme" />
+  <meta content="#07090b" name="theme-color" />
   <!-- MyDragyPro public read-only API host. -->
-  <meta name="mydragypro-api-base" content="https://assetto-discord-auth.onrender.com">
+  <meta content="https://assetto-discord-auth.onrender.com" name="mydragypro-api-base" />
+  <link href="https://fonts.googleapis.com" rel="preconnect" />
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
   <title>MyDragyPro Live Runs</title>
   <style>
     :root {
@@ -2085,6 +2091,704 @@
         min-height: 180px
       }
     }
+
+
+    /* Dashboard redesign: centralized typography, hybrid navigation, isolated views and Live visuals. */
+    :root {
+      --font-display: "Oxanium", "Segoe UI", Arial, sans-serif;
+      --font-body: "Inter", "Segoe UI", Arial, sans-serif;
+      --nav-height: 58px;
+      --view-green: #40ff40;
+      --view-purple: #ed85ff;
+      --view-amber: #ffc857;
+      --view-cyan: #4fdfff;
+    }
+
+    html {
+      scroll-behavior: auto
+    }
+
+    body {
+      font-family: var(--font-body)
+    }
+
+    button,
+    input,
+    select {
+      font-family: var(--font-body)
+    }
+
+    .brand h1,
+    .dashboard-tab,
+    .view-title,
+    .title,
+    .analytics-heading,
+    .service-title,
+    .card .k,
+    .card .v,
+    .live-visual-title,
+    .live-visual-value,
+    .latest-run-time,
+    .type-button,
+    td.time,
+    .mobile-card-time,
+    .pb-group,
+    .graph-modal-title,
+    .analytics-svg text {
+      font-family: var(--font-display)
+    }
+
+    .brand {
+      align-items: center;
+      margin-bottom: 16px
+    }
+
+    .brand-tools {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px
+    }
+
+    .header-gear {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 44px;
+      height: 44px;
+      border: 1px solid rgba(79, 223, 255, .36);
+      border-radius: 9px;
+      background: linear-gradient(145deg, rgba(20, 28, 33, .96), rgba(10, 14, 17, .96));
+      color: var(--cyan);
+      font-size: 21px;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, .22)
+    }
+
+    .header-gear:hover,
+    .header-gear[aria-expanded="true"] {
+      border-color: var(--cyan);
+      background: rgba(79, 223, 255, .10);
+      box-shadow: 0 0 18px rgba(79, 223, 255, .15)
+    }
+
+    .dashboard-nav-shell {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      margin: 0 0 14px;
+      padding: 7px;
+      border: 1px solid rgba(255, 255, 255, .10);
+      border-radius: 10px;
+      background: rgba(8, 11, 14, .93);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, .36);
+      backdrop-filter: blur(14px)
+    }
+
+    .dashboard-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px
+    }
+
+    .dashboard-tab {
+      position: relative;
+      min-width: 0;
+      min-height: 44px;
+      padding: 9px 12px;
+      overflow: hidden;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .025);
+      color: #89969e;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .055em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: color .16s ease, border-color .16s ease, background .16s ease, transform .16s ease
+    }
+
+    .dashboard-tab::after {
+      content: "";
+      position: absolute;
+      right: 12px;
+      bottom: 4px;
+      left: 12px;
+      height: 2px;
+      border-radius: 999px;
+      background: var(--tab-accent, var(--green));
+      opacity: 0;
+      transform: scaleX(.45);
+      transition: opacity .16s ease, transform .16s ease;
+      box-shadow: 0 0 10px var(--tab-accent, var(--green))
+    }
+
+    .dashboard-tab:hover {
+      color: #e9f0f4;
+      background: rgba(255, 255, 255, .045)
+    }
+
+    .dashboard-tab[aria-selected="true"] {
+      border-color: color-mix(in srgb, var(--tab-accent, var(--green)) 42%, transparent);
+      background: color-mix(in srgb, var(--tab-accent, var(--green)) 9%, rgba(14, 18, 21, .96));
+      color: #fff;
+      transform: translateY(-1px)
+    }
+
+    .dashboard-tab[aria-selected="true"]::after {
+      opacity: 1;
+      transform: scaleX(1)
+    }
+
+    .dashboard-tab[data-dashboard-tab="live"] {
+      --tab-accent: var(--view-green)
+    }
+
+    .dashboard-tab[data-dashboard-tab="analytics"] {
+      --tab-accent: var(--view-purple)
+    }
+
+    .dashboard-tab[data-dashboard-tab="bests"] {
+      --tab-accent: var(--view-amber)
+    }
+
+    .dashboard-tab[data-dashboard-tab="history"] {
+      --tab-accent: var(--view-cyan)
+    }
+
+    .nav-label-compact {
+      display: none
+    }
+
+    .dashboard-view {
+      min-width: 0
+    }
+
+    .dashboard-view[hidden] {
+      display: none !important
+    }
+
+    .view-header {
+      --view-accent: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 84px;
+      margin-bottom: 12px;
+      padding: 15px 18px;
+      overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--view-accent) 38%, transparent);
+      border-left: 4px solid var(--view-accent);
+      border-radius: 10px;
+      background:
+        linear-gradient(100deg, color-mix(in srgb, var(--view-accent) 9%, rgba(19, 24, 28, .96)), rgba(9, 12, 15, .96) 72%),
+        rgba(10, 13, 16, .96);
+      box-shadow: var(--shadow)
+    }
+
+    .view-header-live {
+      --view-accent: var(--view-green)
+    }
+
+    .view-header-analytics {
+      --view-accent: var(--view-purple)
+    }
+
+    .view-header-bests {
+      --view-accent: var(--view-amber)
+    }
+
+    .view-header-history {
+      --view-accent: var(--view-cyan)
+    }
+
+    .view-heading-copy {
+      min-width: 0
+    }
+
+    .view-eyebrow {
+      margin: 0 0 5px;
+      color: var(--view-accent);
+      font-family: var(--font-display);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase
+    }
+
+    .view-title {
+      margin: 0;
+      color: #f3f7f9;
+      font-size: clamp(18px, 2.2vw, 25px);
+      font-weight: 900;
+      letter-spacing: .055em;
+      line-height: 1.2;
+      text-transform: uppercase
+    }
+
+    .view-subtitle {
+      max-width: 760px;
+      margin: 6px 0 0;
+      color: #95a2aa;
+      font-size: 12px;
+      line-height: 1.45
+    }
+
+    .view-chip {
+      flex: 0 0 auto;
+      padding: 6px 9px;
+      border: 1px solid color-mix(in srgb, var(--view-accent) 48%, transparent);
+      border-radius: 999px;
+      color: var(--view-accent);
+      font-family: var(--font-display);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .075em;
+      text-transform: uppercase
+    }
+
+    .service-center {
+      margin-bottom: 14px;
+      box-shadow: 0 18px 55px rgba(0, 0, 0, .48)
+    }
+
+    .service-center[hidden] {
+      display: none !important
+    }
+
+    .service-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 52px;
+      padding: 10px 12px 10px 15px;
+      border-bottom: 1px solid rgba(79, 223, 255, .28);
+      background: linear-gradient(90deg, #171d22, rgba(17, 39, 47, .78))
+    }
+
+    .service-panel-copy {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0
+    }
+
+    .service-panel-status {
+      margin-left: auto
+    }
+
+    .service-close {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 5px;
+      background: rgba(255, 255, 255, .04);
+      color: #dce6eb;
+      font-size: 18px;
+      cursor: pointer
+    }
+
+    .service-close:hover {
+      color: var(--cyan);
+      border-color: var(--cyan)
+    }
+
+    .meta {
+      margin-bottom: 12px
+    }
+
+    .live-visual-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(220px, .72fr) minmax(0, 1.25fr);
+      gap: 10px;
+      margin-bottom: 14px
+    }
+
+    .live-visual {
+      position: relative;
+      min-width: 0;
+      min-height: 154px;
+      overflow: hidden;
+      padding: 13px 14px;
+      border: 1px solid rgba(255, 255, 255, .10);
+      border-radius: 9px;
+      background: linear-gradient(145deg, rgba(21, 27, 31, .96), rgba(8, 11, 14, .98));
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .28)
+    }
+
+    .live-visual::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 2px;
+      background: var(--visual-accent, var(--green));
+      box-shadow: 0 0 14px var(--visual-accent, var(--green))
+    }
+
+    .live-visual-activity {
+      --visual-accent: var(--green)
+    }
+
+    .live-visual-validity {
+      --visual-accent: var(--cyan)
+    }
+
+    .live-visual-latest {
+      --visual-accent: var(--purple-fast)
+    }
+
+    .live-visual-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px
+    }
+
+    .live-visual-title {
+      color: #dfe8ec;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase
+    }
+
+    .live-visual-kicker {
+      color: #75828a;
+      font-size: 9px;
+      font-weight: 750;
+      letter-spacing: .06em;
+      text-transform: uppercase
+    }
+
+    .live-visual-value {
+      margin-top: 9px;
+      color: #f6fafb;
+      font-size: 20px;
+      font-weight: 900
+    }
+
+    .live-visual-copy {
+      margin-top: 3px;
+      color: #84919a;
+      font-size: 10px;
+      line-height: 1.35
+    }
+
+    .live-sparkline {
+      display: block;
+      width: 100%;
+      height: 66px;
+      margin-top: 8px;
+      overflow: visible
+    }
+
+    .live-sparkline-line {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 0 5px rgba(64, 255, 64, .55))
+    }
+
+    .live-sparkline-area {
+      fill: url(#live-sparkline-fill)
+    }
+
+    .live-sparkline-baseline {
+      stroke: rgba(255, 255, 255, .08);
+      stroke-width: 1
+    }
+
+    .live-sparkline-empty {
+      display: grid;
+      place-items: center;
+      height: 68px;
+      margin-top: 8px;
+      color: #718089;
+      font-size: 10px
+    }
+
+    .validity-layout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      min-height: 104px
+    }
+
+    .validity-ring-compact {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      background: conic-gradient(var(--cyan) 0%, rgba(255, 255, 255, .08) 0% 100%);
+      box-shadow: 0 0 24px rgba(79, 223, 255, .12)
+    }
+
+    .validity-ring-compact::before {
+      content: "";
+      grid-area: 1 / 1;
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: #0b0f12;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, .55)
+    }
+
+    .validity-ring-value {
+      z-index: 1;
+      grid-area: 1 / 1;
+      color: #f7fbfd;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 900
+    }
+
+    .validity-metrics {
+      min-width: 0
+    }
+
+    .validity-metrics strong {
+      display: block;
+      color: var(--cyan);
+      font-family: var(--font-display);
+      font-size: 12px
+    }
+
+    .validity-metrics span {
+      display: block;
+      margin-top: 5px;
+      color: #84919a;
+      font-size: 10px;
+      line-height: 1.35
+    }
+
+    .latest-run-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 12px;
+      min-height: 104px;
+      padding-top: 9px
+    }
+
+    .latest-run-driver {
+      overflow: hidden;
+      color: #dff7ff;
+      font-size: 13px;
+      font-weight: 800;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .latest-run-time {
+      margin-top: 8px;
+      color: #fff;
+      font-size: clamp(26px, 3vw, 38px);
+      font-weight: 900;
+      letter-spacing: -.02em
+    }
+
+    .latest-run-meta {
+      margin-top: 6px;
+      color: #8f9ba3;
+      font-size: 10px;
+      line-height: 1.45
+    }
+
+    .latest-run-flag {
+      display: grid;
+      place-items: center;
+      width: 54px;
+      height: 54px;
+      border: 1px solid rgba(237, 133, 255, .38);
+      border-radius: 50%;
+      background: rgba(143, 81, 201, .13);
+      color: var(--purple-fast);
+      font-size: 22px;
+      box-shadow: 0 0 22px rgba(237, 133, 255, .10)
+    }
+
+    /* Isolated tab panels no longer need their former accordion title bars. */
+    .analytics {
+      margin-bottom: 0
+    }
+
+    .analytics-body {
+      display: block
+    }
+
+    .analytics-toggle,
+    .pb-panel>.service-toggle,
+    .history-panel>.service-toggle {
+      display: none !important
+    }
+
+    .pb-panel,
+    .history-panel {
+      margin-bottom: 0
+    }
+
+    @media(max-width:900px) {
+      .live-visual-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+      }
+
+      .live-visual-latest {
+        grid-column: 1 / -1
+      }
+    }
+
+    @media(max-width:760px) {
+      :root {
+        --nav-height: 54px
+      }
+
+      .brand {
+        align-items: center;
+        flex-direction: row;
+        gap: 12px
+      }
+
+      .brand-tools {
+        gap: 8px
+      }
+
+      .connection {
+        text-align: right
+      }
+
+      .header-gear {
+        width: 42px;
+        height: 42px
+      }
+
+      .dashboard-nav-shell {
+        margin-right: -2px;
+        margin-left: -2px;
+        padding: 5px
+      }
+
+      .dashboard-tabs {
+        gap: 4px
+      }
+
+      .dashboard-tab {
+        min-height: 42px;
+        padding: 8px 4px;
+        font-size: 9px;
+        letter-spacing: .035em
+      }
+
+      .nav-label-full {
+        display: none
+      }
+
+      .nav-label-compact {
+        display: inline
+      }
+
+      .view-header {
+        align-items: flex-start;
+        min-height: 0;
+        padding: 13px 14px
+      }
+
+      .view-subtitle {
+        font-size: 11px
+      }
+
+      .view-chip {
+        margin-top: 1px
+      }
+
+      .live-visual-grid {
+        grid-template-columns: 1fr
+      }
+
+      .live-visual-latest {
+        grid-column: auto
+      }
+
+      .live-visual {
+        min-height: 142px
+      }
+
+      .service-panel-head {
+        align-items: flex-start
+      }
+
+      .service-panel-copy {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 7px
+      }
+
+      .service-panel-status {
+        margin-left: 0
+      }
+    }
+
+    @media(max-width:520px) {
+      .brand h1 {
+        font-size: 18px
+      }
+
+      .brand h1 span {
+        display: block;
+        margin-top: 2px;
+        font-size: 13px
+      }
+
+      .connection {
+        font-size: 10px
+      }
+
+      .header-gear {
+        width: 40px;
+        height: 40px
+      }
+
+      .dashboard-tab {
+        font-size: 8.5px
+      }
+
+      .view-header {
+        flex-direction: column;
+        gap: 9px
+      }
+
+      .view-chip {
+        align-self: flex-start
+      }
+
+      .live-visual-grid {
+        gap: 8px
+      }
+
+      .latest-run-layout {
+        grid-template-columns: minmax(0, 1fr) 44px
+      }
+
+      .latest-run-flag {
+        width: 44px;
+        height: 44px;
+        font-size: 18px
+      }
+    }
   </style>
 </head>
 
@@ -2095,66 +2799,66 @@
         <h1>MyDragyPro <span>Live Runs</span></h1>
         <div class="brand-copy">Permanent network run history · automatically refreshes every 5 seconds</div>
       </div>
-      <div class="connection">
-        <div><span class="live-state" id="live-state">Connecting</span></div>
-        <div id="updated">Waiting for first update…</div>
+
+      <div class="brand-tools">
+        <div class="connection">
+          <div><span class="live-state" id="live-state">Connecting</span></div>
+          <div id="updated">Waiting for first update…</div>
+        </div><button aria-controls="service-center" aria-expanded="false" aria-label="Open Service Control Center"
+          class="header-gear" id="service-toggle" title="Open Service Control Center" type="button">⚙</button>
       </div>
     </header>
+    <nav aria-label="Dashboard views" class="dashboard-nav-shell">
+      <div aria-label="MyDragyPro dashboard views" class="dashboard-tabs" id="dashboard-tabs" role="tablist">
+        <button aria-controls="view-live" aria-selected="true" class="dashboard-tab" data-dashboard-tab="live"
+          id="tab-live" role="tab" type="button">🏁 <span class="nav-label-full">Live Runs</span><span
+            class="nav-label-compact">Live</span></button>
+        <button aria-controls="view-analytics" aria-selected="false" class="dashboard-tab"
+          data-dashboard-tab="analytics" id="tab-analytics" role="tab" tabindex="-1" type="button">📊 <span
+            class="nav-label-full">Analytics</span><span class="nav-label-compact">Stats</span></button>
+        <button aria-controls="view-bests" aria-selected="false" class="dashboard-tab" data-dashboard-tab="bests"
+          id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Personal
+            Bests</span><span class="nav-label-compact">PBs</span></button>
+        <button aria-controls="view-history" aria-selected="false" class="dashboard-tab" data-dashboard-tab="history"
+          id="tab-history" role="tab" tabindex="-1" type="button">🔎 <span class="nav-label-full">History</span><span
+            class="nav-label-compact">History</span></button>
+      </div>
+    </nav>
+    <section aria-label="Service Control Center" class="service-center" hidden="" id="service-center">
+      <div class="service-panel-head">
+        <div class="service-panel-copy"><span class="service-title">⚙ Service Control Center</span><span
+            class="service-summary"><span id="service-overall"><i class="service-dot"></i>Checking</span><span
+              id="service-render"><i class="service-dot"></i>Render</span><span id="service-upstash"><i
+                class="service-dot"></i>Upstash</span><span id="service-config-version">Config —</span><span
+              class="service-chevron" id="service-chevron">▾</span></span></div>
+        <button aria-label="Close Service Control Center" class="service-close" id="service-close"
+          type="button">×</button>
+      </div>
 
-    <section class="meta" aria-label="Loaded run statistics">
-      <div class="card">
-        <div class="k">Runs loaded</div>
-        <div class="v" id="stat-runs">—</div>
-        <div class="sub">Current API window</div>
-      </div>
-      <div class="card">
-        <div class="k">Drivers loaded</div>
-        <div class="v" id="stat-drivers">—</div>
-        <div class="sub">Distinct display names</div>
-      </div>
-      <div class="card">
-        <div class="k">Valid loaded</div>
-        <div class="v" id="stat-valid">—</div>
-        <div class="sub" id="stat-valid-sub">Current API window</div>
-      </div>
-      <div class="card">
-        <div class="k">Latest run</div>
-        <div class="v" id="stat-latest">—</div>
-        <div class="sub" id="stat-latest-sub">No data yet</div>
-      </div>
-    </section>
-
-    <section class="service-center" aria-label="Service Control Center">
-      <button class="service-toggle" id="service-toggle" type="button" aria-expanded="false"
-        aria-controls="service-body"><span class="service-title">⚙ Service Control Center</span><span
-          class="service-summary"><span id="service-overall"><i class="service-dot"></i>Checking</span><span
-            id="service-render"><i class="service-dot"></i>Render</span><span id="service-upstash"><i
-              class="service-dot"></i>Upstash</span><span id="service-config-version">Config —</span><span
-            class="service-chevron" id="service-chevron">▾</span></span></button>
-      <div class="service-body" id="service-body" hidden>
-        <div class="service-tabs" role="tablist" aria-label="Service information"><button class="service-tab active"
-            id="service-health-tab" type="button" role="tab" aria-selected="true" aria-controls="service-health-view"
-            data-service-tab="health">Service Health</button><button class="service-tab" id="service-config-tab"
-            type="button" role="tab" aria-selected="false" aria-controls="service-config-view"
-            data-service-tab="config">Service Configuration</button><button class="service-tab"
-            id="service-versions-tab" type="button" role="tab" aria-selected="false"
-            aria-controls="service-versions-view" data-service-tab="versions">Client Versions</button><button
-            class="service-refresh" id="service-refresh" type="button">Refresh status</button></div>
+      <div class="service-body" id="service-body">
+        <div aria-label="Service information" class="service-tabs" role="tablist"><button
+            aria-controls="service-health-view" aria-selected="true" class="service-tab active"
+            data-service-tab="health" id="service-health-tab" role="tab" type="button">Service Health</button><button
+            aria-controls="service-config-view" aria-selected="false" class="service-tab" data-service-tab="config"
+            id="service-config-tab" role="tab" type="button">Service Configuration</button><button
+            aria-controls="service-versions-view" aria-selected="false" class="service-tab" data-service-tab="versions"
+            id="service-versions-tab" role="tab" type="button">Client Versions</button><button class="service-refresh"
+            id="service-refresh" type="button">Refresh status</button></div>
         <div class="service-content">
-          <div class="service-view" id="service-health-view" role="tabpanel" aria-labelledby="service-health-tab">
+          <div aria-labelledby="service-health-tab" class="service-view" id="service-health-view" role="tabpanel">
             <div class="service-grid" id="service-health-grid">
               <div class="service-item">Checking service health…</div>
             </div>
             <div class="service-foot" id="service-health-foot"></div>
           </div>
-          <div class="service-view" id="service-config-view" role="tabpanel" aria-labelledby="service-config-tab"
-            hidden>
+          <div aria-labelledby="service-config-tab" class="service-view" hidden="" id="service-config-view"
+            role="tabpanel">
             <div class="service-categories" id="service-categories"></div>
             <div class="service-config-grid" id="service-config-grid">Loading configuration…</div>
             <div class="service-foot" id="service-config-foot"></div>
           </div>
-          <div class="service-view" id="service-versions-view" role="tabpanel" aria-labelledby="service-versions-tab"
-            hidden>
+          <div aria-labelledby="service-versions-tab" class="service-view" hidden="" id="service-versions-view"
+            role="tabpanel">
             <div class="version-layout">
               <section class="version-section">
                 <h3>Release information</h3>
@@ -2176,206 +2880,120 @@
         </div>
       </div>
     </section>
-
-    <section class="analytics" aria-label="Live Run Analytics">
-      <button class="analytics-toggle" id="analytics-toggle" type="button" aria-expanded="true"
-        aria-controls="analytics-body"><span class="analytics-heading">📊 Live Run Analytics</span><span
-          class="analytics-summary"><span id="analytics-run-count">Waiting for run data…</span><span
-            class="analytics-chevron" id="analytics-chevron">▴</span></span></button>
-      <div class="analytics-body" id="analytics-body">
-        <div class="analytics-grid">
-          <section class="analytics-card" aria-labelledby="run-types-title">
-            <div class="analytics-card-head">
-              <h3 id="run-types-title">Run Type Distribution</h3><span class="analytics-kicker">All loaded runs</span>
-            </div>
-            <div class="analytics-stage" id="run-types-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="run-activity-title">
-            <div class="analytics-card-head">
-              <h3 id="run-activity-title">Run Activity Over Time</h3><span class="analytics-kicker"
-                id="activity-granularity">By time</span>
-            </div>
-            <div class="analytics-stage" id="run-activity-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="run-validity-title">
-            <div class="analytics-card-head">
-              <h3 id="run-validity-title">Valid vs. Invalid Runs</h3><span class="analytics-kicker">Current API
-                window</span>
-            </div>
-            <div class="analytics-stage" id="run-validity-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="popular-cars-title">
-            <div class="analytics-card-head">
-              <h3 id="popular-cars-title">Top Five Most Popular Cars</h3><span class="analytics-kicker">Recorded
-                runs</span>
-            </div>
-            <div class="analytics-stage" id="popular-cars-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="popular-tracks-title">
-            <div class="analytics-card-head">
-              <h3 id="popular-tracks-title">Top Five Tracks</h3><span class="analytics-kicker">Recorded runs</span>
-            </div>
-            <div class="analytics-stage" id="popular-tracks-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="membership-title">
-            <div class="analytics-card-head">
-              <h3 id="membership-title">Pro vs. Public Activity</h3><span class="analytics-kicker">All loaded
-                runs</span>
-            </div>
-            <div class="analytics-stage" id="membership-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="active-hours-title">
-            <div class="analytics-card-head">
-              <h3 id="active-hours-title">Most Active Hours</h3><span class="analytics-kicker">Browser local time</span>
-            </div>
-            <div class="analytics-stage" id="active-hours-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="active-drivers-title">
-            <div class="analytics-card-head">
-              <h3 id="active-drivers-title">Most Active Drivers</h3><span class="analytics-kicker">Top five by
-                runs</span>
-            </div>
-            <div class="analytics-stage" id="active-drivers-chart"></div>
-          </section>
-          <section class="analytics-card" aria-labelledby="popular-servers-title">
-            <div class="analytics-card-head">
-              <h3 id="popular-servers-title">Top Five Servers</h3><span class="analytics-kicker">Named servers</span>
-            </div>
-            <div class="analytics-stage" id="popular-servers-chart"></div>
-          </section>
+    <section aria-labelledby="tab-live" class="dashboard-view" id="view-live" role="tabpanel" tabindex="0">
+      <header class="view-header view-header-live">
+        <div class="view-heading-copy">
+          <p class="view-eyebrow">Live telemetry</p>
+          <h2 class="view-title">🏁 Live Run Database</h2>
+          <p class="view-subtitle">Real-time racing activity from the latest 100 recorded runs, refreshed every five
+            seconds.</p>
         </div>
-        <footer class="analytics-foot"><span>Calculated from all recently loaded runs; Run Database filters do not
-            change these charts.</span><span id="analytics-updated">Waiting for first update…</span></footer>
-      </div>
-      <div class="analytics-tooltip" id="analytics-tooltip" role="tooltip" hidden></div>
-    </section>
-
-    <section class="panel pb-panel" aria-label="Personal Bests">
-      <button class="service-toggle" id="pb-toggle" type="button" aria-expanded="false" aria-controls="pb-body">
-        <span class="pb-heading-copy">
-          <span class="title">🏆 Personal Bests</span>
-          <span class="pb-subtitle" style="display:block">Driver and global bests calculated from all eligible
-            historical records. Teleport runs are compared by route.</span>
-        </span>
-        <span class="service-summary"><span class="pb-eligible">Eligible runs only</span><span class="service-chevron"
-            id="pb-chevron">▾</span></span>
-      </button>
-      <div id="pb-body" hidden>
-        <div class="pb-filter-grid" id="pb-filter-grid">
-          <div class="field"><label for="pb-scope">Best type</label><select id="pb-scope">
-              <option value="driver">Driver Personal Bests</option>
-              <option value="global">Global Personal Bests</option>
-            </select></div>
-          <div class="field"><label for="pb-driver">Driver contains</label><input id="pb-driver" type="search"
-              autocomplete="off" placeholder="Required for Driver PBs"></div>
-          <div class="field"><label for="pb-car">Car contains</label><input id="pb-car" type="search" autocomplete="off"
-              placeholder="All cars"></div>
-          <div class="field"><label for="pb-track">Track contains</label><input id="pb-track" type="search"
-              autocomplete="off" placeholder="All tracks"></div>
-          <div class="field"><label for="pb-type">Run type</label><select id="pb-type">
-              <option value="all">All run types</option>
-              <option value="60-130">60–130</option>
-              <option value="100-150">100–150</option>
-              <option value="100-200">100–200</option>
-              <option value="200-250">200–250</option>
-              <option value="1320">1/4 Mile</option>
-              <option value="2640">1/2 Mile</option>
-              <option value="teleport">Teleport</option>
-            </select></div>
-          <div class="field"><label for="pb-route">Teleport route contains</label><input id="pb-route" type="search"
-              autocomplete="off" placeholder="All Teleport routes"></div>
-          <div class="pb-filter-actions">
-            <button class="action" id="pb-clear" type="button">Clear</button>
-            <button class="action primary" id="pb-search" type="button">Calculate PBs</button>
+        <span class="view-chip">Latest 100</span>
+      </header>
+      <section aria-label="Loaded run statistics" class="meta">
+        <div class="card">
+          <div class="k">Runs loaded</div>
+          <div class="v" id="stat-runs">—</div>
+          <div class="sub">Current API window</div>
+        </div>
+        <div class="card">
+          <div class="k">Drivers loaded</div>
+          <div class="v" id="stat-drivers">—</div>
+          <div class="sub">Distinct display names</div>
+        </div>
+        <div class="card">
+          <div class="k">Valid loaded</div>
+          <div class="v" id="stat-valid">—</div>
+          <div class="sub" id="stat-valid-sub">Current API window</div>
+        </div>
+        <div class="card">
+          <div class="k">Latest run</div>
+          <div class="v" id="stat-latest">—</div>
+          <div class="sub" id="stat-latest-sub">No data yet</div>
+        </div>
+      </section>
+      <section aria-label="Live run highlights" class="live-visual-grid">
+        <article class="live-visual live-visual-activity">
+          <div class="live-visual-head"><span class="live-visual-title">Recent Activity</span><span
+              class="live-visual-kicker" id="live-activity-window">Waiting</span></div>
+          <div class="live-visual-value" id="live-activity-total">—</div>
+          <div class="live-visual-copy">Loaded runs across the current activity window</div>
+          <div id="live-sparkline">
+            <div class="live-sparkline-empty">Waiting for run activity…</div>
+          </div>
+        </article>
+        <article class="live-visual live-visual-validity">
+          <div class="live-visual-head"><span class="live-visual-title">Validity</span><span
+              class="live-visual-kicker">Current window</span></div>
+          <div class="validity-layout">
+            <div aria-label="No validity data" class="validity-ring-compact" id="live-validity-ring" role="img"><span
+                class="validity-ring-value" id="live-validity-pct">—</span></div>
+            <div class="validity-metrics"><strong id="live-validity-count">— valid</strong><span
+                id="live-validity-copy">Waiting for run data</span></div>
+          </div>
+        </article>
+        <article class="live-visual live-visual-latest">
+          <div class="live-visual-head"><span class="live-visual-title">Latest Run</span><span
+              class="live-visual-kicker" id="live-latest-age">Waiting</span></div>
+          <div class="latest-run-layout">
+            <div>
+              <div class="latest-run-driver" id="live-latest-driver">No run loaded yet</div>
+              <div class="latest-run-time" id="live-latest-time">—</div>
+              <div class="latest-run-meta" id="live-latest-meta">Run type and driver details will appear here.</div>
+            </div>
+            <div aria-hidden="true" class="latest-run-flag">🏁</div>
+          </div>
+        </article>
+      </section>
+      <section aria-label="MyDragyPro live run database" class="panel">
+        <div class="panel-head">
+          <div class="title">🏁 Run Database</div>
+          <div class="controls">
+            <button class="action export-button" id="export-csv" type="button">Export CSV</button>
+            <button class="action primary" id="refresh" type="button">Refresh now</button>
+            <button aria-pressed="false" class="action" id="pause" type="button">Pause live</button>
           </div>
         </div>
-        <div class="message info" id="pb-message" hidden></div>
-        <div class="table-wrap pb-table-wrap">
-          <table id="pb-table" hidden>
-            <thead>
-              <tr>
-                <th aria-label="Expand run details"></th>
-                <th>PB category</th>
-                <th>Driver</th>
-                <th class="hide-small">Car</th>
-                <th class="hide-medium">Track</th>
-                <th class="num">Best time</th>
-                <th>Eligibility</th>
-                <th class="hide-phone">Date</th>
-              </tr>
-            </thead>
-            <tbody id="pb-rows"></tbody>
-          </table>
-          <div id="pb-empty" class="empty">
-            <div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a
-                driver for Driver PBs, or switch to Global PBs, then calculate against all eligible history.</span>
-            </div>
+        <div class="filter-bar">
+          <div class="field search"><label for="search">Search driver, car, track, server, or route</label><input
+              autocomplete="off" id="search" placeholder="Search driver, car, track, server, or route…" type="search" />
           </div>
-        </div>
-        <footer class="footer">
-          <span id="pb-result-count">No Personal Best search started</span>
-          <span id="pb-scan-status">Uses the complete eligible leaderboard indexes</span>
-        </footer>
-      </div>
-    </section>
-
-    <section class="panel history-panel" aria-label="Historical Run Explorer">
-      <button class="service-toggle" id="history-toggle" type="button" aria-expanded="false"
-        aria-controls="history-body">
-        <span class="history-head-copy">
-          <span class="title">🕘 Historical Run Explorer</span>
-          <span class="history-subtitle" style="display:block">Search all permanently recorded runs in read-only
-            pages.</span>
-        </span>
-        <span class="service-summary"><span class="history-readonly">Read only</span><span class="service-chevron"
-            id="history-chevron">▾</span></span>
-      </button>
-      <div id="history-body" hidden>
-
-        <div class="history-filter-grid" id="history-filter-grid">
-          <div class="field"><label for="history-driver">Driver contains</label><input id="history-driver" type="search"
-              autocomplete="off" placeholder="Driver name…"></div>
-          <div class="field"><label for="history-car">Car contains</label><input id="history-car" type="search"
-              autocomplete="off" placeholder="Car name…"></div>
-          <div class="field"><label for="history-track">Track contains</label><input id="history-track" type="search"
-              autocomplete="off" placeholder="Track or configuration…"></div>
-          <div class="field"><label for="history-type">Run type</label><select id="history-type">
-              <option value="all">All run types</option>
-              <option value="60-130">60–130</option>
-              <option value="100-150">100–150</option>
-              <option value="100-200">100–200</option>
-              <option value="200-250">200–250</option>
-              <option value="1320">1/4 mile</option>
-              <option value="2640">1/2 mile</option>
-              <option value="teleport">Teleport</option>
+          <div class="field"><label for="track-filter">Track</label><select id="track-filter">
+              <option value="">All tracks</option>
             </select></div>
-          <div class="field"><label for="history-validity">Validity</label><select id="history-validity">
+          <div class="field"><label for="car-filter">Car</label><select id="car-filter">
+              <option value="">All cars</option>
+            </select></div>
+          <div class="field validity"><label for="valid-filter">Validity</label><select id="valid-filter">
               <option value="all">Valid and invalid</option>
               <option value="valid">Valid only</option>
               <option value="invalid">Invalid only</option>
             </select></div>
-          <div class="field"><label for="history-from">From date (UTC)</label><input id="history-from" type="date">
-          </div>
-          <div class="field"><label for="history-to">To date (UTC)</label><input id="history-to" type="date"></div>
-          <div class="history-filter-actions">
-            <button class="action" id="history-clear" type="button">Clear</button>
-            <button class="action primary" id="history-search" type="button">Search history</button>
-          </div>
+          <button class="clear-button" id="clear-filters" type="button">Clear</button>
         </div>
-
-        <div class="message info" id="history-message" hidden></div>
-        <div class="table-wrap history-table-wrap">
-          <table id="history-table" hidden>
+        <div aria-label="Run type" class="type-tabs" id="type-tabs" role="group">
+          <button aria-pressed="true" class="type-button active" data-type="all" type="button">All runs</button>
+          <button aria-pressed="false" class="type-button" data-type="60-130" type="button">60–130</button>
+          <button aria-pressed="false" class="type-button" data-type="100-150" type="button">100–150</button>
+          <button aria-pressed="false" class="type-button" data-type="100-200" type="button">100–200</button>
+          <button aria-pressed="false" class="type-button" data-type="200-250" type="button">200–250</button>
+          <button aria-pressed="false" class="type-button" data-type="1320" type="button">1/4 mile</button>
+          <button aria-pressed="false" class="type-button" data-type="2640" type="button">1/2 mile</button>
+          <button aria-pressed="false" class="type-button" data-type="teleport" type="button">Teleport</button>
+        </div>
+        <div class="message info" hidden="" id="message"></div>
+        <div class="table-wrap">
+          <table id="runs-table">
             <colgroup>
-              <col class="expand">
-              <col class="driver">
-              <col class="kind">
-              <col class="car">
-              <col class="track">
-              <col class="time">
-              <col class="slope">
-              <col class="status">
-              <col class="date">
+              <col class="expand" />
+              <col class="driver" />
+              <col class="kind" />
+              <col class="car" />
+              <col class="track" />
+              <col class="time" />
+              <col class="slope" />
+              <col class="status" />
+              <col class="date" />
             </colgroup>
             <thead>
               <tr>
@@ -2390,112 +3008,277 @@
                 <th class="hide-phone">Date</th>
               </tr>
             </thead>
-            <tbody id="history-rows"></tbody>
+            <tbody id="rows"></tbody>
           </table>
-          <div id="history-empty" class="empty">
-            <div><strong id="history-empty-title">Search recorded history.</strong><span id="history-empty-copy">Choose
-                any filters, or leave them blank to browse all recorded runs.</span></div>
+          <div class="empty" hidden="" id="empty">
+            <div><strong>No runs match the current view.</strong>New runs will appear here automatically.</div>
           </div>
         </div>
-        <footer class="footer history-footer">
-          <span id="history-result-count">No historical search started</span>
-          <span class="history-footer-actions"><span id="history-scan-status">Results load in safe pages</span><button
-              class="action primary" id="history-load-more" type="button" hidden>Load More</button></span>
+        <footer class="footer"><span id="result-count">0 results</span><span id="poll-status">5-second live
+            refresh</span>
         </footer>
-      </div>
+      </section>
     </section>
-    <section class="panel" aria-label="MyDragyPro live run database">
-      <div class="panel-head">
-        <div class="title">🏁 Run Database</div>
-        <div class="controls">
-          <button class="action export-button" id="export-csv" type="button">Export CSV</button>
-          <button class="action primary" id="refresh" type="button">Refresh now</button>
-          <button class="action" id="pause" type="button" aria-pressed="false">Pause live</button>
+    <section aria-labelledby="tab-analytics" class="dashboard-view" hidden="" id="view-analytics" role="tabpanel"
+      tabindex="0">
+      <header class="view-header view-header-analytics">
+        <div class="view-heading-copy">
+          <p class="view-eyebrow">Performance intelligence</p>
+          <h2 class="view-title">📊 Live Run Analytics</h2>
+          <p class="view-subtitle">Explore racing trends across the latest 100 recorded runs. Analytics continue
+            refreshing with the live feed.</p>
         </div>
-      </div>
+        <span class="view-chip" id="analytics-run-count">Waiting for run data…</span>
+      </header>
+      <section aria-label="Live Run Analytics" class="analytics">
 
-      <div class="filter-bar">
-        <div class="field search"><label for="search">Search driver, car, track, server, or route</label><input
-            id="search" type="search" autocomplete="off" placeholder="Search driver, car, track, server, or route…">
+        <div class="analytics-body" id="analytics-body">
+          <div class="analytics-grid">
+            <section aria-labelledby="run-types-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="run-types-title">Run Type Distribution</h3><span class="analytics-kicker">All loaded runs</span>
+              </div>
+              <div class="analytics-stage" id="run-types-chart"></div>
+            </section>
+            <section aria-labelledby="run-activity-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="run-activity-title">Run Activity Over Time</h3><span class="analytics-kicker"
+                  id="activity-granularity">By time</span>
+              </div>
+              <div class="analytics-stage" id="run-activity-chart"></div>
+            </section>
+            <section aria-labelledby="run-validity-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="run-validity-title">Valid vs. Invalid Runs</h3><span class="analytics-kicker">Current API
+                  window</span>
+              </div>
+              <div class="analytics-stage" id="run-validity-chart"></div>
+            </section>
+            <section aria-labelledby="popular-cars-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="popular-cars-title">Top Five Most Popular Cars</h3><span class="analytics-kicker">Recorded
+                  runs</span>
+              </div>
+              <div class="analytics-stage" id="popular-cars-chart"></div>
+            </section>
+            <section aria-labelledby="popular-tracks-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="popular-tracks-title">Top Five Tracks</h3><span class="analytics-kicker">Recorded runs</span>
+              </div>
+              <div class="analytics-stage" id="popular-tracks-chart"></div>
+            </section>
+            <section aria-labelledby="membership-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="membership-title">Pro vs. Public Activity</h3><span class="analytics-kicker">All loaded
+                  runs</span>
+              </div>
+              <div class="analytics-stage" id="membership-chart"></div>
+            </section>
+            <section aria-labelledby="active-hours-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="active-hours-title">Most Active Hours</h3><span class="analytics-kicker">Browser local
+                  time</span>
+              </div>
+              <div class="analytics-stage" id="active-hours-chart"></div>
+            </section>
+            <section aria-labelledby="active-drivers-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="active-drivers-title">Most Active Drivers</h3><span class="analytics-kicker">Top five by
+                  runs</span>
+              </div>
+              <div class="analytics-stage" id="active-drivers-chart"></div>
+            </section>
+            <section aria-labelledby="popular-servers-title" class="analytics-card">
+              <div class="analytics-card-head">
+                <h3 id="popular-servers-title">Top Five Servers</h3><span class="analytics-kicker">Named servers</span>
+              </div>
+              <div class="analytics-stage" id="popular-servers-chart"></div>
+            </section>
+          </div>
+          <footer class="analytics-foot"><span>Calculated from all recently loaded runs; Run Database filters do not
+              change these charts.</span><span id="analytics-updated">Waiting for first update…</span></footer>
         </div>
-        <div class="field"><label for="track-filter">Track</label><select id="track-filter">
-            <option value="">All tracks</option>
-          </select></div>
-        <div class="field"><label for="car-filter">Car</label><select id="car-filter">
-            <option value="">All cars</option>
-          </select></div>
-        <div class="field validity"><label for="valid-filter">Validity</label><select id="valid-filter">
-            <option value="all">Valid and invalid</option>
-            <option value="valid">Valid only</option>
-            <option value="invalid">Invalid only</option>
-          </select></div>
-        <button class="clear-button" id="clear-filters" type="button">Clear</button>
-      </div>
-
-      <div class="type-tabs" id="type-tabs" role="group" aria-label="Run type">
-        <button class="type-button active" type="button" data-type="all" aria-pressed="true">All runs</button>
-        <button class="type-button" type="button" data-type="60-130" aria-pressed="false">60–130</button>
-        <button class="type-button" type="button" data-type="100-150" aria-pressed="false">100–150</button>
-        <button class="type-button" type="button" data-type="100-200" aria-pressed="false">100–200</button>
-        <button class="type-button" type="button" data-type="200-250" aria-pressed="false">200–250</button>
-        <button class="type-button" type="button" data-type="1320" aria-pressed="false">1/4 mile</button>
-        <button class="type-button" type="button" data-type="2640" aria-pressed="false">1/2 mile</button>
-        <button class="type-button" type="button" data-type="teleport" aria-pressed="false">Teleport</button>
-      </div>
-
-      <div class="message info" id="message" hidden></div>
-
-      <div class="table-wrap">
-        <table id="runs-table">
-          <colgroup>
-            <col class="expand">
-            <col class="driver">
-            <col class="kind">
-            <col class="car">
-            <col class="track">
-            <col class="time">
-            <col class="slope">
-            <col class="status">
-            <col class="date">
-          </colgroup>
-          <thead>
-            <tr>
-              <th><span class="sr-status">Details</span></th>
-              <th>Driver</th>
-              <th>Run</th>
-              <th class="hide-small">Car</th>
-              <th class="hide-medium">Track</th>
-              <th class="num">ET</th>
-              <th class="num hide-medium">Slope</th>
-              <th>Status</th>
-              <th class="hide-phone">Date</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <div id="empty" class="empty" hidden>
-          <div><strong>No runs match the current view.</strong>New runs will appear here automatically.</div>
-        </div>
-      </div>
-
-      <footer class="footer"><span id="result-count">0 results</span><span id="poll-status">5-second live refresh</span>
-      </footer>
+        <div class="analytics-tooltip" hidden="" id="analytics-tooltip" role="tooltip"></div>
+      </section>
     </section>
+    <section aria-labelledby="tab-bests" class="dashboard-view" hidden="" id="view-bests" role="tabpanel" tabindex="0">
+      <header class="view-header view-header-bests">
+        <div class="view-heading-copy">
+          <p class="view-eyebrow">All-history records</p>
+          <h2 class="view-title">🏆 Personal Bests</h2>
+          <p class="view-subtitle">Discover Driver and Global bests across all eligible recorded history, with Teleport
+            runs compared by route.</p>
+        </div>
+        <span class="view-chip">Eligible runs only</span>
+      </header>
+      <section aria-label="Personal Bests" class="panel pb-panel">
+
+        <div id="pb-body">
+          <div class="pb-filter-grid" id="pb-filter-grid">
+            <div class="field"><label for="pb-scope">Best type</label><select id="pb-scope">
+                <option value="driver">Driver Personal Bests</option>
+                <option value="global">Global Personal Bests</option>
+              </select></div>
+            <div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver"
+                placeholder="Required for Driver PBs" type="search" /></div>
+            <div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car"
+                placeholder="All cars" type="search" /></div>
+            <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track"
+                placeholder="All tracks" type="search" /></div>
+            <div class="field"><label for="pb-type">Run type</label><select id="pb-type">
+                <option value="all">All run types</option>
+                <option value="60-130">60–130</option>
+                <option value="100-150">100–150</option>
+                <option value="100-200">100–200</option>
+                <option value="200-250">200–250</option>
+                <option value="1320">1/4 Mile</option>
+                <option value="2640">1/2 Mile</option>
+                <option value="teleport">Teleport</option>
+              </select></div>
+            <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off"
+                id="pb-route" placeholder="All Teleport routes" type="search" /></div>
+            <div class="pb-filter-actions">
+              <button class="action" id="pb-clear" type="button">Clear</button>
+              <button class="action primary" id="pb-search" type="button">Calculate PBs</button>
+            </div>
+          </div>
+          <div class="message info" hidden="" id="pb-message"></div>
+          <div class="table-wrap pb-table-wrap">
+            <table hidden="" id="pb-table">
+              <thead>
+                <tr>
+                  <th aria-label="Expand run details"></th>
+                  <th>PB category</th>
+                  <th>Driver</th>
+                  <th class="hide-small">Car</th>
+                  <th class="hide-medium">Track</th>
+                  <th class="num">Best time</th>
+                  <th>Eligibility</th>
+                  <th class="hide-phone">Date</th>
+                </tr>
+              </thead>
+              <tbody id="pb-rows"></tbody>
+            </table>
+            <div class="empty" id="pb-empty">
+              <div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a
+                  driver for Driver PBs, or switch to Global PBs, then calculate against all eligible history.</span>
+              </div>
+            </div>
+          </div>
+          <footer class="footer">
+            <span id="pb-result-count">No Personal Best search started</span>
+            <span id="pb-scan-status">Uses the complete eligible leaderboard indexes</span>
+          </footer>
+        </div>
+      </section>
+    </section>
+    <section aria-labelledby="tab-history" class="dashboard-view" hidden="" id="view-history" role="tabpanel"
+      tabindex="0">
+      <header class="view-header view-header-history">
+        <div class="view-heading-copy">
+          <p class="view-eyebrow">Read-only archive</p>
+          <h2 class="view-title">🔎 Historical Run Explorer</h2>
+          <p class="view-subtitle">Search and explore every permanently recorded MyDragyPro run using safe, paginated
+            filters.</p>
+        </div>
+        <span class="view-chip">All recorded history</span>
+      </header>
+      <section aria-label="Historical Run Explorer" class="panel history-panel">
+
+        <div id="history-body">
+          <div class="history-filter-grid" id="history-filter-grid">
+            <div class="field"><label for="history-driver">Driver contains</label><input autocomplete="off"
+                id="history-driver" placeholder="Driver name…" type="search" /></div>
+            <div class="field"><label for="history-car">Car contains</label><input autocomplete="off" id="history-car"
+                placeholder="Car name…" type="search" /></div>
+            <div class="field"><label for="history-track">Track contains</label><input autocomplete="off"
+                id="history-track" placeholder="Track or configuration…" type="search" /></div>
+            <div class="field"><label for="history-type">Run type</label><select id="history-type">
+                <option value="all">All run types</option>
+                <option value="60-130">60–130</option>
+                <option value="100-150">100–150</option>
+                <option value="100-200">100–200</option>
+                <option value="200-250">200–250</option>
+                <option value="1320">1/4 mile</option>
+                <option value="2640">1/2 mile</option>
+                <option value="teleport">Teleport</option>
+              </select></div>
+            <div class="field"><label for="history-validity">Validity</label><select id="history-validity">
+                <option value="all">Valid and invalid</option>
+                <option value="valid">Valid only</option>
+                <option value="invalid">Invalid only</option>
+              </select></div>
+            <div class="field"><label for="history-from">From date (UTC)</label><input id="history-from" type="date" />
+            </div>
+            <div class="field"><label for="history-to">To date (UTC)</label><input id="history-to" type="date" /></div>
+            <div class="history-filter-actions">
+              <button class="action" id="history-clear" type="button">Clear</button>
+              <button class="action primary" id="history-search" type="button">Search history</button>
+            </div>
+          </div>
+          <div class="message info" hidden="" id="history-message"></div>
+          <div class="table-wrap history-table-wrap">
+            <table hidden="" id="history-table">
+              <colgroup>
+                <col class="expand" />
+                <col class="driver" />
+                <col class="kind" />
+                <col class="car" />
+                <col class="track" />
+                <col class="time" />
+                <col class="slope" />
+                <col class="status" />
+                <col class="date" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th><span class="sr-status">Details</span></th>
+                  <th>Driver</th>
+                  <th>Run</th>
+                  <th class="hide-small">Car</th>
+                  <th class="hide-medium">Track</th>
+                  <th class="num">ET</th>
+                  <th class="num hide-medium">Slope</th>
+                  <th>Status</th>
+                  <th class="hide-phone">Date</th>
+                </tr>
+              </thead>
+              <tbody id="history-rows"></tbody>
+            </table>
+            <div class="empty" id="history-empty">
+              <div><strong id="history-empty-title">Search recorded history.</strong><span
+                  id="history-empty-copy">Choose
+                  any filters, or leave them blank to browse all recorded runs.</span></div>
+            </div>
+          </div>
+          <footer class="footer history-footer">
+            <span id="history-result-count">No historical search started</span>
+            <span class="history-footer-actions"><span id="history-scan-status">Results load in safe pages</span><button
+                class="action primary" hidden="" id="history-load-more" type="button">Load More</button></span>
+          </footer>
+        </div>
+      </section>
+    </section>
+
+
+
+
+
+
     <div class="note">This read-only page requests safe run data from the MyDragyPro server. Upstash credentials and
       private identity fields remain server-side.</div>
-    <div class="sr-status" id="screen-reader-status" aria-live="polite"></div>
+    <div aria-live="polite" class="sr-status" id="screen-reader-status"></div>
   </main>
-
-  <div class="graph-modal" id="graph-modal" role="dialog" aria-modal="true" aria-labelledby="graph-modal-title" hidden>
+  <div aria-labelledby="graph-modal-title" aria-modal="true" class="graph-modal" hidden="" id="graph-modal"
+    role="dialog">
     <div class="graph-modal-dialog">
       <div class="graph-modal-head">
         <h2 class="graph-modal-title" id="graph-modal-title">Run graph</h2>
-        <button class="graph-modal-close" id="graph-modal-close" type="button" aria-label="Close graph">×</button>
+        <button aria-label="Close graph" class="graph-modal-close" id="graph-modal-close" type="button">×</button>
       </div>
-      <div class="graph-modal-stage"><img class="graph-modal-image" id="graph-modal-image" alt=""></div>
+      <div class="graph-modal-stage"><img alt="" class="graph-modal-image" id="graph-modal-image" /></div>
     </div>
   </div>
-
   <script>
     'use strict';
 
@@ -2666,6 +3449,46 @@
       refillSelect($('#track-filter'), uniqueSorted(state.runs.map(trackName)), state.track, 'All tracks');
       refillSelect($('#car-filter'), uniqueSorted(state.runs.map(carName)), state.car, 'All cars');
     }
+
+    function renderLiveVisuals() {
+      const total = state.runs.length;
+      const valid = state.runs.filter(isValid).length;
+      const percentage = total ? Math.round(valid / total * 100) : 0;
+      const latest = state.runs.slice().sort((a, b) => createdMs(b) - createdMs(a))[0];
+      const series = analyticsActivitySeries();
+      const sparkTarget = $('#live-sparkline');
+
+      $('#live-activity-total').textContent = total ? `${total.toLocaleString()} runs` : '—';
+      if (series && series.buckets.length) {
+        const buckets = series.buckets.slice(-18);
+        const values = buckets.map(bucket => bucket.total);
+        const maximum = Math.max(1, ...values);
+        const width = 240, height = 64, top = 7, bottom = 57;
+        const xAt = index => values.length === 1 ? width / 2 : index * width / (values.length - 1);
+        const yAt = value => bottom - (bottom - top) * value / maximum;
+        let points = values.map((value, index) => `${xAt(index).toFixed(1)},${yAt(value).toFixed(1)}`);
+        if (points.length === 1) points = [`0,${yAt(values[0]).toFixed(1)}`, `${width},${yAt(values[0]).toFixed(1)}`];
+        const areaPoints = `0,${bottom} ${points.join(' ')} ${width},${bottom}`;
+        sparkTarget.innerHTML = `<svg class="live-sparkline" viewBox="0 0 ${width} ${height}" role="img" aria-label="Recent run activity sparkline"><defs><linearGradient id="live-sparkline-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#40ff40" stop-opacity=".30"></stop><stop offset="100%" stop-color="#40ff40" stop-opacity="0"></stop></linearGradient></defs><line class="live-sparkline-baseline" x1="0" y1="${bottom}" x2="${width}" y2="${bottom}"></line><polygon class="live-sparkline-area" points="${areaPoints}"></polygon><polyline class="live-sparkline-line" points="${points.join(' ')}"></polyline></svg>`;
+        $('#live-activity-window').textContent = `${buckets.length} ${series.unit} bucket${buckets.length === 1 ? '' : 's'}`;
+      } else {
+        sparkTarget.innerHTML = '<div class="live-sparkline-empty">Waiting for run activity…</div>';
+        $('#live-activity-window').textContent = 'Waiting';
+      }
+
+      const ring = $('#live-validity-ring');
+      ring.style.background = total ? `conic-gradient(var(--cyan) 0 ${percentage}%, rgba(255, 103, 103, .42) ${percentage}% 100%)` : 'conic-gradient(rgba(255,255,255,.08) 0 100%)';
+      ring.setAttribute('aria-label', total ? `${percentage}% valid, ${valid} of ${total} loaded runs` : 'No validity data');
+      $('#live-validity-pct').textContent = total ? `${percentage}%` : '—';
+      $('#live-validity-count').textContent = total ? `${valid.toLocaleString()} valid` : '— valid';
+      $('#live-validity-copy').textContent = total ? `${(total - valid).toLocaleString()} invalid · ${total.toLocaleString()} total` : 'Waiting for run data';
+
+      $('#live-latest-driver').innerHTML = latest ? `${esc(driverName(latest))}${isPro(latest) ? '<span class="badge pro">Pro</span>' : ''}` : 'No run loaded yet';
+      $('#live-latest-time').textContent = latest ? formatDuration(latest.elapsed_time_s) : '—';
+      $('#live-latest-meta').textContent = latest ? `${runLabel(latest)} · ${carName(latest)}` : 'Run type and driver details will appear here.';
+      $('#live-latest-age').textContent = latest ? relativeTime(createdMs(latest)) : 'Waiting';
+    }
+
     function updateStats() {
       const total = state.runs.length; const drivers = new Set(state.runs.map(driverName)); const valid = state.runs.filter(isValid).length;
       const latest = state.runs.slice().sort((a, b) => createdMs(b) - createdMs(a))[0];
@@ -2673,6 +3496,7 @@
       $('#stat-valid').textContent = valid.toLocaleString(); $('#stat-valid-sub').textContent = total ? `${Math.round(valid / total * 100)}% of loaded runs` : 'Current API window';
       $('#stat-latest').textContent = latest ? formatDuration(latest.elapsed_time_s) : '—';
       $('#stat-latest-sub').textContent = latest ? `${driverName(latest)} · ${runLabel(latest)} · ${relativeTime(createdMs(latest))}` : 'No data yet';
+      renderLiveVisuals();
     }
     function analyticsEmpty(message) { return `<div class="analytics-empty">${esc(message)}</div>` }
     function analyticsNiceScale(maximum) { const step = Math.max(1, Math.ceil(Math.max(1, maximum) / 4)); return { step, max: step * 4 } }
@@ -3154,7 +3978,6 @@
     }
     function showAnalyticsTooltip(target, x, y) { const tooltip = $('#analytics-tooltip'); tooltip.textContent = target.dataset.analyticsTooltip; tooltip.hidden = false; positionAnalyticsTooltip(x, y) }
     function hideAnalyticsTooltip() { const tooltip = $('#analytics-tooltip'); tooltip.hidden = true; tooltip.textContent = '' }
-    $('#analytics-toggle').addEventListener('click', () => { const body = $('#analytics-body'); body.hidden = !body.hidden; $('#analytics-toggle').setAttribute('aria-expanded', String(!body.hidden)); $('#analytics-chevron').textContent = body.hidden ? '▾' : '▴'; if (body.hidden) hideAnalyticsTooltip() });
     $('#analytics-body').addEventListener('pointerover', event => { const target = event.target.closest('[data-analytics-tooltip]'); if (target) showAnalyticsTooltip(target, event.clientX, event.clientY) });
     $('#analytics-body').addEventListener('pointermove', event => { if (!$('#analytics-tooltip').hidden) positionAnalyticsTooltip(event.clientX, event.clientY) });
     $('#analytics-body').addEventListener('pointerout', event => { if (event.target.closest('[data-analytics-tooltip]')) hideAnalyticsTooltip() });
@@ -3185,11 +4008,10 @@
     $('#rows').addEventListener('focusout', flushPendingRender);
     $('#graph-modal-close').addEventListener('click', closeGraphModal);
     $('#graph-modal').addEventListener('click', event => { if (event.target === $('#graph-modal')) closeGraphModal() });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#graph-modal').hidden) closeGraphModal() });
+    document.addEventListener('keydown', event => { if (event.key !== 'Escape') return; if (!$('#graph-modal').hidden) closeGraphModal(); else if (!$('#service-center').hidden) { setServicePanel(false); $('#service-toggle').focus() } });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.paused && Date.now() - state.lastSuccess > CONFIG.pollMs) loadRuns() });
     window.addEventListener('online', () => loadRuns({ manual: true }));
 
-    $('#pb-toggle').addEventListener('click', () => { const body = $('#pb-body'); body.hidden = !body.hidden; $('#pb-toggle').setAttribute('aria-expanded', String(!body.hidden)); $('#pb-chevron').textContent = body.hidden ? '▾' : '▴' });
     $('#pb-scope').addEventListener('change', syncPbScope);
     $('#pb-search').addEventListener('click', loadPersonalBests);
     $('#pb-clear').addEventListener('click', resetPersonalBests);
@@ -3207,7 +4029,6 @@
       renderPersonalBests(); if (pbState.expanded.has(id)) loadPbDetails(id);
     });
 
-    $('#history-toggle').addEventListener('click', () => { const body = $('#history-body'); body.hidden = !body.hidden; $('#history-toggle').setAttribute('aria-expanded', String(!body.hidden)); $('#history-chevron').textContent = body.hidden ? '▾' : '▴' });
     $('#history-search').addEventListener('click', () => loadHistory());
     $('#history-load-more').addEventListener('click', () => loadHistory({ append: true }));
     $('#history-clear').addEventListener('click', resetHistoryExplorer);
@@ -3225,6 +4046,45 @@
       const button = event.target.closest('[data-history-expand]'); if (!button) return; const id = button.dataset.historyExpand;
       if (historyState.expanded.has(id)) historyState.expanded.delete(id); else historyState.expanded.add(id);
       renderHistory(); if (historyState.expanded.has(id)) loadHistoryDetails(id);
+    });
+
+
+    const dashboardState = {
+      current: 'live',
+      scrollPositions: { live: 0, analytics: 0, bests: 0, history: 0 }
+    };
+
+    function switchDashboardView(next, { focusTab = false } = {}) {
+      if (!['live', 'analytics', 'bests', 'history'].includes(next) || next === dashboardState.current) {
+        if (focusTab) $(`[data-dashboard-tab="${next}"]`)?.focus();
+        return;
+      }
+      dashboardState.scrollPositions[dashboardState.current] = window.scrollY;
+      dashboardState.current = next;
+      $$('.dashboard-view').forEach(view => { view.hidden = view.id !== `view-${next}` });
+      $$('[data-dashboard-tab]').forEach(tab => {
+        const active = tab.dataset.dashboardTab === next;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+      });
+      hideAnalyticsTooltip();
+      requestAnimationFrame(() => {
+        window.scrollTo(0, dashboardState.scrollPositions[next] || 0);
+        if (focusTab) $(`[data-dashboard-tab="${next}"]`)?.focus({ preventScroll: true });
+      });
+    }
+
+    $('#dashboard-tabs').addEventListener('click', event => {
+      const tab = event.target.closest('[data-dashboard-tab]');
+      if (tab) switchDashboardView(tab.dataset.dashboardTab);
+    });
+    $('#dashboard-tabs').addEventListener('keydown', event => {
+      const tabs = $$('[data-dashboard-tab]');
+      const index = tabs.indexOf(event.target.closest('[data-dashboard-tab]'));
+      if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      switchDashboardView(tabs[nextIndex].dataset.dashboardTab, { focusTab: true });
     });
 
     // Service Control Center: read-only, independent of live run polling.
@@ -3294,7 +4154,15 @@
     async function serviceLoadConfig() { try { const { payload, latency } = await serviceFetch('/config'); if (!payload.config || typeof payload.config !== 'object') throw new Error('Configuration missing'); serviceState.config = payload; serviceState.configAt = Date.now(); serviceState.configLatency = latency; serviceState.configError = '' } catch (error) { serviceState.configError = error.message || 'Request failed' } serviceRenderConfig(); serviceRenderVersions() }
     async function serviceLoadHistory() { try { const { history, latency } = await serviceFetchHistory(); serviceState.history = history; serviceState.historyAt = Date.now(); serviceState.historyLatency = latency; serviceState.historyError = '' } catch (error) { serviceState.historyError = error.message || 'Request failed' } serviceRenderVersions() }
     async function serviceRefresh() { if (serviceState.busy) return; serviceState.busy = true; $('#service-refresh').disabled = true; try { await Promise.all([serviceLoadHealth(), serviceLoadConfig(), serviceLoadHistory()]) } finally { serviceState.busy = false; $('#service-refresh').disabled = false } }
-    $('#service-toggle').addEventListener('click', () => { const body = $('#service-body'); body.hidden = !body.hidden; $('#service-toggle').setAttribute('aria-expanded', String(!body.hidden)); $('#service-chevron').textContent = body.hidden ? '▾' : '▴' });
+    function setServicePanel(open) {
+      const panel = $('#service-center'), toggle = $('#service-toggle');
+      panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', `${open ? 'Close' : 'Open'} Service Control Center`);
+      toggle.title = `${open ? 'Close' : 'Open'} Service Control Center`;
+      if (open) requestAnimationFrame(() => $('#service-close').focus());
+    }
+    $('#service-toggle').addEventListener('click', () => setServicePanel($('#service-center').hidden));
+    $('#service-close').addEventListener('click', () => { setServicePanel(false); $('#service-toggle').focus() });
     $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }) }));
     $('#service-categories').addEventListener('click', event => { const button = event.target.closest('[data-service-category]'); if (button) { serviceState.category = button.dataset.serviceCategory; serviceRenderConfig() } });
     $('#service-refresh').addEventListener('click', serviceRefresh);
