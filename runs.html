@@ -2008,7 +2008,7 @@
       }
     }
 
-    /* Stage A: read-only Historical Run Explorer */
+    /* Historical Run Explorer and Stage B administrator deletion controls */
     .history-panel {
       margin-bottom: 14px;
       border-color: rgba(79, 223, 255, .42)
@@ -2091,6 +2091,183 @@
       padding: 6px 10px
     }
 
+    .history-admin-chip {
+      color: #ffd2d7;
+      border-color: rgba(255, 92, 112, .48);
+      background: rgba(255, 92, 112, .08)
+    }
+
+    .history-delete-button {
+      padding: 6px 9px;
+      border: 1px solid rgba(255, 92, 112, .55);
+      border-radius: 4px;
+      color: #ff9eaa;
+      background: rgba(255, 92, 112, .08);
+      font: inherit;
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+      cursor: pointer
+    }
+
+    .history-delete-button:hover,
+    .history-delete-button:focus-visible {
+      color: #fff;
+      border-color: #ff5c70;
+      background: rgba(255, 92, 112, .22)
+    }
+
+    .history-delete-button:disabled {
+      opacity: .55;
+      cursor: wait
+    }
+
+    .delete-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, .84);
+      backdrop-filter: blur(6px)
+    }
+
+    .delete-modal[hidden] {
+      display: none
+    }
+
+    .delete-modal-dialog {
+      width: min(560px, 100%);
+      max-height: 92vh;
+      overflow: auto;
+      border: 1px solid rgba(255, 92, 112, .62);
+      border-radius: 10px;
+      background: #0d1013;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, .76)
+    }
+
+    .delete-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 15px 17px;
+      border-bottom: 1px solid rgba(255, 92, 112, .24);
+      background: rgba(255, 92, 112, .055)
+    }
+
+    .delete-modal-head h2 {
+      margin: 0;
+      color: #ff9eaa;
+      font-size: 15px;
+      letter-spacing: .045em;
+      text-transform: uppercase
+    }
+
+    .delete-modal-close {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 5px;
+      color: #fff;
+      background: rgba(255, 255, 255, .04);
+      font-size: 21px;
+      cursor: pointer
+    }
+
+    .delete-modal-body {
+      padding: 17px
+    }
+
+    .delete-warning {
+      margin: 0 0 14px;
+      color: #e5eaed;
+      font-size: 12px;
+      line-height: 1.6
+    }
+
+    .delete-run-summary {
+      display: grid;
+      grid-template-columns: minmax(100px, .35fr) minmax(0, 1fr);
+      margin: 0;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .10);
+      border-radius: 7px
+    }
+
+    .delete-run-summary dt,
+    .delete-run-summary dd {
+      margin: 0;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+      overflow-wrap: anywhere
+    }
+
+    .delete-run-summary dt {
+      color: #8f9ba3;
+      background: rgba(255, 255, 255, .025);
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .045em;
+      text-transform: uppercase
+    }
+
+    .delete-run-summary dd {
+      color: #edf1f4;
+      font-size: 11px;
+      font-weight: 750
+    }
+
+    .delete-run-summary dt:last-of-type,
+    .delete-run-summary dd:last-of-type {
+      border-bottom: 0
+    }
+
+    .delete-modal-error {
+      margin-top: 12px;
+      padding: 9px 10px;
+      border: 1px solid rgba(255, 92, 112, .35);
+      border-radius: 5px;
+      color: #ffadb7;
+      background: rgba(255, 92, 112, .07);
+      font-size: 11px;
+      line-height: 1.45
+    }
+
+    .delete-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px
+    }
+
+    .delete-modal-action {
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 5px;
+      color: #d8e0e5;
+      background: rgba(255, 255, 255, .045);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 850;
+      cursor: pointer
+    }
+
+    .delete-modal-action.danger {
+      color: #fff;
+      border-color: #ff5c70;
+      background: rgba(255, 92, 112, .18)
+    }
+
+    .delete-modal-action:disabled {
+      opacity: .55;
+      cursor: wait
+    }
+
     @media(max-width:1100px) {
       .history-filter-grid {
         grid-template-columns: repeat(2, minmax(150px, 1fr))
@@ -2113,6 +2290,28 @@
       .history-footer-actions {
         align-items: flex-start;
         flex-direction: column
+      }
+
+      .delete-run-summary {
+        grid-template-columns: 1fr
+      }
+
+      .delete-run-summary dt,
+      .delete-run-summary dd {
+        border-bottom: 0
+      }
+
+      .delete-run-summary dd {
+        padding-top: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, .07)
+      }
+
+      .delete-modal-actions {
+        flex-direction: column-reverse
+      }
+
+      .delete-modal-action {
+        width: 100%
       }
     }
 
@@ -2174,6 +2373,29 @@
         border-left: 4px solid var(--purple);
         border-radius: 9px;
         box-shadow: 0 8px 25px rgba(0, 0, 0, .28)
+      }
+
+      .table-wrap>table>tbody>tr.mobile-run-card.has-admin-actions {
+        grid-template-areas:
+          "kind status"
+          "time time"
+          "driver driver"
+          "car car"
+          "track track"
+          "date date"
+          "admin admin"
+          "expand expand"
+      }
+
+      .table-wrap>table>tbody>tr.mobile-run-card>.mobile-card-admin {
+        grid-area: admin;
+        padding: 9px 14px;
+        border-top: 1px solid rgba(255, 92, 112, .16)
+      }
+
+      .table-wrap>table>tbody>tr.mobile-run-card>.mobile-card-admin .history-delete-button {
+        width: 100%;
+        min-height: 38px
       }
 
       .table-wrap>table>tbody>tr.mobile-run-card.new-run {
@@ -3090,8 +3312,7 @@
           data-dashboard-tab="analytics" id="tab-analytics" role="tab" tabindex="-1" type="button">📊 <span
             class="nav-label-full">Analytics</span><span class="nav-label-compact">Stats</span></button>
         <button aria-controls="view-bests" aria-selected="false" class="dashboard-tab" data-dashboard-tab="bests"
-          id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Records</span><span
-            class="nav-label-compact">Records</span></button>
+          id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Records</span><span class="nav-label-compact">Records</span></button>
         <button aria-controls="view-history" aria-selected="false" class="dashboard-tab" data-dashboard-tab="history"
           id="tab-history" role="tab" tabindex="-1" type="button">🔎 <span class="nav-label-full">History</span><span
             class="nav-label-compact">History</span></button>
@@ -3115,9 +3336,9 @@
             aria-controls="service-config-view" aria-selected="false" class="service-tab" data-service-tab="config"
             id="service-config-tab" role="tab" type="button">Service Configuration</button><button
             aria-controls="service-versions-view" aria-selected="false" class="service-tab" data-service-tab="versions"
-            id="service-versions-tab" role="tab" type="button">Client Versions</button><button
-            aria-controls="service-admin-view" aria-selected="false" class="service-tab" data-service-tab="admin"
-            id="service-admin-tab" role="tab" type="button">Administration</button><button class="service-refresh"
+              id="service-versions-tab" role="tab" type="button">Client Versions</button><button
+              aria-controls="service-admin-view" aria-selected="false" class="service-tab" data-service-tab="admin"
+              id="service-admin-tab" role="tab" type="button">Administration</button><button class="service-refresh"
             id="service-refresh" type="button">Refresh status</button></div>
         <div class="service-content">
           <div aria-labelledby="service-health-tab" class="service-view" id="service-health-view" role="tabpanel">
@@ -3158,10 +3379,10 @@
               <div class="admin-auth-copy">
                 <h3>Discord administrator authentication</h3>
                 <p>Sign in with Discord to verify the configured MyDragyPro administrator identity. Authentication is
-                  performed by the Render backend; Discord credentials and OAuth tokens are never stored in this page.
-                </p>
-                <div class="admin-stage-note"><strong>Stage A only:</strong> authentication and administrator status are
-                  available. Record deletion is not implemented or enabled.</div>
+                  performed by the Render backend; Discord credentials and OAuth tokens are never stored in this page.</p>
+                <div class="admin-stage-note"><strong>Stage B:</strong> a verified administrator can permanently delete
+                  individual runs from Historical Run Explorer. Every deletion is re-authorized by the server and cannot
+                  be undone.</div>
               </div>
               <div aria-live="polite" class="admin-auth-state">
                 <div class="admin-auth-line" id="admin-auth-line"><i class="service-dot"></i><span>Checking sign-in
@@ -3404,143 +3625,74 @@
         <div class="view-heading-copy">
           <p class="view-eyebrow">All-history records</p>
           <h2 class="view-title">🏆 Records</h2>
-          <p class="view-subtitle">Compare ranked performances, Driver PBs, and Global PBs across all eligible recorded
-            history.</p>
+          <p class="view-subtitle">Compare ranked performances, Driver PBs, and Global PBs across all eligible recorded history.</p>
         </div>
         <span class="view-chip">Eligible runs only</span>
       </header>
       <div aria-label="Records views" class="records-tabs" id="records-tabs" role="tablist">
-        <button aria-controls="records-leaderboard" aria-selected="true" class="records-tab active"
-          data-records-tab="leaderboard" id="records-tab-leaderboard" role="tab" type="button">🥇 Leaderboards</button>
-        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="driver"
-          id="records-tab-driver" role="tab" tabindex="-1" type="button">🏆 Driver PBs</button>
-        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="global"
-          id="records-tab-global" role="tab" tabindex="-1" type="button">🌍 Global PBs</button>
+        <button aria-controls="records-leaderboard" aria-selected="true" class="records-tab active" data-records-tab="leaderboard" id="records-tab-leaderboard" role="tab" type="button">🥇 Leaderboards</button>
+        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="driver" id="records-tab-driver" role="tab" tabindex="-1" type="button">🏆 Driver PBs</button>
+        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="global" id="records-tab-global" role="tab" tabindex="-1" type="button">🌍 Global PBs</button>
       </div>
 
-      <section aria-labelledby="records-tab-leaderboard" class="panel pb-panel records-panel" id="records-leaderboard"
-        role="tabpanel">
+      <section aria-labelledby="records-tab-leaderboard" class="panel pb-panel records-panel" id="records-leaderboard" role="tabpanel">
         <div class="records-panel-heading">
-          <div><strong>Track Leaderboards</strong><span>One best eligible run per driver, calculated after filters are
-              applied. Only valid, integrity-verified online runs qualify. Offline runs remain available in
-              History.</span></div>
+          <div><strong>Track Leaderboards</strong><span>One best eligible run per driver, calculated after filters are applied. Only valid, integrity-verified online runs qualify. Offline runs remain available in History.</span></div>
           <span class="pb-eligible">All eligible history</span>
         </div>
         <div class="leaderboard-filter-grid" id="leaderboard-filter-grid">
-          <div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off"
-              id="leaderboard-track" placeholder="All tracks" type="search" /></div>
+          <div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off" id="leaderboard-track" placeholder="All tracks" type="search" /></div>
           <div class="field"><label for="leaderboard-type">Run type</label><select id="leaderboard-type">
-              <option value="60-130">60–130</option>
-              <option value="100-150">100–150</option>
-              <option value="100-200">100–200</option>
-              <option value="200-250">200–250</option>
-              <option value="1320">1/4 Mile</option>
-              <option value="2640">1/2 Mile</option>
-              <option value="teleport">Teleport</option>
+              <option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
             </select></div>
-          <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off"
-              id="leaderboard-car" placeholder="All cars" type="search" /></div>
-          <div class="field"><label for="leaderboard-route">Teleport route</label><input autocomplete="off" disabled
-              id="leaderboard-route" placeholder="Select Teleport to filter a route" type="search" /></div>
+          <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off" id="leaderboard-car" placeholder="All cars" type="search" /></div>
+          <div class="field"><label for="leaderboard-route">Teleport route</label><input autocomplete="off" disabled id="leaderboard-route" placeholder="Select Teleport to filter a route" type="search" /></div>
           <div class="field"><label for="leaderboard-sort">Sort</label><select id="leaderboard-sort">
-              <option value="fastest">Fastest first</option>
-              <option value="latest">Latest run</option>
-              <option value="slowest">Slowest first</option>
-              <option value="driver">Driver name</option>
+              <option value="fastest">Fastest first</option><option value="latest">Latest run</option><option value="slowest">Slowest first</option><option value="driver">Driver name</option>
             </select></div>
           <div class="field"><label for="leaderboard-limit">Results</label><select id="leaderboard-limit">
-              <option value="10">Top 10</option>
-              <option value="25">Top 25</option>
-              <option value="50">Top 50</option>
+              <option value="10">Top 10</option><option value="25">Top 25</option><option value="50">Top 50</option>
             </select></div>
-          <div class="pb-filter-actions records-filter-actions"><button class="action" id="leaderboard-clear"
-              type="button">Clear</button><button class="action primary" id="leaderboard-search" type="button">Show
-              records</button></div>
+          <div class="pb-filter-actions records-filter-actions"><button class="action" id="leaderboard-clear" type="button">Clear</button><button class="action primary" id="leaderboard-search" type="button">Show records</button></div>
         </div>
-        <div class="records-route-help" hidden id="leaderboard-route-help">Teleport leaderboards require one specific
-          route. Enter its route name or start/end point so unrelated routes are never compared.</div>
+        <div class="records-route-help" hidden id="leaderboard-route-help">Teleport leaderboards require one specific route. Enter its route name or start/end point so unrelated routes are never compared.</div>
         <div class="message info" hidden="" id="leaderboard-message"></div>
         <div class="table-wrap pb-table-wrap">
           <table hidden="" id="leaderboard-table">
-            <thead>
-              <tr>
-                <th aria-label="Expand run details"></th>
-                <th>Rank</th>
-                <th>Driver</th>
-                <th class="hide-small">Car</th>
-                <th class="hide-medium">Track</th>
-                <th class="num">Best time</th>
-                <th>Eligibility</th>
-                <th class="hide-phone">Date</th>
-              </tr>
-            </thead>
+            <thead><tr><th aria-label="Expand run details"></th><th>Rank</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
             <tbody id="leaderboard-rows"></tbody>
           </table>
-          <div class="empty" id="leaderboard-empty">
-            <div><strong id="leaderboard-empty-title">Build a leaderboard.</strong><span
-                id="leaderboard-empty-copy">Choose a run type, optionally filter by track or car, then show
-                records.</span></div>
-          </div>
+          <div class="empty" id="leaderboard-empty"><div><strong id="leaderboard-empty-title">Build a leaderboard.</strong><span id="leaderboard-empty-copy">Choose a run type, optionally filter by track or car, then show records.</span></div></div>
         </div>
-        <footer class="footer"><span id="leaderboard-result-count">No leaderboard started</span><span
-            id="leaderboard-scan-status">One best eligible run per driver · all history</span></footer>
+        <footer class="footer"><span id="leaderboard-result-count">No leaderboard started</span><span id="leaderboard-scan-status">One best eligible run per driver · all history</span></footer>
       </section>
 
-      <section aria-labelledby="records-tab-driver" class="panel pb-panel records-panel" hidden id="records-pbs"
-        role="tabpanel">
+      <section aria-labelledby="records-tab-driver" class="panel pb-panel records-panel" hidden id="records-pbs" role="tabpanel">
         <div class="records-panel-heading">
-          <div><strong id="pb-panel-title">Driver Personal Bests</strong><span id="pb-panel-copy">Find a driver's
-              fastest eligible performance in each matching category.</span></div>
+          <div><strong id="pb-panel-title">Driver Personal Bests</strong><span id="pb-panel-copy">Find a driver's fastest eligible performance in each matching category.</span></div>
           <span class="pb-eligible">All eligible history</span>
         </div>
         <div id="pb-body">
           <input id="pb-scope" type="hidden" value="driver" />
           <div class="pb-filter-grid" id="pb-filter-grid">
-            <div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver"
-                placeholder="Required for Driver PBs" type="search" /></div>
-            <div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car"
-                placeholder="All cars" type="search" /></div>
-            <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track"
-                placeholder="All tracks" type="search" /></div>
+            <div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver" placeholder="Required for Driver PBs" type="search" /></div>
+            <div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car" placeholder="All cars" type="search" /></div>
+            <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track" placeholder="All tracks" type="search" /></div>
             <div class="field"><label for="pb-type">Run type</label><select id="pb-type">
-                <option value="all">All run types</option>
-                <option value="60-130">60–130</option>
-                <option value="100-150">100–150</option>
-                <option value="100-200">100–200</option>
-                <option value="200-250">200–250</option>
-                <option value="1320">1/4 Mile</option>
-                <option value="2640">1/2 Mile</option>
-                <option value="teleport">Teleport</option>
+                <option value="all">All run types</option><option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
               </select></div>
-            <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off"
-                id="pb-route" placeholder="All Teleport routes" type="search" /></div>
-            <div class="pb-filter-actions"><button class="action" id="pb-clear" type="button">Clear</button><button
-                class="action primary" id="pb-search" type="button">Calculate PBs</button></div>
+            <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off" id="pb-route" placeholder="All Teleport routes" type="search" /></div>
+            <div class="pb-filter-actions"><button class="action" id="pb-clear" type="button">Clear</button><button class="action primary" id="pb-search" type="button">Calculate PBs</button></div>
           </div>
           <div class="message info" hidden="" id="pb-message"></div>
           <div class="table-wrap pb-table-wrap">
             <table hidden="" id="pb-table">
-              <thead>
-                <tr>
-                  <th aria-label="Expand run details"></th>
-                  <th>PB category</th>
-                  <th>Driver</th>
-                  <th class="hide-small">Car</th>
-                  <th class="hide-medium">Track</th>
-                  <th class="num">Best time</th>
-                  <th>Eligibility</th>
-                  <th class="hide-phone">Date</th>
-                </tr>
-              </thead>
+              <thead><tr><th aria-label="Expand run details"></th><th>PB category</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
               <tbody id="pb-rows"></tbody>
             </table>
-            <div class="empty" id="pb-empty">
-              <div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a
-                  driver, then calculate against all eligible history.</span></div>
-            </div>
+            <div class="empty" id="pb-empty"><div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a driver, then calculate against all eligible history.</span></div></div>
           </div>
-          <footer class="footer"><span id="pb-result-count">No Personal Best search started</span><span
-              id="pb-scan-status">Uses the complete eligible leaderboard indexes</span></footer>
+          <footer class="footer"><span id="pb-result-count">No Personal Best search started</span><span id="pb-scan-status">Uses the complete eligible leaderboard indexes</span></footer>
         </div>
       </section>
     </section>
@@ -3548,12 +3700,13 @@
       tabindex="0">
       <header class="view-header view-header-history">
         <div class="view-heading-copy">
-          <p class="view-eyebrow">Read-only archive</p>
+          <p class="view-eyebrow">Recorded run archive</p>
           <h2 class="view-title">🔎 Historical Run Explorer</h2>
           <p class="view-subtitle">Search and explore every permanently recorded MyDragyPro run using safe, paginated
             filters.</p>
         </div>
-        <span class="view-chip">All recorded history</span>
+        <div><span class="view-chip">All recorded history</span> <span class="view-chip history-admin-chip" hidden
+            id="history-admin-chip">Admin deletion enabled</span></div>
       </header>
       <section aria-label="Historical Run Explorer" class="panel history-panel">
 
@@ -3613,6 +3766,7 @@
                   <th class="num hide-medium">Slope</th>
                   <th>Status</th>
                   <th class="hide-phone">Date</th>
+                  <th class="history-admin-column" hidden id="history-admin-heading">Admin</th>
                 </tr>
               </thead>
               <tbody id="history-rows"></tbody>
@@ -3637,8 +3791,8 @@
 
 
 
-    <div class="note">This read-only page requests safe run data from the MyDragyPro server. Upstash credentials and
-      private identity fields remain server-side.</div>
+    <div class="note">Public access is read-only. Administrator deletion requires a verified Discord session and
+      server-side authorization. Upstash credentials and private identity fields remain server-side.</div>
     <div aria-live="polite" class="sr-status" id="screen-reader-status"></div>
   </main>
   <div aria-labelledby="graph-modal-title" aria-modal="true" class="graph-modal" hidden="" id="graph-modal"
@@ -3649,6 +3803,26 @@
         <button aria-label="Close graph" class="graph-modal-close" id="graph-modal-close" type="button">×</button>
       </div>
       <div class="graph-modal-stage"><img alt="" class="graph-modal-image" id="graph-modal-image" /></div>
+    </div>
+  </div>
+  <div aria-describedby="delete-modal-warning" aria-labelledby="delete-modal-title" aria-modal="true"
+    class="delete-modal" hidden id="delete-modal" role="dialog">
+    <div class="delete-modal-dialog">
+      <div class="delete-modal-head">
+        <h2 id="delete-modal-title">Permanently delete this run?</h2>
+        <button aria-label="Cancel permanent deletion" class="delete-modal-close" id="delete-modal-close"
+          type="button">×</button>
+      </div>
+      <div class="delete-modal-body">
+        <p class="delete-warning" id="delete-modal-warning">Confirm the exact run below. This permanently removes the
+          run, its graph, Discord delivery state, and every historical, driver, run-type, Teleport, and leaderboard index
+          reference. This action cannot be undone.</p>
+        <dl class="delete-run-summary" id="delete-run-summary"></dl>
+        <div aria-live="assertive" class="delete-modal-error" hidden id="delete-modal-error"></div>
+        <div class="delete-modal-actions"><button class="delete-modal-action" id="delete-cancel"
+            type="button">Cancel</button><button class="delete-modal-action danger" id="delete-confirm"
+            type="button">Permanently Delete Run</button></div>
+      </div>
     </div>
   </div>
   <script>
@@ -3662,6 +3836,7 @@
       historyLimit: 50,
       personalBestsPath: '/runs/public/personal-bests',
       leaderboardPath: '/runs/public/leaderboard',
+      deleteRunPath: id => `/admin/runs/${encodeURIComponent(id)}`,
       detailPath: id => `/runs/public/${encodeURIComponent(id)}`
     });
 
@@ -3681,6 +3856,8 @@
       expanded: new Set(), detailsLoaded: new Set(), detailCache: new Map(),
       filters: null, scanned: 0, candidateCount: 0
     };
+
+    const deleteState = { run: null, busy: false, trigger: null };
 
     const pbState = {
       entries: [], loading: false, searched: false, expanded: new Set(),
@@ -4355,16 +4532,17 @@
     }
 
     function historyRunRow(run, index) {
-      const id = runId(run, index); const expanded = historyState.expanded.has(id);
-      return `<tr class="run-row mobile-run-card${expanded ? ' is-expanded' : ''}" data-run-id="${esc(id)}">
+      const id = runId(run, index); const expanded = historyState.expanded.has(id); const admin = adminDeletionEnabled();
+      const adminCell = admin ? `<td class="mobile-card-admin"><button class="history-delete-button" type="button" data-delete-run="${esc(id)}" aria-label="Permanently delete ${esc(runLabel(run))} run by ${esc(driverName(run))}">Delete Run</button></td>` : '';
+      return `<tr class="run-row mobile-run-card${expanded ? ' is-expanded' : ''}${admin ? ' has-admin-actions' : ''}" data-run-id="${esc(id)}">
     <td class="mobile-card-expand"><button class="expand-button" type="button" data-history-expand="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded ? 'Hide' : 'Show'} details for ${esc(driverName(run))}"><span class="expand-symbol" aria-hidden="true">${expanded ? '−' : '+'}</span><span class="expand-label">${expanded ? 'Hide Details' : 'View Details'}</span><span class="expand-chevron" aria-hidden="true">${expanded ? '▴' : '▾'}</span></button></td>
     <td class="driver mobile-card-driver" title="${esc(driverName(run))}"><span class="mobile-card-label">Driver</span>${esc(driverName(run))}${isPro(run) ? '<span class="badge pro">Pro</span>' : ''}</td>
     <td class="kind mobile-card-kind" title="${esc(runLabel(run))}"><span class="mobile-card-label">Run type</span>${esc(runLabel(run))}</td>
     <td class="hide-small mobile-card-car" title="${esc(carName(run))}"><span class="mobile-card-label">Car</span>${esc(carName(run))}</td>
     <td class="hide-medium mobile-card-track" title="${esc(trackName(run))}${trackConfiguration(run) ? ` · ${esc(trackConfiguration(run))}` : ''}"><span class="mobile-card-label">Track</span>${esc(trackName(run))}${trackConfiguration(run) ? ` <span class="mobile-card-track-detail">· ${esc(trackConfiguration(run))}</span>` : ''}</td>
     <td class="num time mobile-card-time"><span class="mobile-card-label">Elapsed time</span>${esc(formatDuration(run.elapsed_time_s))}</td><td class="num hide-medium ${slopeClass(run)}">${esc(formatSlope(run.slope_pct))}</td>
-    <td class="mobile-card-status"><span class="mobile-card-label">Validity</span>${validityBadge(run)}</td><td class="hide-phone mobile-card-date" title="${esc(formatFullDate(run))}"><span class="mobile-card-label">Date</span>${esc(formatDate(run))}</td>
-  </tr>${expanded ? `<tr class="detail-row"><td colspan="9">${detailMarkup(run)}</td></tr>` : ''}`;
+    <td class="mobile-card-status"><span class="mobile-card-label">Validity</span>${validityBadge(run)}</td><td class="hide-phone mobile-card-date" title="${esc(formatFullDate(run))}"><span class="mobile-card-label">Date</span>${esc(formatDate(run))}</td>${adminCell}
+  </tr>${expanded ? `<tr class="detail-row"><td colspan="${admin ? 10 : 9}">${detailMarkup(run)}</td></tr>` : ''}`;
     }
 
     function setHistoryMessage(message, type = 'info') {
@@ -4396,6 +4574,9 @@
 
     function renderHistory() {
       const runs = historyState.runs;
+      const admin = adminDeletionEnabled();
+      $('#history-admin-heading').hidden = !admin;
+      $('#history-admin-chip').hidden = !admin;
       $('#history-rows').innerHTML = runs.map(historyRunRow).join('');
       $('#history-table').hidden = !runs.length;
       $('#history-empty').hidden = Boolean(runs.length);
@@ -4483,6 +4664,107 @@
       setHistoryMessage(''); renderHistory();
     }
 
+    function adminDeletionEnabled() {
+      return Boolean(adminAuthState?.session?.authenticated && adminAuthState?.session?.is_admin && adminAuthState?.session?.deletion_enabled && adminAuthState?.csrfToken);
+    }
+
+    function deleteSummaryFields(run) {
+      const fields = [
+        ['Driver', driverName(run)],
+        ['Run type', runLabel(run)],
+        ['Elapsed time', formatDuration(run.elapsed_time_s)],
+        ['Car', carName(run)],
+        ['Track', `${trackName(run)}${trackConfiguration(run) ? ` · ${trackConfiguration(run)}` : ''}`]
+      ];
+      const route = routeName(run);
+      if (route) fields.push(['Teleport route', route]);
+      fields.push(['Recorded', formatFullDate(run)], ['Run ID', runId(run)]);
+      return fields;
+    }
+
+    function openDeleteModal(run, trigger) {
+      if (!adminDeletionEnabled()) {
+        setHistoryMessage('Sign in as the verified Discord administrator before deleting a run.', 'error');
+        adminAuthLoad();
+        return;
+      }
+      deleteState.run = run; deleteState.trigger = trigger || null; deleteState.busy = false;
+      const summary = $('#delete-run-summary'); summary.replaceChildren();
+      deleteSummaryFields(run).forEach(([label, value]) => {
+        const term = document.createElement('dt'); term.textContent = label;
+        const description = document.createElement('dd'); description.textContent = text(value);
+        summary.append(term, description);
+      });
+      $('#delete-modal-error').hidden = true; $('#delete-modal-error').textContent = '';
+      $('#delete-confirm').disabled = false; $('#delete-cancel').disabled = false; $('#delete-modal-close').disabled = false;
+      $('#delete-confirm').textContent = 'Permanently Delete Run';
+      $('#delete-modal').hidden = false; document.body.style.overflow = 'hidden';
+      requestAnimationFrame(() => $('#delete-cancel').focus());
+    }
+
+    function closeDeleteModal({ restoreFocus = true } = {}) {
+      if (deleteState.busy || $('#delete-modal').hidden) return;
+      $('#delete-modal').hidden = true; document.body.style.overflow = '';
+      const trigger = deleteState.trigger?.isConnected ? deleteState.trigger : null;
+      deleteState.run = null; deleteState.trigger = null;
+      if (restoreFocus && trigger) trigger.focus();
+    }
+
+    function removeDeletedRunLocally(id) {
+      state.runs = state.runs.filter(run => runId(run) !== id);
+      state.knownIds.delete(id); state.newIds.delete(id); state.detailsLoaded.delete(id); state.detailCache.delete(id);
+      historyState.runs = historyState.runs.filter(run => runId(run) !== id);
+      historyState.expanded.delete(id); historyState.detailsLoaded.delete(id); historyState.detailCache.delete(id);
+      historyState.candidateCount = Math.max(0, historyState.candidateCount - 1);
+      pbState.entries = pbState.entries.filter(entry => runId(entry.run) !== id);
+      pbState.expanded.delete(id); pbState.detailsLoaded.delete(id); pbState.detailCache.delete(id);
+      leaderboardState.entries = leaderboardState.entries.filter(entry => runId(entry.run) !== id);
+      leaderboardState.expanded.delete(id); leaderboardState.detailsLoaded.delete(id); leaderboardState.detailCache.delete(id);
+      render(); renderHistory(); renderPersonalBests(); renderLeaderboard();
+    }
+
+    async function permanentlyDeleteSelectedRun() {
+      const run = deleteState.run; const id = run && runId(run);
+      if (deleteState.busy || !id) return;
+      if (!adminDeletionEnabled()) {
+        $('#delete-modal-error').hidden = false;
+        $('#delete-modal-error').textContent = 'Your administrator session is unavailable or expired. Close this dialog and sign in again.';
+        return;
+      }
+      deleteState.busy = true;
+      $('#delete-confirm').disabled = true; $('#delete-cancel').disabled = true; $('#delete-modal-close').disabled = true;
+      $('#delete-confirm').textContent = 'Deleting permanently…';
+      $('#delete-modal-error').hidden = true; $('#delete-modal-error').textContent = '';
+      try {
+        const response = await fetch(apiUrl(CONFIG.deleteRunPath(id)), {
+          method: 'DELETE', credentials: 'include', cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-CSRF-Token': adminAuthState.csrfToken }
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.success || payload?.permanently_deleted !== true) {
+          throw new Error(payload?.error || `Permanent deletion returned HTTP ${response.status}.`);
+        }
+        removeDeletedRunLocally(id);
+        deleteState.busy = false;
+        $('#delete-modal').hidden = true; document.body.style.overflow = '';
+        deleteState.run = null; deleteState.trigger = null;
+        const refreshes = [loadRuns({ manual: true })];
+        if (historyState.searched) refreshes.push(loadHistory());
+        if (pbState.searched) refreshes.push(loadPersonalBests());
+        if (leaderboardState.searched) refreshes.push(loadLeaderboard());
+        await Promise.allSettled(refreshes);
+        setHistoryMessage(`Run ${id} was permanently deleted. All run indexes and cached records were refreshed.`, 'info');
+        announce(`Run ${id} permanently deleted.`);
+      } catch (error) {
+        if (/session|required|csrf|origin/i.test(String(error?.message || ''))) await adminAuthLoad();
+        $('#delete-modal-error').hidden = false;
+        $('#delete-modal-error').textContent = error instanceof Error ? error.message : 'The run could not be permanently deleted.';
+        deleteState.busy = false;
+        $('#delete-confirm').disabled = false; $('#delete-cancel').disabled = false; $('#delete-modal-close').disabled = false;
+        $('#delete-confirm').textContent = 'Permanently Delete Run';
+      }
+    }
+
     function schedule() { clearInterval(state.timer); state.timer = setInterval(() => loadRuns(), CONFIG.pollMs) }
     function clearFilters() {
       state.type = 'all'; state.query = ''; state.track = ''; state.car = ''; state.validity = 'all';
@@ -4537,7 +4819,7 @@
     $('#rows').addEventListener('focusout', flushPendingRender);
     $('#graph-modal-close').addEventListener('click', closeGraphModal);
     $('#graph-modal').addEventListener('click', event => { if (event.target === $('#graph-modal')) closeGraphModal() });
-    document.addEventListener('keydown', event => { if (event.key !== 'Escape') return; if (!$('#graph-modal').hidden) closeGraphModal(); else if (!$('#service-center').hidden) { setServicePanel(false); $('#service-toggle').focus() } });
+    document.addEventListener('keydown', event => { if (event.key !== 'Escape') return; if (!$('#delete-modal').hidden) closeDeleteModal(); else if (!$('#graph-modal').hidden) closeGraphModal(); else if (!$('#service-center').hidden) { setServicePanel(false); $('#service-toggle').focus() } });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.paused && Date.now() - state.lastSuccess > CONFIG.pollMs) loadRuns() });
     window.addEventListener('online', () => loadRuns({ manual: true }));
 
@@ -4593,6 +4875,13 @@
       if (event.key === 'Enter' && !event.target.closest('button')) { event.preventDefault(); loadHistory() }
     });
     $('#history-rows').addEventListener('click', async event => {
+      const deleteButton = event.target.closest('[data-delete-run]');
+      if (deleteButton) {
+        const id = deleteButton.dataset.deleteRun;
+        const run = historyState.runs.find((candidate, index) => runId(candidate, index) === id);
+        if (run) openDeleteModal(run, deleteButton);
+        return;
+      }
       const copyButton = event.target.closest('[data-copy-run]');
       if (copyButton) {
         try { await navigator.clipboard.writeText(copyButton.dataset.copyRun); copyButton.textContent = 'Copied!'; setTimeout(() => { if (copyButton.isConnected) copyButton.textContent = 'Copy' }, 1500) }
@@ -4604,6 +4893,10 @@
       if (historyState.expanded.has(id)) historyState.expanded.delete(id); else historyState.expanded.add(id);
       renderHistory(); if (historyState.expanded.has(id)) loadHistoryDetails(id);
     });
+    $('#delete-modal-close').addEventListener('click', () => closeDeleteModal());
+    $('#delete-cancel').addEventListener('click', () => closeDeleteModal());
+    $('#delete-confirm').addEventListener('click', permanentlyDeleteSelectedRun);
+    $('#delete-modal').addEventListener('click', event => { if (event.target === $('#delete-modal')) closeDeleteModal() });
 
 
     const dashboardState = {
@@ -4644,8 +4937,8 @@
       switchDashboardView(tabs[nextIndex].dataset.dashboardTab, { focusTab: true });
     });
 
-    // Service Control Center is independent of live run polling. Stage A adds
-    // authentication status and sign-out only; it performs no run mutation.
+    // Service Control Center owns the administrator session used by Stage B.
+    // The backend still re-authorizes every individual deletion request.
     const serviceState = { health: null, config: null, history: [], healthAt: 0, configAt: 0, historyAt: 0, healthLatency: null, configLatency: null, historyLatency: null, healthError: '', configError: '', historyError: '', category: 'network', busy: false };
     const adminAuthState = { session: null, error: '', busy: false, csrfToken: '', popup: null, pollTimer: null, pollStartedAt: 0 };
     function adminAuthRender() {
@@ -4668,7 +4961,9 @@
         const user = adminAuthState.session.discord_user || {};
         const name = user.display_name || user.username || 'Discord administrator';
         const expiry = adminAuthState.session.expires_at ? new Date(adminAuthState.session.expires_at).toLocaleString() : 'the configured session timeout';
-        detail.textContent = `Signed in as ${name}. Session expires ${expiry}. Deletion remains disabled in Stage A.`;
+        detail.textContent = adminAuthState.session.deletion_enabled
+          ? `Signed in as ${name}. Session expires ${expiry}. Permanent run deletion is enabled in History.`
+          : `Signed in as ${name}. Session expires ${expiry}. Permanent deletion is not enabled by the server.`;
       } else {
         dot.classList.add('warn'); label.textContent = 'Not signed in';
         detail.textContent = 'Sign in with the configured Discord administrator account to verify access.';
@@ -4680,6 +4975,7 @@
       signIn.disabled = adminAuthState.busy;
       signOut.disabled = adminAuthState.busy;
       refresh.disabled = adminAuthState.busy;
+      renderHistory();
     }
     async function adminAuthLoad() {
       if (adminAuthState.busy) return adminAuthState.session;
