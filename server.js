@@ -11,6 +11,9 @@ import {
     liveRaceSyncKey
 } from "./live-race-sync.mjs";
 const app = express();
+// Render terminates TLS before forwarding requests to this process. Trust one
+// proxy hop so security checks see the original HTTPS scheme.
+app.set("trust proxy", 1);
 const RUN_MAX_BODY_KB = Math.max(8, Math.min(64, Number(process.env.RUN_MAX_BODY_KB) || 32));
 const RELEASE_HISTORY_MAX_BODY_KB = Math.max(
     64,
@@ -44,6 +47,22 @@ const UPSTASH_REDIS_REST_TOKEN =
     process.env.UPSTASH_REDIS_REST_TOKEN;
 const DISCORD_DASHBOARD_SECRET =
     process.env.DISCORD_DASHBOARD_SECRET;
+// Stage A dashboard administration uses the existing Discord OAuth app, but a
+// dedicated redirect keeps it isolated from the Assetto Corsa and updater flow.
+const MYDRAGYPRO_ADMIN_DISCORD_ID = String(
+    process.env.MYDRAGYPRO_ADMIN_DISCORD_ID || ""
+).trim();
+const ADMIN_REDIRECT_URI = String(
+    process.env.MYDRAGYPRO_ADMIN_REDIRECT_URI
+    || "https://assetto-discord-auth.onrender.com/admin/auth/callback"
+).trim();
+const ADMIN_AUTH_STATE_PREFIX = "mydragypro:admin-auth-state:";
+const ADMIN_SESSION_PREFIX = "mydragypro:admin-session:";
+const ADMIN_AUTH_STATE_TTL_SECONDS = Math.max(300, Math.min(900,
+    Number(process.env.ADMIN_AUTH_STATE_TTL_SECONDS) || 600));
+const ADMIN_SESSION_TTL_SECONDS = Math.max(900, Math.min(86400,
+    Number(process.env.ADMIN_SESSION_TTL_SECONDS) || 14400));
+const ADMIN_SESSION_COOKIE = "__Secure-mdp_admin_session";
 // Update metadata is written by the existing Discord bot and stored server-side.
 // Discord attachment URLs never leave Render: Stage 2 authorizes a short-lived
 // session and proxies only a verified, entitlement-appropriate ZIP.
@@ -916,7 +935,7 @@ async function fetchVerifiedUpdatePackage(packageInfo) {
         }
         return { tempPath, size: receivedBytes };
     } catch (error) {
-        await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+        await fs.promises.rm(tempPath, { force: true }).catch(() => { });
         throw error;
     }
 }
@@ -938,6 +957,142 @@ function secureEqualText(left, right) {
 }
 function sha256Text(value) {
     return crypto.createHash("sha256").update(String(value || "")).digest("hex");
+}
+function randomUrlToken(bytes = 32) {
+    return crypto.randomBytes(bytes).toString("base64url");
+}
+function adminAuthStateKey(stateToken) {
+    return `${ADMIN_AUTH_STATE_PREFIX}${sha256Text(stateToken)}`;
+}
+function adminSessionKey(sessionToken) {
+    return `${ADMIN_SESSION_PREFIX}${sha256Text(sessionToken)}`;
+}
+function adminAuthConfigured() {
+    return Boolean(
+        CLIENT_ID
+        && CLIENT_SECRET
+        && /^\d{5,30}$/.test(MYDRAGYPRO_ADMIN_DISCORD_ID)
+        && /^https:\/\//i.test(ADMIN_REDIRECT_URI)
+        && UPSTASH_REDIS_REST_URL
+        && UPSTASH_REDIS_REST_TOKEN
+    );
+}
+function parseRequestCookies(req) {
+    const cookies = {};
+    for (const part of String(req.get("Cookie") || "").split(";")) {
+        const separator = part.indexOf("=");
+        if (separator < 1) continue;
+        const name = part.slice(0, separator).trim();
+        const value = part.slice(separator + 1).trim();
+        if (!name) continue;
+        try {
+            cookies[name] = decodeURIComponent(value);
+        } catch {
+            cookies[name] = "";
+        }
+    }
+    return cookies;
+}
+function adminSessionToken(req) {
+    const token = parseRequestCookies(req)[ADMIN_SESSION_COOKIE] || "";
+    return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : "";
+}
+function setAdminSessionCookie(res, token) {
+    res.append("Set-Cookie", [
+        `${ADMIN_SESSION_COOKIE}=${encodeURIComponent(token)}`,
+        "Path=/admin",
+        `Max-Age=${ADMIN_SESSION_TTL_SECONDS}`,
+        "HttpOnly",
+        "Secure",
+        "SameSite=Lax"
+    ].join("; "));
+}
+function clearAdminSessionCookie(res) {
+    res.append("Set-Cookie", [
+        `${ADMIN_SESSION_COOKIE}=`,
+        "Path=/admin",
+        "Max-Age=0",
+        "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+        "HttpOnly",
+        "Secure",
+        "SameSite=Lax"
+    ].join("; "));
+}
+function prepareAdminAuthResponse(_req, res, next) {
+    noStore(res);
+    res.set({
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+    });
+    return next();
+}
+function requestOriginMatchesHost(req) {
+    const origin = String(req.get("Origin") || "").trim();
+    if (!origin) return false;
+    try {
+        const expected = new URL(`${req.protocol}://${req.get("host")}`).origin;
+        return new URL(origin).origin === expected;
+    } catch {
+        return false;
+    }
+}
+function adminDiscordAuthorizeUrl(state) {
+    const query = new URLSearchParams({
+        client_id: CLIENT_ID,
+        redirect_uri: ADMIN_REDIRECT_URI,
+        response_type: "code",
+        scope: "identify",
+        state
+    });
+    return `https://discord.com/oauth2/authorize?${query.toString()}`;
+}
+function htmlEscape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+function sendAdminAuthPage(res, statusCode, {
+    success,
+    title,
+    message,
+    detail = ""
+}) {
+    const nonce = crypto.randomBytes(18).toString("base64");
+    const accent = success ? "#40ff40" : "#ff6767";
+    const icon = success ? "✓" : "!";
+    res.set("Content-Security-Policy", [
+        "default-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        `style-src 'nonce-${nonce}'`,
+        `script-src 'nonce-${nonce}'`
+    ].join("; "));
+    return res.status(statusCode).type("html").send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>${htmlEscape(title)}</title>
+<style nonce="${nonce}">
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{min-height:100vh;display:grid;place-items:center;padding:24px;color:#edf1f4;background:radial-gradient(circle at 18% 5%,rgba(79,223,255,.17),transparent 34rem),linear-gradient(145deg,#060708,#0a0e12);font-family:Inter,"Segoe UI",Arial,sans-serif}.card{width:min(460px,100%);padding:34px;text-align:center;border:1px solid rgba(79,223,255,.28);border-radius:12px;background:rgba(12,15,18,.97);box-shadow:0 24px 70px rgba(0,0,0,.55)}.brand{margin-bottom:24px;font-size:14px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}.brand span{color:#4fdfff}.icon{width:68px;height:68px;display:grid;place-items:center;margin:0 auto 20px;border:2px solid ${accent};border-radius:50%;color:${accent};font-size:34px;font-weight:900;box-shadow:0 0 30px color-mix(in srgb,${accent} 22%,transparent)}h1{margin:0 0 12px;font-size:27px}.message{margin:0;color:#aeb7bf;line-height:1.6}.detail{margin:16px 0 0;padding:10px;border:1px solid rgba(255,255,255,.09);border-radius:7px;color:#cdd7de;background:rgba(255,255,255,.025);font-size:12px;line-height:1.5}.close{width:100%;margin-top:24px;padding:12px;border:1px solid rgba(79,223,255,.5);border-radius:5px;color:#4fdfff;background:rgba(79,223,255,.08);font:inherit;font-weight:850;cursor:pointer}.note{margin-top:12px;color:#75818a;font-size:11px}
+</style></head><body><main class="card"><div class="brand">MyDragy<span>Pro</span> Administration</div><div class="icon">${icon}</div><h1>${htmlEscape(title)}</h1><p class="message">${htmlEscape(message)}</p>${detail ? `<p class="detail">${htmlEscape(detail)}</p>` : ""}<button class="close" id="close" type="button">Close Window</button><div class="note" id="note">Return to Service Control Center to view the current status.</div></main>
+<script nonce="${nonce}">const result=${JSON.stringify({ type: "mydragypro-admin-auth-complete", success: Boolean(success) })};try{if(window.opener)window.opener.postMessage(result,window.location.origin)}catch{}document.getElementById('close').addEventListener('click',()=>{window.close();setTimeout(()=>{document.getElementById('note').textContent='Your browser prevented automatic closing. You can close this tab manually.'},250)});</script></body></html>`);
+}
+async function readAdminSession(req) {
+    const token = adminSessionToken(req);
+    if (!token) return { token: "", session: null };
+    const stored = await upstashCommand("GET", adminSessionKey(token));
+    const session = parseStoredJson(stored, "administrator session");
+    const valid = session?.version === 1
+        && session?.is_admin === true
+        && /^\d{5,30}$/.test(String(session?.discord_id || ""))
+        && secureEqualText(session.discord_id, MYDRAGYPRO_ADMIN_DISCORD_ID)
+        && Number(session?.expires_at || 0) > Date.now();
+    return { token, session: valid ? session : null };
 }
 function discordAuthorizeUrl(state) {
     const query = new URLSearchParams({
@@ -1425,6 +1580,246 @@ async function getDiscordLink(acGuid) {
         source: "upstash"
     };
 }
+// =========================================================
+// Stage A dashboard administrator authentication
+// =========================================================
+app.use("/admin/auth", prepareAdminAuthResponse);
+
+app.get("/admin/auth/login", async (req, res) => {
+    if (!adminAuthConfigured()) {
+        console.error("[ADMIN AUTH] Required OAuth, administrator, or Upstash configuration is missing.");
+        return sendAdminAuthPage(res, 503, {
+            success: false,
+            title: "Administration Unavailable",
+            message: "Administrator sign-in is not configured on the server.",
+            detail: "Confirm CLIENT_ID, CLIENT_SECRET, MYDRAGYPRO_ADMIN_DISCORD_ID, the administrator callback, and Upstash settings."
+        });
+    }
+    try {
+        const state = randomUrlToken();
+        const stateRecord = {
+            version: 1,
+            created_at: Date.now(),
+            redirect_uri: ADMIN_REDIRECT_URI,
+            user_agent_hash: sha256Text(req.get("User-Agent") || "")
+        };
+        await upstashCommand(
+            "SET",
+            adminAuthStateKey(state),
+            JSON.stringify(stateRecord),
+            "EX",
+            ADMIN_AUTH_STATE_TTL_SECONDS
+        );
+        return res.redirect(302, adminDiscordAuthorizeUrl(state));
+    } catch (error) {
+        console.error("[ADMIN AUTH] Could not start OAuth:", error.response?.status || error.message);
+        return sendAdminAuthPage(res, 503, {
+            success: false,
+            title: "Sign-In Could Not Start",
+            message: "The secure sign-in state could not be created. Please try again shortly."
+        });
+    }
+});
+
+app.get("/admin/auth/callback", async (req, res) => {
+    const code = cleanText(req.query.code, 500);
+    const state = cleanText(req.query.state, 100);
+    if (req.query.error) {
+        return sendAdminAuthPage(res, 400, {
+            success: false,
+            title: "Sign-In Cancelled",
+            message: "Discord did not authorize administrator sign-in. No administrator session was created."
+        });
+    }
+    if (!code || !/^[A-Za-z0-9_-]{43}$/.test(state)) {
+        return sendAdminAuthPage(res, 400, {
+            success: false,
+            title: "Invalid Sign-In Response",
+            message: "The Discord response is missing a valid authorization code or security state."
+        });
+    }
+    if (!adminAuthConfigured()) {
+        return sendAdminAuthPage(res, 503, {
+            success: false,
+            title: "Administration Unavailable",
+            message: "Administrator sign-in is not configured on the server."
+        });
+    }
+    try {
+        // GETDEL consumes the state exactly once, preventing callback replay.
+        const storedState = await upstashCommand("GETDEL", adminAuthStateKey(state));
+        const stateRecord = parseStoredJson(storedState, "administrator OAuth state");
+        const expectedUserAgent = sha256Text(req.get("User-Agent") || "");
+        if (stateRecord?.version !== 1
+            || stateRecord?.redirect_uri !== ADMIN_REDIRECT_URI
+            || !secureEqualText(stateRecord?.user_agent_hash, expectedUserAgent)) {
+            return sendAdminAuthPage(res, 400, {
+                success: false,
+                title: "Sign-In Expired",
+                message: "This administrator sign-in request is invalid, expired, or was already used. Start again from Service Control Center."
+            });
+        }
+
+        const tokenResponse = await axios.post(
+            "https://discord.com/api/oauth2/token",
+            new URLSearchParams({
+                client_id: CLIENT_ID,
+                client_secret: CLIENT_SECRET,
+                grant_type: "authorization_code",
+                code,
+                redirect_uri: ADMIN_REDIRECT_URI
+            }),
+            {
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                timeout: 10000
+            }
+        );
+        const accessToken = cleanText(tokenResponse.data?.access_token, 500);
+        if (!accessToken) throw new Error("Discord did not return an access token.");
+        const userResponse = await axios.get("https://discord.com/api/users/@me", {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            timeout: 10000
+        });
+        const discordId = cleanText(userResponse.data?.id, 30);
+        if (!/^\d{5,30}$/.test(discordId)) {
+            throw new Error("Discord returned an invalid user identity.");
+        }
+        if (!secureEqualText(discordId, MYDRAGYPRO_ADMIN_DISCORD_ID)) {
+            const previousToken = adminSessionToken(req);
+            if (previousToken) {
+                await upstashCommand("DEL", adminSessionKey(previousToken)).catch(() => { });
+            }
+            clearAdminSessionCookie(res);
+            console.warn(`[ADMIN AUTH] Access denied for Discord user ${discordId}.`);
+            return sendAdminAuthPage(res, 403, {
+                success: false,
+                title: "Administrator Access Denied",
+                message: "Discord sign-in succeeded, but this account is not the configured MyDragyPro administrator.",
+                detail: "No administrator session was created."
+            });
+        }
+
+        const now = Date.now();
+        const sessionToken = randomUrlToken();
+        const session = {
+            version: 1,
+            is_admin: true,
+            discord_id: discordId,
+            username: cleanText(userResponse.data?.username, 80),
+            display_name: cleanText(
+                userResponse.data?.global_name || userResponse.data?.username,
+                100
+            ),
+            csrf_token: randomUrlToken(),
+            created_at: now,
+            expires_at: now + (ADMIN_SESSION_TTL_SECONDS * 1000)
+        };
+        const previousToken = adminSessionToken(req);
+        const commands = [
+            [
+                "SET",
+                adminSessionKey(sessionToken),
+                JSON.stringify(session),
+                "EX",
+                ADMIN_SESSION_TTL_SECONDS
+            ]
+        ];
+        if (previousToken) commands.push(["DEL", adminSessionKey(previousToken)]);
+        await upstashPipeline(commands);
+        setAdminSessionCookie(res, sessionToken);
+        console.log(`[ADMIN AUTH] Administrator session created for Discord user ${discordId}.`);
+        return sendAdminAuthPage(res, 200, {
+            success: true,
+            title: "Administrator Verified",
+            message: "Your Discord identity matches the configured MyDragyPro administrator.",
+            detail: "Stage A authentication is active. Run deletion is not implemented or enabled."
+        });
+    } catch (error) {
+        console.error(
+            "[ADMIN AUTH] OAuth callback failed:",
+            error.response?.status || error.message,
+            error.response?.data || ""
+        );
+        return sendAdminAuthPage(res, 502, {
+            success: false,
+            title: "Administrator Sign-In Failed",
+            message: "Discord identity verification could not be completed. Start a new sign-in from Service Control Center."
+        });
+    }
+});
+
+app.get("/admin/auth/session", async (req, res) => {
+    if (!adminAuthConfigured()) {
+        clearAdminSessionCookie(res);
+        return res.status(503).json({
+            success: false,
+            configured: false,
+            authenticated: false,
+            is_admin: false,
+            error: "Administrator authentication is not configured."
+        });
+    }
+    try {
+        const { token, session } = await readAdminSession(req);
+        if (!session) {
+            if (token) {
+                await upstashCommand("DEL", adminSessionKey(token)).catch(() => { });
+                clearAdminSessionCookie(res);
+            }
+            return res.status(200).json({
+                success: true,
+                configured: true,
+                authenticated: false,
+                is_admin: false
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            configured: true,
+            authenticated: true,
+            is_admin: true,
+            discord_user: {
+                id: session.discord_id,
+                username: session.username,
+                display_name: session.display_name
+            },
+            csrf_token: session.csrf_token,
+            expires_at: new Date(session.expires_at).toISOString(),
+            deletion_enabled: false
+        });
+    } catch (error) {
+        console.error("[ADMIN AUTH] Session check failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            configured: true,
+            authenticated: false,
+            is_admin: false,
+            error: "Administrator session verification is temporarily unavailable."
+        });
+    }
+});
+
+app.post("/admin/auth/logout", async (req, res) => {
+    if (!requestOriginMatchesHost(req)) {
+        return res.status(403).json({ success: false, error: "Invalid request origin." });
+    }
+    try {
+        const { token, session } = await readAdminSession(req);
+        if (session) {
+            const suppliedCsrf = String(req.get("X-CSRF-Token") || "");
+            if (!suppliedCsrf || !secureEqualText(suppliedCsrf, session.csrf_token)) {
+                return res.status(403).json({ success: false, error: "Invalid CSRF token." });
+            }
+        }
+        if (token) await upstashCommand("DEL", adminSessionKey(token));
+        clearAdminSessionCookie(res);
+        return res.status(200).json({ success: true, authenticated: false, is_admin: false });
+    } catch (error) {
+        console.error("[ADMIN AUTH] Sign-out failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, error: "Administrator sign-out is temporarily unavailable." });
+    }
+});
+
 // =========================================================
 // Existing Discord authentication
 // =========================================================
@@ -2136,7 +2531,7 @@ app.get("/updates/package", requireUpdateSession, async (req, res) => {
     } finally {
         activeUpdateDownloads = Math.max(0, activeUpdateDownloads - 1);
         if (tempPath) {
-            await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+            await fs.promises.rm(tempPath, { force: true }).catch(() => { });
         }
     }
 });
@@ -2493,34 +2888,34 @@ app.get(
             }
             const multiplayer = players.filter((player) => player.session_type === "multiplayer").length;
             const retentionSeconds = Math.min(config.challenges.ttl_seconds, config.experience.results_retention_seconds);
-        const challengeCutoff = now - retentionSeconds;
-        const [, challengeIdsRaw] = await upstashPipeline([
-            ["ZREMRANGEBYSCORE", CHALLENGE_INDEX_KEY, 0, challengeCutoff - 1],
-            ["ZREVRANGEBYSCORE", CHALLENGE_INDEX_KEY, now, challengeCutoff, "LIMIT", 0, 50]
-        ]);
-        const challengeIds = Array.isArray(challengeIdsRaw)
-            ? challengeIdsRaw.map((value) => cleanText(value, 64)).filter((value) => /^[a-f0-9]{32}$/.test(value))
-            : [];
-        let challengeRecords = [];
-        if (challengeIds.length > 0) {
-            challengeRecords = await upstashPipeline(challengeIds.map((id) => ["GET", challengeKey(id)]));
-        }
-        const challenges = [];
-        const results = [];
-        for (let index = 0; index < challengeIds.length; index += 1) {
-            try {
-                const parsed = parseStoredJson(challengeRecords[index], "challenge record");
-                const item = dashboardChallenge(parsed);
-                if (!item) continue;
-                if (["pending", "accepted"].includes(item.status) && item.expires_at > now) challenges.push(item);
-                else if (["completed", "forfeited"].includes(item.status)) results.push(item);
-            } catch {
-                console.warn("[DASHBOARD] Invalid challenge record skipped:", challengeIds[index]);
+            const challengeCutoff = now - retentionSeconds;
+            const [, challengeIdsRaw] = await upstashPipeline([
+                ["ZREMRANGEBYSCORE", CHALLENGE_INDEX_KEY, 0, challengeCutoff - 1],
+                ["ZREVRANGEBYSCORE", CHALLENGE_INDEX_KEY, now, challengeCutoff, "LIMIT", 0, 50]
+            ]);
+            const challengeIds = Array.isArray(challengeIdsRaw)
+                ? challengeIdsRaw.map((value) => cleanText(value, 64)).filter((value) => /^[a-f0-9]{32}$/.test(value))
+                : [];
+            let challengeRecords = [];
+            if (challengeIds.length > 0) {
+                challengeRecords = await upstashPipeline(challengeIds.map((id) => ["GET", challengeKey(id)]));
             }
-        }
-        challenges.sort((a, b) => b.created_at - a.created_at);
-        results.sort((a, b) => (b.terminal_at || b.completed_at) - (a.terminal_at || a.completed_at));
-        return res.status(200).json({
+            const challenges = [];
+            const results = [];
+            for (let index = 0; index < challengeIds.length; index += 1) {
+                try {
+                    const parsed = parseStoredJson(challengeRecords[index], "challenge record");
+                    const item = dashboardChallenge(parsed);
+                    if (!item) continue;
+                    if (["pending", "accepted"].includes(item.status) && item.expires_at > now) challenges.push(item);
+                    else if (["completed", "forfeited"].includes(item.status)) results.push(item);
+                } catch {
+                    console.warn("[DASHBOARD] Invalid challenge record skipped:", challengeIds[index]);
+                }
+            }
+            challenges.sort((a, b) => b.created_at - a.created_at);
+            results.sort((a, b) => (b.terminal_at || b.completed_at) - (a.terminal_at || a.completed_at));
+            return res.status(200).json({
                 success: true,
                 source: "mydragypro_game_heartbeat",
                 server_time: now,
@@ -2531,11 +2926,11 @@ app.get(
                 multiplayer_count: multiplayer,
                 singleplayer_count: players.length - multiplayer,
                 challenge_count: challenges.length,
-            result_count: results.length,
-            players,
-            challenges: challenges.slice(0, 5),
-            results: results.slice(0, 5)
-        });
+                result_count: results.length,
+                players,
+                challenges: challenges.slice(0, 5),
+                results: results.slice(0, 5)
+            });
         } catch (error) {
             console.error(
                 "[DASHBOARD] Presence lookup failed:",
@@ -2821,7 +3216,7 @@ app.post(
                     challengeTtl
                 ],
                 ["ZADD", CHALLENGE_INDEX_KEY, now, challengeId],
-        ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
+                ["ZADD", challengeInboxKey(toPlayerId), expiresAt, challengeId],
                 ["ZADD", challengeOutboxKey(fromPlayerId), expiresAt, challengeId],
                 ["EXPIRE", challengeInboxKey(toPlayerId), challengeTtl],
                 ["EXPIRE", challengeOutboxKey(fromPlayerId), challengeTtl],
