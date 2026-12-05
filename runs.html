@@ -2078,7 +2078,9 @@
     }
 
     .history-table-wrap {
-      max-height: 62vh
+      max-height: 62vh;
+      overflow-x: hidden;
+      overflow-y: auto
     }
 
     .history-footer-actions {
@@ -2095,6 +2097,103 @@
       color: #ffd2d7;
       border-color: rgba(255, 92, 112, .48);
       background: rgba(255, 92, 112, .08)
+    }
+
+    .history-bulk-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 10px;
+      padding: 9px 10px;
+      border: 1px solid rgba(255, 92, 112, .24);
+      border-radius: 7px;
+      background: rgba(255, 92, 112, .045)
+    }
+
+    .history-bulk-toolbar[hidden] {
+      display: none
+    }
+
+    .history-bulk-selection,
+    .history-bulk-actions {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0
+    }
+
+    .history-select-all-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #dce5ea;
+      font-size: 11px;
+      font-weight: 850;
+      cursor: pointer
+    }
+
+    .history-selection-count {
+      color: #ffb5be;
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap
+    }
+
+    .history-bulk-action {
+      min-height: 34px;
+      padding: 6px 10px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 5px;
+      color: #d8e0e5;
+      background: rgba(255, 255, 255, .04);
+      font: inherit;
+      font-size: 10px;
+      font-weight: 900;
+      cursor: pointer
+    }
+
+    .history-bulk-action.danger {
+      color: #fff;
+      border-color: rgba(255, 92, 112, .66);
+      background: rgba(255, 92, 112, .16)
+    }
+
+    .history-bulk-action:disabled {
+      opacity: .48;
+      cursor: not-allowed
+    }
+
+    .history-row-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px
+    }
+
+    td.history-row-control-cell {
+      padding-right: 1px;
+      padding-left: 1px
+    }
+
+    .history-row-select {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: #ff5c70;
+      cursor: pointer
+    }
+
+    .history-row-controls .expand-button {
+      width: 22px;
+      height: 22px;
+      margin: 0
+    }
+
+    #history-rows tr.run-row.is-selected {
+      background: rgba(255, 92, 112, .105);
+      box-shadow: inset 3px 0 #ff5c70
     }
 
     .history-delete-button {
@@ -2122,18 +2221,49 @@
       cursor: wait
     }
 
-    .history-delete-detail {
-      border: 1px solid rgba(255,92,112,.28);
-      border-radius: 6px;
+    .history-admin-detail {
+      margin-top: 12px;
       padding: 12px;
-      background: rgba(255,92,112,.04);
+      border: 1px solid rgba(255, 92, 112, .28);
+      border-radius: 7px;
+      background: rgba(255, 92, 112, .045)
     }
-    .history-delete-detail p {
-      margin: 8px 0 0;
-      color: #aebbc3;
+
+    .history-admin-detail h3 {
+      margin: 0 0 7px;
+      color: #ff9eaa;
       font-size: 11px;
-      line-height: 1.5;
+      letter-spacing: .055em;
+      text-transform: uppercase
     }
+
+    .history-admin-detail p {
+      margin: 0 0 10px;
+      color: #aeb7bf;
+      font-size: 11px;
+      line-height: 1.45
+    }
+
+    .delete-selection-summary {
+      display: grid;
+      gap: 9px
+    }
+
+    .delete-run-card {
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .10);
+      border-radius: 7px
+    }
+
+    .delete-run-card-title {
+      margin: 0;
+      padding: 8px 10px;
+      color: #ffd2d7;
+      background: rgba(255, 92, 112, .075);
+      font-size: 11px;
+      font-weight: 900
+    }
+
     .delete-modal {
       position: fixed;
       inset: 0;
@@ -2304,6 +2434,17 @@
         flex-direction: column
       }
 
+      .history-bulk-toolbar,
+      .history-bulk-selection,
+      .history-bulk-actions {
+        align-items: stretch;
+        flex-direction: column
+      }
+
+      .history-bulk-action {
+        width: 100%
+      }
+
       .delete-run-summary {
         grid-template-columns: 1fr
       }
@@ -2385,29 +2526,6 @@
         border-left: 4px solid var(--purple);
         border-radius: 9px;
         box-shadow: 0 8px 25px rgba(0, 0, 0, .28)
-      }
-
-      .table-wrap>table>tbody>tr.mobile-run-card.has-admin-actions {
-        grid-template-areas:
-          "kind status"
-          "time time"
-          "driver driver"
-          "car car"
-          "track track"
-          "date date"
-          "admin admin"
-          "expand expand"
-      }
-
-      .table-wrap>table>tbody>tr.mobile-run-card>.mobile-card-admin {
-        grid-area: admin;
-        padding: 9px 14px;
-        border-top: 1px solid rgba(255, 92, 112, .16)
-      }
-
-      .table-wrap>table>tbody>tr.mobile-run-card>.mobile-card-admin .history-delete-button {
-        width: 100%;
-        min-height: 38px
       }
 
       .table-wrap>table>tbody>tr.mobile-run-card.new-run {
@@ -2534,6 +2652,23 @@
         letter-spacing: .055em;
         text-transform: uppercase;
         touch-action: manipulation
+      }
+
+      .mobile-card-expand .history-row-controls {
+        gap: 10px;
+        width: 100%
+      }
+
+      .mobile-card-expand .history-row-controls .expand-button {
+        width: auto;
+        height: auto;
+        margin: 0;
+        flex: 1
+      }
+
+      .mobile-card-expand .history-row-select {
+        width: 19px;
+        height: 19px
       }
 
       .mobile-card-expand .expand-symbol {
@@ -3392,9 +3527,9 @@
                 <h3>Discord administrator authentication</h3>
                 <p>Sign in with Discord to verify the configured MyDragyPro administrator identity. Authentication is
                   performed by the Render backend; Discord credentials and OAuth tokens are never stored in this page.</p>
-                <div class="admin-stage-note"><strong>Stage B:</strong> a verified administrator can permanently delete
-                  individual runs from Historical Run Explorer. Every deletion is re-authorized by the server and cannot
-                  be undone.</div>
+                <div class="admin-stage-note"><strong>Administration:</strong> a verified administrator can permanently delete
+                  one run from its expanded details or select and delete multiple loaded History results. Every deletion is
+                  re-authorized by the server and cannot be undone.</div>
               </div>
               <div aria-live="polite" class="admin-auth-state">
                 <div class="admin-auth-line" id="admin-auth-line"><i class="service-dot"></i><span>Checking sign-in
@@ -3754,6 +3889,19 @@
             </div>
           </div>
           <div class="message info" hidden="" id="history-message"></div>
+          <div class="history-bulk-toolbar" hidden id="history-bulk-toolbar">
+            <div class="history-bulk-selection">
+              <label class="history-select-all-label" for="history-select-all">
+                <input id="history-select-all" type="checkbox" />
+                <span>Select all currently loaded results</span>
+              </label>
+              <span aria-live="polite" class="history-selection-count" id="history-selection-count">0 selected</span>
+            </div>
+            <div class="history-bulk-actions">
+              <button class="history-bulk-action" disabled id="history-clear-selection" type="button">Deselect all</button>
+              <button class="history-bulk-action danger" disabled id="history-delete-selected" type="button">Delete selected</button>
+            </div>
+          </div>
           <div class="table-wrap history-table-wrap">
             <table hidden="" id="history-table">
               <colgroup>
@@ -3828,7 +3976,7 @@
         <p class="delete-warning" id="delete-modal-warning">Confirm the exact run below. This permanently removes the
           run, its graph, Discord delivery state, and every historical, driver, run-type, Teleport, and leaderboard index
           reference. This action cannot be undone.</p>
-        <dl class="delete-run-summary" id="delete-run-summary"></dl>
+        <div class="delete-selection-summary" id="delete-run-summary"></div>
         <div aria-live="assertive" class="delete-modal-error" hidden id="delete-modal-error"></div>
         <div class="delete-modal-actions"><button class="delete-modal-action" id="delete-cancel"
             type="button">Cancel</button><button class="delete-modal-action danger" id="delete-confirm"
@@ -3848,6 +3996,8 @@
       personalBestsPath: '/runs/public/personal-bests',
       leaderboardPath: '/runs/public/leaderboard',
       deleteRunPath: id => `/admin/runs/${encodeURIComponent(id)}`,
+      bulkDeleteRunsPath: '/admin/runs/bulk-delete',
+      bulkDeleteChunkSize: 50,
       detailPath: id => `/runs/public/${encodeURIComponent(id)}`
     });
 
@@ -3865,10 +4015,10 @@
     const historyState = {
       runs: [], cursor: null, hasMore: false, loading: false, searched: false,
       expanded: new Set(), detailsLoaded: new Set(), detailCache: new Map(),
-      filters: null, scanned: 0, candidateCount: 0
+      selected: new Set(), filters: null, scanned: 0, candidateCount: 0
     };
 
-    const deleteState = { run: null, busy: false, trigger: null };
+    const deleteState = { runs: [], busy: false, trigger: null };
 
     const pbState = {
       entries: [], loading: false, searched: false, expanded: new Set(),
@@ -4193,7 +4343,7 @@
         const trap = numberOrNull(split.trap_mph); return `<tr><td>${esc(text(split.name, 'Split'))}</td><td class="num">${esc(formatDuration(split.time_s))}</td><td class="num">${trap === null ? '—' : `${trap.toFixed(1)} mph`}</td></tr>`;
       }).join('')}</tbody></table>`;
     }
-    function detailMarkup(run, historyAdmin = false) {
+    function detailMarkup(run) {
       const chart = displayChartUrl(graphUrl(run)); const teleport = run.teleport && typeof run.teleport === 'object' ? run.teleport : null;
       const validityReason = text(nested(run, 'validity.reason', run.validity_reason), '—');
       const route = routeName(run);
@@ -4213,7 +4363,6 @@
     </dl></section>
     <section class="detail-block"><h3>Splits</h3>${splitRows(run)}</section>
     ${chart ? `<section class="detail-block"><h3>Graph</h3><button class="graph-preview" type="button" data-graph-src="${esc(chart)}" data-graph-title="${esc(graphTitle)}" aria-haspopup="dialog" aria-controls="graph-modal"><img class="graph-preview-image" src="${esc(chart)}" alt="" loading="lazy"><span class="graph-preview-caption">Run graph preview</span></button></section>` : ''}
-  ${historyAdmin ? `<section class="detail-block history-delete-detail"><h3>Administration</h3><button class="history-delete-button" type="button" data-delete-run="${esc(runId(run))}" aria-label="Permanently delete ${esc(runLabel(run))} run by ${esc(driverName(run))}">Delete Run</button><p>This permanently removes the selected run. Confirmation is required.</p></section>` : ''}
   </div>`;
     }
     function runRow(run, index) {
@@ -4543,17 +4692,24 @@
       setPbMessage(''); renderPersonalBests();
     }
 
+    function historyAdminDetail(run, id) {
+      if (!adminDeletionEnabled()) return '';
+      return `<section class="history-admin-detail"><h3>Administration</h3><p>Permanently remove only this run after reviewing its exact details.</p><button class="history-delete-button" type="button" data-delete-run="${esc(id)}" aria-label="Permanently delete ${esc(runLabel(run))} run by ${esc(driverName(run))}">Delete Run</button></section>`;
+    }
+
     function historyRunRow(run, index) {
       const id = runId(run, index); const expanded = historyState.expanded.has(id); const admin = adminDeletionEnabled();
-      return `<tr class="run-row mobile-run-card${expanded ? ' is-expanded' : ''}" data-run-id="${esc(id)}">
-    <td class="mobile-card-expand"><button class="expand-button" type="button" data-history-expand="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded ? 'Hide' : 'Show'} details for ${esc(driverName(run))}"><span class="expand-symbol" aria-hidden="true">${expanded ? '−' : '+'}</span><span class="expand-label">${expanded ? 'Hide Details' : 'View Details'}</span><span class="expand-chevron" aria-hidden="true">${expanded ? '▴' : '▾'}</span></button></td>
+      const selected = admin && historyState.selected.has(id);
+      const selectionControl = admin ? `<input class="history-row-select" type="checkbox" data-select-run="${esc(id)}" ${selected ? 'checked' : ''} aria-label="Select ${esc(runLabel(run))} run by ${esc(driverName(run))} for bulk deletion" />` : '';
+      return `<tr class="run-row mobile-run-card${expanded ? ' is-expanded' : ''}${selected ? ' is-selected' : ''}" data-run-id="${esc(id)}">
+    <td class="mobile-card-expand history-row-control-cell"><div class="history-row-controls">${selectionControl}<button class="expand-button" type="button" data-history-expand="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded ? 'Hide' : 'Show'} details for ${esc(driverName(run))}"><span class="expand-symbol" aria-hidden="true">${expanded ? '−' : '+'}</span><span class="expand-label">${expanded ? 'Hide Details' : 'View Details'}</span><span class="expand-chevron" aria-hidden="true">${expanded ? '▴' : '▾'}</span></button></div></td>
     <td class="driver mobile-card-driver" title="${esc(driverName(run))}"><span class="mobile-card-label">Driver</span>${esc(driverName(run))}${isPro(run) ? '<span class="badge pro">Pro</span>' : ''}</td>
     <td class="kind mobile-card-kind" title="${esc(runLabel(run))}"><span class="mobile-card-label">Run type</span>${esc(runLabel(run))}</td>
     <td class="hide-small mobile-card-car" title="${esc(carName(run))}"><span class="mobile-card-label">Car</span>${esc(carName(run))}</td>
     <td class="hide-medium mobile-card-track" title="${esc(trackName(run))}${trackConfiguration(run) ? ` · ${esc(trackConfiguration(run))}` : ''}"><span class="mobile-card-label">Track</span>${esc(trackName(run))}${trackConfiguration(run) ? ` <span class="mobile-card-track-detail">· ${esc(trackConfiguration(run))}</span>` : ''}</td>
     <td class="num time mobile-card-time"><span class="mobile-card-label">Elapsed time</span>${esc(formatDuration(run.elapsed_time_s))}</td><td class="num hide-medium ${slopeClass(run)}">${esc(formatSlope(run.slope_pct))}</td>
     <td class="mobile-card-status"><span class="mobile-card-label">Validity</span>${validityBadge(run)}</td><td class="hide-phone mobile-card-date" title="${esc(formatFullDate(run))}"><span class="mobile-card-label">Date</span>${esc(formatDate(run))}</td>
-  </tr>${expanded ? `<tr class="detail-row"><td colspan="9">${detailMarkup(run, admin)}</td></tr>` : ''}`;
+  </tr>${expanded ? `<tr class="detail-row"><td colspan="9">${detailMarkup(run)}${historyAdminDetail(run, id)}</td></tr>` : ''}`;
     }
 
     function setHistoryMessage(message, type = 'info') {
@@ -4587,6 +4743,20 @@
       const runs = historyState.runs;
       const admin = adminDeletionEnabled();
       $('#history-admin-chip').hidden = !admin;
+      $('#history-bulk-toolbar').hidden = !admin;
+      const loadedIds = runs.map(runId);
+      const loadedSet = new Set(loadedIds);
+      for (const id of [...historyState.selected]) if (!loadedSet.has(id)) historyState.selected.delete(id);
+      if (!admin) historyState.selected.clear();
+      const selectedCount = historyState.selected.size;
+      const selectAll = $('#history-select-all');
+      selectAll.checked = Boolean(loadedIds.length) && selectedCount === loadedIds.length;
+      selectAll.indeterminate = selectedCount > 0 && selectedCount < loadedIds.length;
+      selectAll.disabled = !loadedIds.length;
+      $('#history-selection-count').textContent = `${selectedCount.toLocaleString()} selected`;
+      $('#history-clear-selection').disabled = !selectedCount || deleteState.busy;
+      $('#history-delete-selected').disabled = !selectedCount || deleteState.busy;
+      $('#history-delete-selected').textContent = selectedCount ? `Delete ${selectedCount.toLocaleString()} selected` : 'Delete selected';
       $('#history-rows').innerHTML = runs.map(historyRunRow).join('');
       $('#history-table').hidden = !runs.length;
       $('#history-empty').hidden = Boolean(runs.length);
@@ -4617,7 +4787,7 @@
         if (!append) {
           historyState.filters = historyFiltersFromControls();
           historyState.runs = []; historyState.cursor = null; historyState.hasMore = false;
-          historyState.expanded.clear(); historyState.scanned = 0; historyState.candidateCount = 0;
+          historyState.expanded.clear(); historyState.selected.clear(); historyState.scanned = 0; historyState.candidateCount = 0;
         }
         if (!historyState.filters) historyState.filters = historyFiltersFromControls();
       } catch (error) {
@@ -4670,7 +4840,7 @@
       ['#history-driver', '#history-car', '#history-track', '#history-from', '#history-to'].forEach(selector => { $(selector).value = '' });
       $('#history-type').value = 'all'; $('#history-validity').value = 'all';
       historyState.runs = []; historyState.cursor = null; historyState.hasMore = false; historyState.searched = false;
-      historyState.filters = null; historyState.scanned = 0; historyState.candidateCount = 0; historyState.expanded.clear();
+      historyState.filters = null; historyState.scanned = 0; historyState.candidateCount = 0; historyState.expanded.clear(); historyState.selected.clear();
       setHistoryMessage(''); renderHistory();
     }
 
@@ -4692,22 +4862,40 @@
       return fields;
     }
 
-    function openDeleteModal(run, trigger) {
+    function renderDeleteSummary(runs) {
+      const summary = $('#delete-run-summary'); summary.replaceChildren();
+      runs.forEach((run, index) => {
+        const card = document.createElement('section'); card.className = 'delete-run-card';
+        const heading = document.createElement('h3'); heading.className = 'delete-run-card-title';
+        heading.textContent = `${index + 1}. ${driverName(run)} · ${runLabel(run)} · ${formatDuration(run.elapsed_time_s)}`;
+        const fields = document.createElement('dl'); fields.className = 'delete-run-summary';
+        deleteSummaryFields(run).forEach(([label, value]) => {
+          const term = document.createElement('dt'); term.textContent = label;
+          const description = document.createElement('dd'); description.textContent = text(value);
+          fields.append(term, description);
+        });
+        card.append(heading, fields); summary.append(card);
+      });
+    }
+
+    function openDeleteModal(runs, trigger) {
       if (!adminDeletionEnabled()) {
         setHistoryMessage('Sign in as the verified Discord administrator before deleting a run.', 'error');
         adminAuthLoad();
         return;
       }
-      deleteState.run = run; deleteState.trigger = trigger || null; deleteState.busy = false;
-      const summary = $('#delete-run-summary'); summary.replaceChildren();
-      deleteSummaryFields(run).forEach(([label, value]) => {
-        const term = document.createElement('dt'); term.textContent = label;
-        const description = document.createElement('dd'); description.textContent = text(value);
-        summary.append(term, description);
-      });
+      const selected = (Array.isArray(runs) ? runs : [runs]).filter(Boolean);
+      if (!selected.length) return;
+      deleteState.runs = selected; deleteState.trigger = trigger || null; deleteState.busy = false;
+      const count = selected.length;
+      $('#delete-modal-title').textContent = count === 1 ? 'Permanently delete this run?' : `Permanently delete ${count.toLocaleString()} selected runs?`;
+      $('#delete-modal-warning').textContent = count === 1
+        ? 'Confirm the exact run below. This permanently removes the run, its graph, Discord delivery state, and every related index reference. This action cannot be undone.'
+        : `Confirm every exact run below. All ${count.toLocaleString()} selected records, their graphs, Discord delivery state, and every related index reference will be permanently removed. Successful deletions cannot be undone even if another selected run fails.`;
+      renderDeleteSummary(selected);
       $('#delete-modal-error').hidden = true; $('#delete-modal-error').textContent = '';
       $('#delete-confirm').disabled = false; $('#delete-cancel').disabled = false; $('#delete-modal-close').disabled = false;
-      $('#delete-confirm').textContent = 'Permanently Delete Run';
+      $('#delete-confirm').textContent = count === 1 ? 'Permanently Delete Run' : `Permanently Delete ${count.toLocaleString()} Runs`;
       $('#delete-modal').hidden = false; document.body.style.overflow = 'hidden';
       requestAnimationFrame(() => $('#delete-cancel').focus());
     }
@@ -4716,26 +4904,71 @@
       if (deleteState.busy || $('#delete-modal').hidden) return;
       $('#delete-modal').hidden = true; document.body.style.overflow = '';
       const trigger = deleteState.trigger?.isConnected ? deleteState.trigger : null;
-      deleteState.run = null; deleteState.trigger = null;
+      deleteState.runs = []; deleteState.trigger = null;
       if (restoreFocus && trigger) trigger.focus();
     }
 
-    function removeDeletedRunLocally(id) {
-      state.runs = state.runs.filter(run => runId(run) !== id);
-      state.knownIds.delete(id); state.newIds.delete(id); state.detailsLoaded.delete(id); state.detailCache.delete(id);
-      historyState.runs = historyState.runs.filter(run => runId(run) !== id);
-      historyState.expanded.delete(id); historyState.detailsLoaded.delete(id); historyState.detailCache.delete(id);
-      historyState.candidateCount = Math.max(0, historyState.candidateCount - 1);
-      pbState.entries = pbState.entries.filter(entry => runId(entry.run) !== id);
-      pbState.expanded.delete(id); pbState.detailsLoaded.delete(id); pbState.detailCache.delete(id);
-      leaderboardState.entries = leaderboardState.entries.filter(entry => runId(entry.run) !== id);
-      leaderboardState.expanded.delete(id); leaderboardState.detailsLoaded.delete(id); leaderboardState.detailCache.delete(id);
+    function removeDeletedRunsLocally(ids) {
+      const removed = new Set(ids);
+      state.runs = state.runs.filter(run => !removed.has(runId(run)));
+      historyState.runs = historyState.runs.filter(run => !removed.has(runId(run)));
+      pbState.entries = pbState.entries.filter(entry => !removed.has(runId(entry.run)));
+      leaderboardState.entries = leaderboardState.entries.filter(entry => !removed.has(runId(entry.run)));
+      removed.forEach(id => {
+        state.knownIds.delete(id); state.newIds.delete(id); state.detailsLoaded.delete(id); state.detailCache.delete(id);
+        historyState.expanded.delete(id); historyState.selected.delete(id); historyState.detailsLoaded.delete(id); historyState.detailCache.delete(id);
+        pbState.expanded.delete(id); pbState.detailsLoaded.delete(id); pbState.detailCache.delete(id);
+        leaderboardState.expanded.delete(id); leaderboardState.detailsLoaded.delete(id); leaderboardState.detailCache.delete(id);
+      });
+      historyState.candidateCount = Math.max(0, historyState.candidateCount - removed.size);
       render(); renderHistory(); renderPersonalBests(); renderLeaderboard();
     }
 
-    async function permanentlyDeleteSelectedRun() {
-      const run = deleteState.run; const id = run && runId(run);
-      if (deleteState.busy || !id) return;
+    async function requestSingleRunDeletion(id) {
+      try {
+        const response = await fetch(apiUrl(CONFIG.deleteRunPath(id)), {
+          method: 'DELETE', credentials: 'include', cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-CSRF-Token': adminAuthState.csrfToken }
+        });
+        const payload = await response.json().catch(() => null);
+        if (response.status === 404) return { run_id: id, status: 'not_found', error: payload?.error || 'Run not found or already deleted.' };
+        if (!response.ok || !payload?.success || payload?.permanently_deleted !== true) throw new Error(payload?.error || `Permanent deletion returned HTTP ${response.status}.`);
+        return { run_id: id, status: 'deleted' };
+      } catch (error) {
+        return { run_id: id, status: 'failed', error: error instanceof Error ? error.message : 'The run could not be permanently deleted.' };
+      }
+    }
+
+    async function requestBulkRunDeletion(ids) {
+      const results = [];
+      for (let offset = 0; offset < ids.length; offset += CONFIG.bulkDeleteChunkSize) {
+        const chunk = ids.slice(offset, offset + CONFIG.bulkDeleteChunkSize);
+        try {
+          const response = await fetch(apiUrl(CONFIG.bulkDeleteRunsPath), {
+            method: 'POST', credentials: 'include', cache: 'no-store',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': adminAuthState.csrfToken },
+            body: JSON.stringify({ run_ids: chunk })
+          });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok && response.status !== 207) throw new Error(payload?.error || `Bulk deletion returned HTTP ${response.status}.`);
+          const returned = Array.isArray(payload?.results) ? payload.results : [];
+          const byId = new Map(returned.map(item => [String(item?.run_id || ''), item]));
+          chunk.forEach(id => results.push(byId.get(id) || { run_id: id, status: 'failed', error: 'The server did not report a result for this run.' }));
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'The bulk deletion request failed.';
+          chunk.forEach(id => results.push({ run_id: id, status: 'failed', error: message }));
+          if (/session|required|csrf|origin/i.test(message)) {
+            ids.slice(offset + chunk.length).forEach(id => results.push({ run_id: id, status: 'failed', error: 'Administrator authorization must be refreshed before retrying.' }));
+            break;
+          }
+        }
+      }
+      return results;
+    }
+
+    async function permanentlyDeleteSelectedRuns() {
+      const runs = deleteState.runs.slice(); const ids = runs.map(runId).filter(Boolean);
+      if (deleteState.busy || !ids.length) return;
       if (!adminDeletionEnabled()) {
         $('#delete-modal-error').hidden = false;
         $('#delete-modal-error').textContent = 'Your administrator session is unavailable or expired. Close this dialog and sign in again.';
@@ -4743,35 +4976,38 @@
       }
       deleteState.busy = true;
       $('#delete-confirm').disabled = true; $('#delete-cancel').disabled = true; $('#delete-modal-close').disabled = true;
-      $('#delete-confirm').textContent = 'Deleting permanently…';
+      $('#delete-confirm').textContent = ids.length === 1 ? 'Deleting permanently…' : `Deleting ${ids.length.toLocaleString()} runs…`;
       $('#delete-modal-error').hidden = true; $('#delete-modal-error').textContent = '';
-      try {
-        const response = await fetch(apiUrl(CONFIG.deleteRunPath(id)), {
-          method: 'DELETE', credentials: 'include', cache: 'no-store',
-          headers: { Accept: 'application/json', 'X-CSRF-Token': adminAuthState.csrfToken }
-        });
-        const payload = await response.json().catch(() => null);
-        if (!response.ok || !payload?.success || payload?.permanently_deleted !== true) {
-          throw new Error(payload?.error || `Permanent deletion returned HTTP ${response.status}.`);
-        }
-        removeDeletedRunLocally(id);
-        deleteState.busy = false;
-        $('#delete-modal').hidden = true; document.body.style.overflow = '';
-        deleteState.run = null; deleteState.trigger = null;
+      const results = ids.length === 1 ? [await requestSingleRunDeletion(ids[0])] : await requestBulkRunDeletion(ids);
+      const deletedIds = results.filter(item => item.status === 'deleted').map(item => item.run_id);
+      const absentIds = results.filter(item => item.status === 'not_found').map(item => item.run_id);
+      const failed = results.filter(item => item.status !== 'deleted' && item.status !== 'not_found');
+      const resolvedIds = [...deletedIds, ...absentIds];
+      if (resolvedIds.length) removeDeletedRunsLocally(resolvedIds);
+      if (results.some(item => /session|required|csrf|origin/i.test(String(item.error || '')))) await adminAuthLoad();
+      if (resolvedIds.length) {
         const refreshes = [loadRuns({ manual: true })];
         if (historyState.searched) refreshes.push(loadHistory());
         if (pbState.searched) refreshes.push(loadPersonalBests());
         if (leaderboardState.searched) refreshes.push(loadLeaderboard());
         await Promise.allSettled(refreshes);
-        setHistoryMessage(`Run ${id} was permanently deleted. All run indexes and cached records were refreshed.`, 'info');
-        announce(`Run ${id} permanently deleted.`);
-      } catch (error) {
-        if (/session|required|csrf|origin/i.test(String(error?.message || ''))) await adminAuthLoad();
+      }
+      deleteState.busy = false;
+      if (!failed.length) {
+        $('#delete-modal').hidden = true; document.body.style.overflow = '';
+        deleteState.runs = []; deleteState.trigger = null;
+        const message = `${deletedIds.length.toLocaleString()} run${deletedIds.length === 1 ? '' : 's'} permanently deleted${absentIds.length ? `; ${absentIds.length.toLocaleString()} already absent` : ''}. Related indexes and cached records were refreshed.`;
+        setHistoryMessage(message, 'info'); announce(message);
+      } else {
+        const failedIds = new Set(failed.map(item => item.run_id));
+        deleteState.runs = runs.filter(run => failedIds.has(runId(run)));
+        historyState.selected = new Set(deleteState.runs.map(runId));
+        renderDeleteSummary(deleteState.runs); renderHistory();
         $('#delete-modal-error').hidden = false;
-        $('#delete-modal-error').textContent = error instanceof Error ? error.message : 'The run could not be permanently deleted.';
-        deleteState.busy = false;
+        $('#delete-modal-error').textContent = `${deletedIds.length.toLocaleString()} deleted, ${absentIds.length.toLocaleString()} already absent, ${failed.length.toLocaleString()} failed. Only the failed runs remain below and can be retried. ${failed.map(item => `${item.run_id}: ${item.error || 'Deletion failed.'}`).join(' ')}`;
         $('#delete-confirm').disabled = false; $('#delete-cancel').disabled = false; $('#delete-modal-close').disabled = false;
-        $('#delete-confirm').textContent = 'Permanently Delete Run';
+        $('#delete-confirm').textContent = failed.length === 1 ? 'Retry Failed Run' : `Retry ${failed.length.toLocaleString()} Failed Runs`;
+        announce(`${failed.length} selected run deletions failed.`);
       }
     }
 
@@ -4881,6 +5117,17 @@
     $('#history-search').addEventListener('click', () => loadHistory());
     $('#history-load-more').addEventListener('click', () => loadHistory({ append: true }));
     $('#history-clear').addEventListener('click', resetHistoryExplorer);
+    $('#history-select-all').addEventListener('change', event => {
+      if (!adminDeletionEnabled()) return;
+      historyState.selected.clear();
+      if (event.target.checked) historyState.runs.forEach((run, index) => historyState.selected.add(runId(run, index)));
+      renderHistory();
+    });
+    $('#history-clear-selection').addEventListener('click', () => { historyState.selected.clear(); renderHistory() });
+    $('#history-delete-selected').addEventListener('click', event => {
+      const selectedRuns = historyState.runs.filter((run, index) => historyState.selected.has(runId(run, index)));
+      openDeleteModal(selectedRuns, event.currentTarget);
+    });
     $('#history-filter-grid').addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.target.closest('button')) { event.preventDefault(); loadHistory() }
     });
@@ -4889,7 +5136,14 @@
       if (deleteButton) {
         const id = deleteButton.dataset.deleteRun;
         const run = historyState.runs.find((candidate, index) => runId(candidate, index) === id);
-        if (run) openDeleteModal(run, deleteButton);
+        if (run) openDeleteModal([run], deleteButton);
+        return;
+      }
+      const selection = event.target.closest('[data-select-run]');
+      if (selection) {
+        const id = selection.dataset.selectRun;
+        if (selection.checked) historyState.selected.add(id); else historyState.selected.delete(id);
+        renderHistory();
         return;
       }
       const copyButton = event.target.closest('[data-copy-run]');
@@ -4905,7 +5159,7 @@
     });
     $('#delete-modal-close').addEventListener('click', () => closeDeleteModal());
     $('#delete-cancel').addEventListener('click', () => closeDeleteModal());
-    $('#delete-confirm').addEventListener('click', permanentlyDeleteSelectedRun);
+    $('#delete-confirm').addEventListener('click', permanentlyDeleteSelectedRuns);
     $('#delete-modal').addEventListener('click', event => { if (event.target === $('#delete-modal')) closeDeleteModal() });
 
 
@@ -4947,8 +5201,8 @@
       switchDashboardView(tabs[nextIndex].dataset.dashboardTab, { focusTab: true });
     });
 
-    // Service Control Center owns the administrator session used by Stage B.
-    // The backend still re-authorizes every individual deletion request.
+    // Service Control Center owns the administrator session used for deletion.
+    // The backend still re-authorizes every individual and bulk deletion request.
     const serviceState = { health: null, config: null, history: [], healthAt: 0, configAt: 0, historyAt: 0, healthLatency: null, configLatency: null, historyLatency: null, healthError: '', configError: '', historyError: '', category: 'network', busy: false };
     const adminAuthState = { session: null, error: '', busy: false, csrfToken: '', popup: null, pollTimer: null, pollStartedAt: 0 };
     function adminAuthRender() {
@@ -4972,7 +5226,7 @@
         const name = user.display_name || user.username || 'Discord administrator';
         const expiry = adminAuthState.session.expires_at ? new Date(adminAuthState.session.expires_at).toLocaleString() : 'the configured session timeout';
         detail.textContent = adminAuthState.session.deletion_enabled
-          ? `Signed in as ${name}. Session expires ${expiry}. Permanent run deletion is enabled in History.`
+          ? `Signed in as ${name}. Session expires ${expiry}. Individual and bulk permanent deletion are enabled in History.`
           : `Signed in as ${name}. Session expires ${expiry}. Permanent deletion is not enabled by the server.`;
       } else {
         dot.classList.add('warn'); label.textContent = 'Not signed in';
