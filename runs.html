@@ -1314,12 +1314,113 @@
       color: var(--amber)
     }
 
+    .admin-auth-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(240px, .75fr);
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid rgba(79, 223, 255, .24);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .018)
+    }
+
+    .admin-auth-copy h3 {
+      margin: 0 0 8px;
+      color: var(--cyan);
+      font-size: 12px;
+      letter-spacing: .07em;
+      text-transform: uppercase
+    }
+
+    .admin-auth-copy p {
+      margin: 0;
+      color: #9fb0ba;
+      font-size: 11px;
+      line-height: 1.6
+    }
+
+    .admin-auth-state {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 9px;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(0, 0, 0, .15)
+    }
+
+    .admin-auth-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #dce5ea;
+      font-size: 12px;
+      font-weight: 800
+    }
+
+    .admin-auth-detail {
+      min-height: 18px;
+      color: #93a4ae;
+      font-size: 10px;
+      line-height: 1.5;
+      overflow-wrap: anywhere
+    }
+
+    .admin-auth-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px
+    }
+
+    .admin-auth-button {
+      padding: 8px 12px;
+      border: 1px solid rgba(79, 223, 255, .52);
+      border-radius: 4px;
+      color: var(--cyan);
+      background: rgba(79, 223, 255, .08);
+      font-size: 11px;
+      font-weight: 850;
+      cursor: pointer
+    }
+
+    .admin-auth-button.secondary {
+      color: #c7d1d7;
+      border-color: rgba(255, 255, 255, .18);
+      background: rgba(255, 255, 255, .035)
+    }
+
+    .admin-auth-button:disabled {
+      opacity: .55;
+      cursor: wait
+    }
+
+    .admin-auth-button:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px
+    }
+
+    .admin-stage-note {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-left: 3px solid var(--amber);
+      color: #aebbc3;
+      background: rgba(255, 200, 87, .055);
+      font-size: 10px;
+      line-height: 1.55
+    }
+
     @media(max-width:900px) {
       .service-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr))
       }
 
       .version-layout {
+        grid-template-columns: 1fr
+      }
+
+      .admin-auth-card {
         grid-template-columns: 1fr
       }
     }
@@ -2989,7 +3090,8 @@
           data-dashboard-tab="analytics" id="tab-analytics" role="tab" tabindex="-1" type="button">📊 <span
             class="nav-label-full">Analytics</span><span class="nav-label-compact">Stats</span></button>
         <button aria-controls="view-bests" aria-selected="false" class="dashboard-tab" data-dashboard-tab="bests"
-          id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Records</span><span class="nav-label-compact">Records</span></button>
+          id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Records</span><span
+            class="nav-label-compact">Records</span></button>
         <button aria-controls="view-history" aria-selected="false" class="dashboard-tab" data-dashboard-tab="history"
           id="tab-history" role="tab" tabindex="-1" type="button">🔎 <span class="nav-label-full">History</span><span
             class="nav-label-compact">History</span></button>
@@ -3013,7 +3115,9 @@
             aria-controls="service-config-view" aria-selected="false" class="service-tab" data-service-tab="config"
             id="service-config-tab" role="tab" type="button">Service Configuration</button><button
             aria-controls="service-versions-view" aria-selected="false" class="service-tab" data-service-tab="versions"
-            id="service-versions-tab" role="tab" type="button">Client Versions</button><button class="service-refresh"
+            id="service-versions-tab" role="tab" type="button">Client Versions</button><button
+            aria-controls="service-admin-view" aria-selected="false" class="service-tab" data-service-tab="admin"
+            id="service-admin-tab" role="tab" type="button">Administration</button><button class="service-refresh"
             id="service-refresh" type="button">Refresh status</button></div>
         <div class="service-content">
           <div aria-labelledby="service-health-tab" class="service-view" id="service-health-view" role="tabpanel">
@@ -3047,6 +3151,29 @@
               </section>
             </div>
             <div class="service-foot" id="service-versions-foot"></div>
+          </div>
+          <div aria-labelledby="service-admin-tab" class="service-view" hidden="" id="service-admin-view"
+            role="tabpanel">
+            <div class="admin-auth-card">
+              <div class="admin-auth-copy">
+                <h3>Discord administrator authentication</h3>
+                <p>Sign in with Discord to verify the configured MyDragyPro administrator identity. Authentication is
+                  performed by the Render backend; Discord credentials and OAuth tokens are never stored in this page.
+                </p>
+                <div class="admin-stage-note"><strong>Stage A only:</strong> authentication and administrator status are
+                  available. Record deletion is not implemented or enabled.</div>
+              </div>
+              <div aria-live="polite" class="admin-auth-state">
+                <div class="admin-auth-line" id="admin-auth-line"><i class="service-dot"></i><span>Checking sign-in
+                    status…</span></div>
+                <div class="admin-auth-detail" id="admin-auth-detail">Contacting the secure administrator session
+                  endpoint.</div>
+                <div class="admin-auth-actions"><button class="admin-auth-button" hidden="" id="admin-sign-in"
+                    type="button">Sign in with Discord</button><button class="admin-auth-button secondary" hidden=""
+                    id="admin-sign-out" type="button">Sign out</button><button class="admin-auth-button secondary"
+                    id="admin-auth-refresh" type="button">Refresh status</button></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -3277,74 +3404,143 @@
         <div class="view-heading-copy">
           <p class="view-eyebrow">All-history records</p>
           <h2 class="view-title">🏆 Records</h2>
-          <p class="view-subtitle">Compare ranked performances, Driver PBs, and Global PBs across all eligible recorded history.</p>
+          <p class="view-subtitle">Compare ranked performances, Driver PBs, and Global PBs across all eligible recorded
+            history.</p>
         </div>
         <span class="view-chip">Eligible runs only</span>
       </header>
       <div aria-label="Records views" class="records-tabs" id="records-tabs" role="tablist">
-        <button aria-controls="records-leaderboard" aria-selected="true" class="records-tab active" data-records-tab="leaderboard" id="records-tab-leaderboard" role="tab" type="button">🥇 Leaderboards</button>
-        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="driver" id="records-tab-driver" role="tab" tabindex="-1" type="button">🏆 Driver PBs</button>
-        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="global" id="records-tab-global" role="tab" tabindex="-1" type="button">🌍 Global PBs</button>
+        <button aria-controls="records-leaderboard" aria-selected="true" class="records-tab active"
+          data-records-tab="leaderboard" id="records-tab-leaderboard" role="tab" type="button">🥇 Leaderboards</button>
+        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="driver"
+          id="records-tab-driver" role="tab" tabindex="-1" type="button">🏆 Driver PBs</button>
+        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="global"
+          id="records-tab-global" role="tab" tabindex="-1" type="button">🌍 Global PBs</button>
       </div>
 
-      <section aria-labelledby="records-tab-leaderboard" class="panel pb-panel records-panel" id="records-leaderboard" role="tabpanel">
+      <section aria-labelledby="records-tab-leaderboard" class="panel pb-panel records-panel" id="records-leaderboard"
+        role="tabpanel">
         <div class="records-panel-heading">
-          <div><strong>Track Leaderboards</strong><span>One best eligible run per driver, calculated after filters are applied. Only valid, integrity-verified online runs qualify. Offline runs remain available in History.</span></div>
+          <div><strong>Track Leaderboards</strong><span>One best eligible run per driver, calculated after filters are
+              applied. Only valid, integrity-verified online runs qualify. Offline runs remain available in
+              History.</span></div>
           <span class="pb-eligible">All eligible history</span>
         </div>
         <div class="leaderboard-filter-grid" id="leaderboard-filter-grid">
-          <div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off" id="leaderboard-track" placeholder="All tracks" type="search" /></div>
+          <div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off"
+              id="leaderboard-track" placeholder="All tracks" type="search" /></div>
           <div class="field"><label for="leaderboard-type">Run type</label><select id="leaderboard-type">
-              <option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
+              <option value="60-130">60–130</option>
+              <option value="100-150">100–150</option>
+              <option value="100-200">100–200</option>
+              <option value="200-250">200–250</option>
+              <option value="1320">1/4 Mile</option>
+              <option value="2640">1/2 Mile</option>
+              <option value="teleport">Teleport</option>
             </select></div>
-          <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off" id="leaderboard-car" placeholder="All cars" type="search" /></div>
-          <div class="field"><label for="leaderboard-route">Teleport route</label><input autocomplete="off" disabled id="leaderboard-route" placeholder="Select Teleport to filter a route" type="search" /></div>
+          <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off"
+              id="leaderboard-car" placeholder="All cars" type="search" /></div>
+          <div class="field"><label for="leaderboard-route">Teleport route</label><input autocomplete="off" disabled
+              id="leaderboard-route" placeholder="Select Teleport to filter a route" type="search" /></div>
           <div class="field"><label for="leaderboard-sort">Sort</label><select id="leaderboard-sort">
-              <option value="fastest">Fastest first</option><option value="latest">Latest run</option><option value="slowest">Slowest first</option><option value="driver">Driver name</option>
+              <option value="fastest">Fastest first</option>
+              <option value="latest">Latest run</option>
+              <option value="slowest">Slowest first</option>
+              <option value="driver">Driver name</option>
             </select></div>
           <div class="field"><label for="leaderboard-limit">Results</label><select id="leaderboard-limit">
-              <option value="10">Top 10</option><option value="25">Top 25</option><option value="50">Top 50</option>
+              <option value="10">Top 10</option>
+              <option value="25">Top 25</option>
+              <option value="50">Top 50</option>
             </select></div>
-          <div class="pb-filter-actions records-filter-actions"><button class="action" id="leaderboard-clear" type="button">Clear</button><button class="action primary" id="leaderboard-search" type="button">Show records</button></div>
+          <div class="pb-filter-actions records-filter-actions"><button class="action" id="leaderboard-clear"
+              type="button">Clear</button><button class="action primary" id="leaderboard-search" type="button">Show
+              records</button></div>
         </div>
-        <div class="records-route-help" hidden id="leaderboard-route-help">Teleport leaderboards require one specific route. Enter its route name or start/end point so unrelated routes are never compared.</div>
+        <div class="records-route-help" hidden id="leaderboard-route-help">Teleport leaderboards require one specific
+          route. Enter its route name or start/end point so unrelated routes are never compared.</div>
         <div class="message info" hidden="" id="leaderboard-message"></div>
         <div class="table-wrap pb-table-wrap">
           <table hidden="" id="leaderboard-table">
-            <thead><tr><th aria-label="Expand run details"></th><th>Rank</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
+            <thead>
+              <tr>
+                <th aria-label="Expand run details"></th>
+                <th>Rank</th>
+                <th>Driver</th>
+                <th class="hide-small">Car</th>
+                <th class="hide-medium">Track</th>
+                <th class="num">Best time</th>
+                <th>Eligibility</th>
+                <th class="hide-phone">Date</th>
+              </tr>
+            </thead>
             <tbody id="leaderboard-rows"></tbody>
           </table>
-          <div class="empty" id="leaderboard-empty"><div><strong id="leaderboard-empty-title">Build a leaderboard.</strong><span id="leaderboard-empty-copy">Choose a run type, optionally filter by track or car, then show records.</span></div></div>
+          <div class="empty" id="leaderboard-empty">
+            <div><strong id="leaderboard-empty-title">Build a leaderboard.</strong><span
+                id="leaderboard-empty-copy">Choose a run type, optionally filter by track or car, then show
+                records.</span></div>
+          </div>
         </div>
-        <footer class="footer"><span id="leaderboard-result-count">No leaderboard started</span><span id="leaderboard-scan-status">One best eligible run per driver · all history</span></footer>
+        <footer class="footer"><span id="leaderboard-result-count">No leaderboard started</span><span
+            id="leaderboard-scan-status">One best eligible run per driver · all history</span></footer>
       </section>
 
-      <section aria-labelledby="records-tab-driver" class="panel pb-panel records-panel" hidden id="records-pbs" role="tabpanel">
+      <section aria-labelledby="records-tab-driver" class="panel pb-panel records-panel" hidden id="records-pbs"
+        role="tabpanel">
         <div class="records-panel-heading">
-          <div><strong id="pb-panel-title">Driver Personal Bests</strong><span id="pb-panel-copy">Find a driver's fastest eligible performance in each matching category.</span></div>
+          <div><strong id="pb-panel-title">Driver Personal Bests</strong><span id="pb-panel-copy">Find a driver's
+              fastest eligible performance in each matching category.</span></div>
           <span class="pb-eligible">All eligible history</span>
         </div>
         <div id="pb-body">
           <input id="pb-scope" type="hidden" value="driver" />
           <div class="pb-filter-grid" id="pb-filter-grid">
-            <div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver" placeholder="Required for Driver PBs" type="search" /></div>
-            <div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car" placeholder="All cars" type="search" /></div>
-            <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track" placeholder="All tracks" type="search" /></div>
+            <div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver"
+                placeholder="Required for Driver PBs" type="search" /></div>
+            <div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car"
+                placeholder="All cars" type="search" /></div>
+            <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track"
+                placeholder="All tracks" type="search" /></div>
             <div class="field"><label for="pb-type">Run type</label><select id="pb-type">
-                <option value="all">All run types</option><option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
+                <option value="all">All run types</option>
+                <option value="60-130">60–130</option>
+                <option value="100-150">100–150</option>
+                <option value="100-200">100–200</option>
+                <option value="200-250">200–250</option>
+                <option value="1320">1/4 Mile</option>
+                <option value="2640">1/2 Mile</option>
+                <option value="teleport">Teleport</option>
               </select></div>
-            <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off" id="pb-route" placeholder="All Teleport routes" type="search" /></div>
-            <div class="pb-filter-actions"><button class="action" id="pb-clear" type="button">Clear</button><button class="action primary" id="pb-search" type="button">Calculate PBs</button></div>
+            <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off"
+                id="pb-route" placeholder="All Teleport routes" type="search" /></div>
+            <div class="pb-filter-actions"><button class="action" id="pb-clear" type="button">Clear</button><button
+                class="action primary" id="pb-search" type="button">Calculate PBs</button></div>
           </div>
           <div class="message info" hidden="" id="pb-message"></div>
           <div class="table-wrap pb-table-wrap">
             <table hidden="" id="pb-table">
-              <thead><tr><th aria-label="Expand run details"></th><th>PB category</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
+              <thead>
+                <tr>
+                  <th aria-label="Expand run details"></th>
+                  <th>PB category</th>
+                  <th>Driver</th>
+                  <th class="hide-small">Car</th>
+                  <th class="hide-medium">Track</th>
+                  <th class="num">Best time</th>
+                  <th>Eligibility</th>
+                  <th class="hide-phone">Date</th>
+                </tr>
+              </thead>
               <tbody id="pb-rows"></tbody>
             </table>
-            <div class="empty" id="pb-empty"><div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a driver, then calculate against all eligible history.</span></div></div>
+            <div class="empty" id="pb-empty">
+              <div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a
+                  driver, then calculate against all eligible history.</span></div>
+            </div>
           </div>
-          <footer class="footer"><span id="pb-result-count">No Personal Best search started</span><span id="pb-scan-status">Uses the complete eligible leaderboard indexes</span></footer>
+          <footer class="footer"><span id="pb-result-count">No Personal Best search started</span><span
+              id="pb-scan-status">Uses the complete eligible leaderboard indexes</span></footer>
         </div>
       </section>
     </section>
@@ -4448,8 +4644,109 @@
       switchDashboardView(tabs[nextIndex].dataset.dashboardTab, { focusTab: true });
     });
 
-    // Service Control Center: read-only, independent of live run polling.
+    // Service Control Center is independent of live run polling. Stage A adds
+    // authentication status and sign-out only; it performs no run mutation.
     const serviceState = { health: null, config: null, history: [], healthAt: 0, configAt: 0, historyAt: 0, healthLatency: null, configLatency: null, historyLatency: null, healthError: '', configError: '', historyError: '', category: 'network', busy: false };
+    const adminAuthState = { session: null, error: '', busy: false, csrfToken: '', popup: null, pollTimer: null, pollStartedAt: 0 };
+    function adminAuthRender() {
+      const line = $('#admin-auth-line'), detail = $('#admin-auth-detail');
+      const signIn = $('#admin-sign-in'), signOut = $('#admin-sign-out'), refresh = $('#admin-auth-refresh');
+      line.replaceChildren();
+      const dot = document.createElement('i'); dot.className = 'service-dot';
+      const label = document.createElement('span');
+      if (adminAuthState.busy && !adminAuthState.session) {
+        label.textContent = 'Checking sign-in status…';
+        detail.textContent = 'Verifying the secure server-side administrator session.';
+      } else if (adminAuthState.session?.configured === false) {
+        dot.classList.add('bad'); label.textContent = 'Administrator authentication not configured';
+        detail.textContent = adminAuthState.session.error || 'Required server environment settings are missing.';
+      } else if (adminAuthState.error) {
+        dot.classList.add('bad'); label.textContent = 'Authentication status unavailable';
+        detail.textContent = adminAuthState.error;
+      } else if (adminAuthState.session?.authenticated && adminAuthState.session?.is_admin) {
+        dot.classList.add('ok'); label.textContent = 'Administrator verified';
+        const user = adminAuthState.session.discord_user || {};
+        const name = user.display_name || user.username || 'Discord administrator';
+        const expiry = adminAuthState.session.expires_at ? new Date(adminAuthState.session.expires_at).toLocaleString() : 'the configured session timeout';
+        detail.textContent = `Signed in as ${name}. Session expires ${expiry}. Deletion remains disabled in Stage A.`;
+      } else {
+        dot.classList.add('warn'); label.textContent = 'Not signed in';
+        detail.textContent = 'Sign in with the configured Discord administrator account to verify access.';
+      }
+      line.append(dot, label);
+      const authenticated = Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin);
+      signIn.hidden = authenticated || adminAuthState.session?.configured === false;
+      signOut.hidden = !authenticated;
+      signIn.disabled = adminAuthState.busy;
+      signOut.disabled = adminAuthState.busy;
+      refresh.disabled = adminAuthState.busy;
+    }
+    async function adminAuthLoad() {
+      if (adminAuthState.busy) return adminAuthState.session;
+      adminAuthState.busy = true; adminAuthState.error = ''; adminAuthRender();
+      try {
+        const response = await fetch(apiUrl('/admin/auth/session'), { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await response.json().catch(() => null);
+        if (!payload || typeof payload !== 'object') throw new Error(`Administrator session returned HTTP ${response.status}.`);
+        adminAuthState.session = payload;
+        adminAuthState.csrfToken = payload.authenticated && payload.is_admin ? String(payload.csrf_token || '') : '';
+        if (!response.ok) adminAuthState.error = payload.error || `Administrator session returned HTTP ${response.status}.`;
+      } catch (error) {
+        adminAuthState.error = error.message || 'Administrator session request failed.';
+      } finally {
+        adminAuthState.busy = false; adminAuthRender();
+      }
+      return adminAuthState.session;
+    }
+    function stopAdminAuthPolling() {
+      if (adminAuthState.pollTimer) clearInterval(adminAuthState.pollTimer);
+      adminAuthState.pollTimer = null; adminAuthState.pollStartedAt = 0;
+    }
+    function startAdminAuthPolling() {
+      stopAdminAuthPolling(); adminAuthState.pollStartedAt = Date.now();
+      adminAuthState.pollTimer = setInterval(async () => {
+        const expired = Date.now() - adminAuthState.pollStartedAt > 120000;
+        const popupClosed = adminAuthState.popup?.closed;
+        await adminAuthLoad();
+        if (adminAuthState.session?.authenticated || expired || popupClosed) stopAdminAuthPolling();
+      }, 1500);
+    }
+    function adminAuthSignIn() {
+      const width = 540, height = 760;
+      const left = Math.max(0, Math.round((screen.width - width) / 2));
+      const top = Math.max(0, Math.round((screen.height - height) / 2));
+      adminAuthState.popup = window.open(apiUrl('/admin/auth/login'), 'mydragypro-admin-auth', `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+      if (!adminAuthState.popup) {
+        adminAuthState.error = 'The sign-in window was blocked. Allow pop-ups for this site and try again.';
+        adminAuthRender(); return;
+      }
+      adminAuthState.error = ''; adminAuthRender(); startAdminAuthPolling(); adminAuthState.popup.focus();
+    }
+    async function adminAuthSignOut() {
+      if (adminAuthState.busy || !adminAuthState.csrfToken) return;
+      adminAuthState.busy = true; adminAuthState.error = ''; adminAuthRender();
+      try {
+        const response = await fetch(apiUrl('/admin/auth/logout'), { method: 'POST', credentials: 'include', headers: { Accept: 'application/json', 'X-CSRF-Token': adminAuthState.csrfToken }, cache: 'no-store' });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.success) throw new Error(payload?.error || `Sign-out returned HTTP ${response.status}.`);
+        adminAuthState.session = payload; adminAuthState.csrfToken = '';
+      } catch (error) {
+        adminAuthState.error = error.message || 'Administrator sign-out failed.';
+      } finally {
+        adminAuthState.busy = false; adminAuthRender();
+      }
+    }
+    window.addEventListener('message', event => {
+      let expectedOrigin = '';
+      try { expectedOrigin = new URL(apiUrl('/')).origin } catch { return }
+      if (event.origin === expectedOrigin && event.data?.type === 'mydragypro-admin-auth-complete') {
+        adminAuthLoad(); stopAdminAuthPolling();
+      }
+    });
+    $('#admin-sign-in').addEventListener('click', adminAuthSignIn);
+    $('#admin-sign-out').addEventListener('click', adminAuthSignOut);
+    $('#admin-auth-refresh').addEventListener('click', adminAuthLoad);
+    adminAuthRender();
     const serviceFields = [['Service', 'service'], ['Render', 'render'], ['Upstash', 'upstash'], ['Run storage', 'run_storage'], ['Discord delivery', 'run_discord_mode'], ['Online presence', 'online_enabled'], ['Beat My Time', 'beat_my_time'], ['Touge synchronized start', 'touge_synchronized_start'], ['Maintenance', 'maintenance'], ['Presence TTL', 'presence_ttl_seconds'], ['Heartbeat', 'heartbeat_seconds'], ['Challenge TTL', 'challenge_ttl_seconds'], ['Run schema', 'run_schema_version'], ['Graph retention', 'run_graph_ttl_seconds'], ['Pending run retention', 'run_pending_retention_days'], ['Configuration source', 'config_source']];
     function serviceDisplay(value, key = '') {
       if (value === undefined || value === null) return '—';
@@ -4514,7 +4811,7 @@
     async function serviceLoadHealth() { try { const { payload, latency } = await serviceFetch('/health'); serviceState.health = payload; serviceState.healthAt = Date.now(); serviceState.healthLatency = latency; serviceState.healthError = '' } catch (error) { serviceState.healthError = error.message || 'Request failed' } serviceRenderHealth() }
     async function serviceLoadConfig() { try { const { payload, latency } = await serviceFetch('/config'); if (!payload.config || typeof payload.config !== 'object') throw new Error('Configuration missing'); serviceState.config = payload; serviceState.configAt = Date.now(); serviceState.configLatency = latency; serviceState.configError = '' } catch (error) { serviceState.configError = error.message || 'Request failed' } serviceRenderConfig(); serviceRenderVersions() }
     async function serviceLoadHistory() { try { const { history, latency } = await serviceFetchHistory(); serviceState.history = history; serviceState.historyAt = Date.now(); serviceState.historyLatency = latency; serviceState.historyError = '' } catch (error) { serviceState.historyError = error.message || 'Request failed' } serviceRenderVersions() }
-    async function serviceRefresh() { if (serviceState.busy) return; serviceState.busy = true; $('#service-refresh').disabled = true; try { await Promise.all([serviceLoadHealth(), serviceLoadConfig(), serviceLoadHistory()]) } finally { serviceState.busy = false; $('#service-refresh').disabled = false } }
+    async function serviceRefresh() { if (serviceState.busy) return; serviceState.busy = true; $('#service-refresh').disabled = true; try { await Promise.all([serviceLoadHealth(), serviceLoadConfig(), serviceLoadHistory(), adminAuthLoad()]) } finally { serviceState.busy = false; $('#service-refresh').disabled = false } }
     function setServicePanel(open) {
       const panel = $('#service-center'), toggle = $('#service-toggle');
       panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
@@ -4524,7 +4821,7 @@
     }
     $('#service-toggle').addEventListener('click', () => setServicePanel($('#service-center').hidden));
     $('#service-close').addEventListener('click', () => { setServicePanel(false); $('#service-toggle').focus() });
-    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }) }));
+    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad() }));
     $('#service-categories').addEventListener('click', event => { const button = event.target.closest('[data-service-category]'); if (button) { serviceState.category = button.dataset.serviceCategory; serviceRenderConfig() } });
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
