@@ -2122,6 +2122,18 @@
       cursor: wait
     }
 
+    .history-delete-detail {
+      border: 1px solid rgba(255,92,112,.28);
+      border-radius: 6px;
+      padding: 12px;
+      background: rgba(255,92,112,.04);
+    }
+    .history-delete-detail p {
+      margin: 8px 0 0;
+      color: #aebbc3;
+      font-size: 11px;
+      line-height: 1.5;
+    }
     .delete-modal {
       position: fixed;
       inset: 0;
@@ -3766,7 +3778,6 @@
                   <th class="num hide-medium">Slope</th>
                   <th>Status</th>
                   <th class="hide-phone">Date</th>
-                  <th class="history-admin-column" hidden id="history-admin-heading">Admin</th>
                 </tr>
               </thead>
               <tbody id="history-rows"></tbody>
@@ -4182,7 +4193,7 @@
         const trap = numberOrNull(split.trap_mph); return `<tr><td>${esc(text(split.name, 'Split'))}</td><td class="num">${esc(formatDuration(split.time_s))}</td><td class="num">${trap === null ? '—' : `${trap.toFixed(1)} mph`}</td></tr>`;
       }).join('')}</tbody></table>`;
     }
-    function detailMarkup(run) {
+    function detailMarkup(run, historyAdmin = false) {
       const chart = displayChartUrl(graphUrl(run)); const teleport = run.teleport && typeof run.teleport === 'object' ? run.teleport : null;
       const validityReason = text(nested(run, 'validity.reason', run.validity_reason), '—');
       const route = routeName(run);
@@ -4202,6 +4213,7 @@
     </dl></section>
     <section class="detail-block"><h3>Splits</h3>${splitRows(run)}</section>
     ${chart ? `<section class="detail-block"><h3>Graph</h3><button class="graph-preview" type="button" data-graph-src="${esc(chart)}" data-graph-title="${esc(graphTitle)}" aria-haspopup="dialog" aria-controls="graph-modal"><img class="graph-preview-image" src="${esc(chart)}" alt="" loading="lazy"><span class="graph-preview-caption">Run graph preview</span></button></section>` : ''}
+  ${historyAdmin ? `<section class="detail-block history-delete-detail"><h3>Administration</h3><button class="history-delete-button" type="button" data-delete-run="${esc(runId(run))}" aria-label="Permanently delete ${esc(runLabel(run))} run by ${esc(driverName(run))}">Delete Run</button><p>This permanently removes the selected run. Confirmation is required.</p></section>` : ''}
   </div>`;
     }
     function runRow(run, index) {
@@ -4533,16 +4545,15 @@
 
     function historyRunRow(run, index) {
       const id = runId(run, index); const expanded = historyState.expanded.has(id); const admin = adminDeletionEnabled();
-      const adminCell = admin ? `<td class="mobile-card-admin"><button class="history-delete-button" type="button" data-delete-run="${esc(id)}" aria-label="Permanently delete ${esc(runLabel(run))} run by ${esc(driverName(run))}">Delete Run</button></td>` : '';
-      return `<tr class="run-row mobile-run-card${expanded ? ' is-expanded' : ''}${admin ? ' has-admin-actions' : ''}" data-run-id="${esc(id)}">
+      return `<tr class="run-row mobile-run-card${expanded ? ' is-expanded' : ''}" data-run-id="${esc(id)}">
     <td class="mobile-card-expand"><button class="expand-button" type="button" data-history-expand="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded ? 'Hide' : 'Show'} details for ${esc(driverName(run))}"><span class="expand-symbol" aria-hidden="true">${expanded ? '−' : '+'}</span><span class="expand-label">${expanded ? 'Hide Details' : 'View Details'}</span><span class="expand-chevron" aria-hidden="true">${expanded ? '▴' : '▾'}</span></button></td>
     <td class="driver mobile-card-driver" title="${esc(driverName(run))}"><span class="mobile-card-label">Driver</span>${esc(driverName(run))}${isPro(run) ? '<span class="badge pro">Pro</span>' : ''}</td>
     <td class="kind mobile-card-kind" title="${esc(runLabel(run))}"><span class="mobile-card-label">Run type</span>${esc(runLabel(run))}</td>
     <td class="hide-small mobile-card-car" title="${esc(carName(run))}"><span class="mobile-card-label">Car</span>${esc(carName(run))}</td>
     <td class="hide-medium mobile-card-track" title="${esc(trackName(run))}${trackConfiguration(run) ? ` · ${esc(trackConfiguration(run))}` : ''}"><span class="mobile-card-label">Track</span>${esc(trackName(run))}${trackConfiguration(run) ? ` <span class="mobile-card-track-detail">· ${esc(trackConfiguration(run))}</span>` : ''}</td>
     <td class="num time mobile-card-time"><span class="mobile-card-label">Elapsed time</span>${esc(formatDuration(run.elapsed_time_s))}</td><td class="num hide-medium ${slopeClass(run)}">${esc(formatSlope(run.slope_pct))}</td>
-    <td class="mobile-card-status"><span class="mobile-card-label">Validity</span>${validityBadge(run)}</td><td class="hide-phone mobile-card-date" title="${esc(formatFullDate(run))}"><span class="mobile-card-label">Date</span>${esc(formatDate(run))}</td>${adminCell}
-  </tr>${expanded ? `<tr class="detail-row"><td colspan="${admin ? 10 : 9}">${detailMarkup(run)}</td></tr>` : ''}`;
+    <td class="mobile-card-status"><span class="mobile-card-label">Validity</span>${validityBadge(run)}</td><td class="hide-phone mobile-card-date" title="${esc(formatFullDate(run))}"><span class="mobile-card-label">Date</span>${esc(formatDate(run))}</td>
+  </tr>${expanded ? `<tr class="detail-row"><td colspan="9">${detailMarkup(run, admin)}</td></tr>` : ''}`;
     }
 
     function setHistoryMessage(message, type = 'info') {
@@ -4575,7 +4586,6 @@
     function renderHistory() {
       const runs = historyState.runs;
       const admin = adminDeletionEnabled();
-      $('#history-admin-heading').hidden = !admin;
       $('#history-admin-chip').hidden = !admin;
       $('#history-rows').innerHTML = runs.map(historyRunRow).join('');
       $('#history-table').hidden = !runs.length;
