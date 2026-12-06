@@ -2050,7 +2050,7 @@ app.get("/login", (req, res) => {
 });
 function renderAuthPage({ success, title, message, provider = "Discord" }) {
     const accent = success ? "#55d68b" : "#ff5c70";
-    const icon = success ? "âœ“" : "!";
+    const icon = success ? "✓" : "!";
     const status = success ? `${provider} Connected` : "Connection Failed";
     return `<!DOCTYPE html>
 <html lang="en">
