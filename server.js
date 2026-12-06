@@ -39,6 +39,19 @@ app.use(['/health', '/config'], (req, res, next) => {
 const CLIENT_ID = process.env.CLIENT_ID;
 const CLIENT_SECRET = process.env.CLIENT_SECRET;
 const REDIRECT_URI = process.env.REDIRECT_URI;
+// Steam uses OpenID 2.0 and does not require a Steam Web API key. Keep its
+// callback separate from Discord OAuth while reusing this Render service.
+const STEAM_OPENID_URL = "https://steamcommunity.com/openid/login";
+const STEAM_REDIRECT_URI = String(
+    process.env.STEAM_REDIRECT_URI
+    || (() => {
+        try { return new URL("/steam/callback", REDIRECT_URI).toString(); }
+        catch { return "https://assetto-discord-auth.onrender.com/steam/callback"; }
+    })()
+).trim();
+const STEAM_AUTH_STATE_PREFIX = "mydragypro:steam-auth-state:";
+const STEAM_AUTH_STATE_TTL_SECONDS = Math.max(300, Math.min(900,
+    Number(process.env.STEAM_AUTH_STATE_TTL_SECONDS) || 600));
 const SPONSOR_REQUEST_WEBHOOK_URL =
     process.env.SPONSOR_REQUEST_WEBHOOK_URL;
 const UPSTASH_REDIS_REST_URL =
@@ -241,6 +254,13 @@ const authenticatedUsers = {};
 // Redis key namespace.
 const DISCORD_LINK_KEY_PREFIX =
     "mydragypro:oauth:";
+// Option B hybrid identity records are additive. Existing Discord-link keys
+// remain authoritative for entitlements and are migrated lazily into this
+// verified leaderboard identity graph.
+const IDENTITY_ACCOUNT_KEY_PREFIX = "mydragypro:identity:account:";
+const IDENTITY_AC_KEY_PREFIX = "mydragypro:identity:ac:";
+const IDENTITY_DISCORD_KEY_PREFIX = "mydragypro:identity:discord:";
+const IDENTITY_STEAM_KEY_PREFIX = "mydragypro:identity:steam:";
 const PRESENCE_KEY_PREFIX =
     "mydragypro:presence:";
 const PRESENCE_INDEX_KEY =
@@ -1540,6 +1560,12 @@ async function saveDiscordLink(
         linked_at: new Date().toISOString(),
         version: 1
     };
+    // Validate the hybrid link first. A pre-existing cross-account conflict is
+    // rejected before the legacy entitlement mapping can be overwritten.
+    await linkVerifiedExternalIdentity({
+        acGuid: normalizedGuid,
+        discordId: normalizedDiscordId
+    });
     // Upstash REST treats the POST body as the final
     // argument to the Redis SET command.
     const response = await axios.post(
@@ -1626,6 +1652,141 @@ async function getDiscordLink(acGuid) {
         linked_at: record.linked_at || null,
         source: "upstash"
     };
+}
+
+// =========================================================
+// Option B verified hybrid leaderboard identity
+// =========================================================
+function identityAccountKey(accountId) { return `${IDENTITY_ACCOUNT_KEY_PREFIX}${accountId}`; }
+function identityAcKey(acGuid) { return `${IDENTITY_AC_KEY_PREFIX}${acGuid}`; }
+function identityDiscordKey(discordId) { return `${IDENTITY_DISCORD_KEY_PREFIX}${discordId}`; }
+function identitySteamKey(steamId) { return `${IDENTITY_STEAM_KEY_PREFIX}${steamId}`; }
+function steamAuthStateKey(state) { return `${STEAM_AUTH_STATE_PREFIX}${state}`; }
+function cleanAccountId(value) {
+    const accountId = String(value || "").trim();
+    return /^acct_[a-f0-9]{32}$/.test(accountId) ? accountId : "";
+}
+function cleanSteamId(value) {
+    const steamId = String(value || "").trim();
+    return /^7656119\d{10}$/.test(steamId) ? steamId : "";
+}
+function derivedAccountId(provider, externalId) {
+    return `acct_${runDigest(`mydragypro:${provider}:${externalId}`).slice(0, 32)}`;
+}
+function boundedUnique(values, maximum = 64) {
+    return [...new Set((Array.isArray(values) ? values : []).map((value) => String(value || "").trim()).filter(Boolean))]
+        .slice(-maximum);
+}
+async function loadIdentityAccount(accountId) {
+    const normalized = cleanAccountId(accountId);
+    if (!normalized) return null;
+    return parseStoredJson(
+        await upstashCommand("GET", identityAccountKey(normalized)),
+        "hybrid identity account"
+    );
+}
+async function linkVerifiedExternalIdentity({ acGuid, discordId = "", steamId = "" }) {
+    const normalizedGuid = normalizeAcGuid(acGuid);
+    const normalizedDiscord = cleanText(discordId, 30);
+    const normalizedSteam = cleanSteamId(steamId);
+    if (!normalizedGuid) throw new Error("Cannot link an identity without an AC identity.");
+    if (normalizedDiscord && !/^\d{5,30}$/.test(normalizedDiscord)) {
+        throw new Error("Discord returned an invalid account identifier.");
+    }
+    if (steamId && !normalizedSteam) throw new Error("Steam returned an invalid SteamID64.");
+    if (!normalizedDiscord && !normalizedSteam) throw new Error("No verified external identity was supplied.");
+
+    const lookupCommands = [["GET", identityAcKey(normalizedGuid)]];
+    if (normalizedDiscord) lookupCommands.push(["GET", identityDiscordKey(normalizedDiscord)]);
+    if (normalizedSteam) lookupCommands.push(["GET", identitySteamKey(normalizedSteam)]);
+    const pointers = await upstashPipeline(lookupCommands);
+    const accountIds = boundedUnique(pointers.map(cleanAccountId));
+    if (accountIds.length > 1) {
+        // Never silently merge two pre-existing verified accounts. This protects
+        // historical rankings from an accidental or malicious cross-account join.
+        throw new Error("That account is already linked to a different verified MyDragyPro identity.");
+    }
+    const accountId = accountIds[0]
+        || derivedAccountId(normalizedDiscord ? "discord" : "steam", normalizedDiscord || normalizedSteam);
+    const existing = await loadIdentityAccount(accountId) || {};
+    const existingDiscordIds = boundedUnique(existing.discord_ids || []);
+    const existingSteamIds = boundedUnique(existing.steam_ids || []);
+    if (normalizedDiscord && existingDiscordIds.length && !existingDiscordIds.includes(normalizedDiscord)) {
+        throw new Error("This MyDragyPro identity already has a different Discord account linked.");
+    }
+    if (normalizedSteam && existingSteamIds.length && !existingSteamIds.includes(normalizedSteam)) {
+        throw new Error("This MyDragyPro identity already has a different Steam account linked.");
+    }
+    const now = new Date().toISOString();
+    const record = {
+        version: 1,
+        account_id: accountId,
+        ac_guids: boundedUnique([...(existing.ac_guids || []), normalizedGuid]),
+        discord_ids: boundedUnique([...existingDiscordIds, normalizedDiscord].filter(Boolean)),
+        steam_ids: boundedUnique([...existingSteamIds, normalizedSteam].filter(Boolean)),
+        created_at: existing.created_at || now,
+        updated_at: now
+    };
+    const commands = [
+        ["SET", identityAccountKey(accountId), JSON.stringify(record)],
+        ["SET", identityAcKey(normalizedGuid), accountId]
+    ];
+    for (const value of record.discord_ids) commands.push(["SET", identityDiscordKey(value), accountId]);
+    for (const value of record.steam_ids) commands.push(["SET", identitySteamKey(value), accountId]);
+    commands.push(["INCR", RUN_RECORD_CACHE_VERSION_KEY]);
+    await upstashPipeline(commands);
+    runRecordResponseCache.clear();
+    return record;
+}
+async function getHybridIdentity(acGuid, migrateLegacyDiscord = true) {
+    const normalizedGuid = normalizeAcGuid(acGuid);
+    if (!normalizedGuid) return null;
+    const pointer = cleanAccountId(await upstashCommand("GET", identityAcKey(normalizedGuid)));
+    if (pointer) {
+        const account = await loadIdentityAccount(pointer);
+        if (account) return account;
+    }
+    if (!migrateLegacyDiscord) return null;
+    const legacyDiscord = await getDiscordLink(normalizedGuid);
+    if (!legacyDiscord?.discord_id) return null;
+    return linkVerifiedExternalIdentity({
+        acGuid: normalizedGuid,
+        discordId: legacyDiscord.discord_id
+    });
+}
+function publicIdentityStatus(account) {
+    const discordIds = boundedUnique(account?.discord_ids || []);
+    const steamIds = boundedUnique(account?.steam_ids || []);
+    const accountId = cleanAccountId(account?.account_id);
+    return {
+        verified: Boolean(accountId),
+        discord_linked: discordIds.length > 0,
+        steam_linked: steamIds.length > 0,
+        leaderboard_key: accountId || null
+    };
+}
+async function resolveRunIdentity(req, res, next) {
+    const acGuid = normalizeAcGuid(req.body?.ac_guid || req.query?.ac_guid);
+    if (!acGuid) {
+        return res.status(400).json({ success: false, error: "Missing Assetto Corsa identity." });
+    }
+    try {
+        const account = await getHybridIdentity(acGuid, true);
+        req.mdpIdentity = {
+            acGuid,
+            accountId: cleanAccountId(account?.account_id),
+            discordId: boundedUnique(account?.discord_ids || [])[0] || "",
+            steamId: boundedUnique(account?.steam_ids || [])[0] || ""
+        };
+        return next();
+    } catch (error) {
+        console.error("[RUNS] Hybrid identity lookup unavailable:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            verification_unavailable: true,
+            error: "Identity verification is temporarily unavailable."
+        });
+    }
 }
 // =========================================================
 // Stage A dashboard administrator authentication
@@ -1887,10 +2048,10 @@ app.get("/login", (req, res) => {
         `&state=${encodeURIComponent(acGuid)}`;
     return res.redirect(url);
 });
-function renderAuthPage({ success, title, message }) {
+function renderAuthPage({ success, title, message, provider = "Discord" }) {
     const accent = success ? "#55d68b" : "#ff5c70";
     const icon = success ? "âœ“" : "!";
-    const status = success ? "Discord Connected" : "Connection Failed";
+    const status = success ? `${provider} Connected` : "Connection Failed";
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2027,7 +2188,7 @@ function renderAuthPage({ success, title, message }) {
  <p class="message">${message}</p>
  <button type="button" onclick="closeAuthWindow()">Close Window</button>
  <div class="close-note" id="closeNote">You can safely return to MyDragyPro.</div>
- <div class="footer">Secure authentication powered by Discord</div>
+ <div class="footer">Secure authentication powered by ${provider}</div>
  </main>
  <script>
  function closeAuthWindow() {
@@ -2191,6 +2352,114 @@ app.get("/check", async (req, res) => {
             verification_unavailable: true,
             error:
                 "Discord-link verification is temporarily unavailable."
+        });
+    }
+});
+
+// =========================================================
+// Steam OpenID account linking (leaderboards only)
+// =========================================================
+app.get("/steam/login", async (req, res) => {
+    const acGuid = normalizeAcGuid(req.query.ac_guid);
+    if (!acGuid) return res.status(400).send("Missing or invalid Assetto Corsa identity.");
+    try {
+        const state = randomUrlToken(32);
+        const returnTo = new URL(STEAM_REDIRECT_URI);
+        returnTo.searchParams.set("state", state);
+        const realm = `${returnTo.protocol}//${returnTo.host}/`;
+        await upstashCommand(
+            "SET",
+            steamAuthStateKey(state),
+            JSON.stringify({ version: 1, ac_guid: acGuid, created_at: nowUnixSeconds() }),
+            "EX",
+            STEAM_AUTH_STATE_TTL_SECONDS
+        );
+        const authorize = new URL(STEAM_OPENID_URL);
+        authorize.searchParams.set("openid.ns", "http://specs.openid.net/auth/2.0");
+        authorize.searchParams.set("openid.mode", "checkid_setup");
+        authorize.searchParams.set("openid.return_to", returnTo.toString());
+        authorize.searchParams.set("openid.realm", realm);
+        authorize.searchParams.set("openid.identity", "http://specs.openid.net/auth/2.0/identifier_select");
+        authorize.searchParams.set("openid.claimed_id", "http://specs.openid.net/auth/2.0/identifier_select");
+        return res.redirect(authorize.toString());
+    } catch (error) {
+        console.error("[STEAM AUTH] Login start failed:", error.response?.status || error.message);
+        return res.status(503).send("Steam linking is temporarily unavailable.");
+    }
+});
+
+app.get("/steam/callback", async (req, res) => {
+    try {
+        const state = cleanText(req.query.state, 120);
+        if (!/^[A-Za-z0-9_-]{40,100}$/.test(state)) throw new Error("Invalid or expired Steam authorization state.");
+        const [storedState] = await upstashPipeline([
+            ["GET", steamAuthStateKey(state)],
+            ["DEL", steamAuthStateKey(state)]
+        ]);
+        const authState = parseStoredJson(storedState, "Steam authorization state");
+        const acGuid = normalizeAcGuid(authState?.ac_guid);
+        if (!acGuid) throw new Error("Invalid or expired Steam authorization state.");
+
+        const mode = String(req.query["openid.mode"] || "");
+        const claimedId = String(req.query["openid.claimed_id"] || "");
+        const identity = String(req.query["openid.identity"] || "");
+        if (mode !== "id_res" || !claimedId || claimedId !== identity) {
+            throw new Error("Steam did not return a valid OpenID identity assertion.");
+        }
+        const steamMatch = claimedId.match(/^https?:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
+        const steamId = cleanSteamId(steamMatch?.[1]);
+        if (!steamId) throw new Error("Steam returned an invalid SteamID64.");
+
+        const verification = new URLSearchParams();
+        for (const [key, value] of Object.entries(req.query || {})) {
+            if (key.startsWith("openid.")) verification.set(key, String(value));
+        }
+        verification.set("openid.mode", "check_authentication");
+        const verified = await axios.post(STEAM_OPENID_URL, verification, {
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            timeout: 10000,
+            responseType: "text"
+        });
+        if (!/(^|\n)is_valid\s*:\s*true\s*(\n|$)/i.test(String(verified.data || ""))) {
+            throw new Error("Steam rejected the OpenID verification response.");
+        }
+        await linkVerifiedExternalIdentity({ acGuid, steamId });
+        console.log(`[STEAM AUTH] Verified Steam link stored for ac_guid=${JSON.stringify(acGuid)}.`);
+        return res.status(200).type("html").send(renderAuthPage({
+            success: true,
+            provider: "Steam",
+            title: "Steam Account Connected",
+            message: "Your Steam account has been verified for MyDragyPro Records. You can close this window and return to the app."
+        }));
+    } catch (error) {
+        console.error("[STEAM AUTH] Callback failed:", error.response?.status || error.message);
+        return res.status(400).type("html").send(renderAuthPage({
+            success: false,
+            provider: "Steam",
+            title: "Steam Connection Failed",
+            message: "We could not verify your Steam account. Close this window, return to MyDragyPro, and try again."
+        }));
+    }
+});
+
+app.get("/identity/check", async (req, res) => {
+    noStore(res);
+    const acGuid = normalizeAcGuid(req.query.ac_guid);
+    if (!acGuid) {
+        return res.status(400).json({ success: false, verified: false, discord_linked: false, steam_linked: false, error: "Missing Assetto Corsa identity." });
+    }
+    try {
+        const account = await getHybridIdentity(acGuid, true);
+        return res.json({ success: true, ...publicIdentityStatus(account) });
+    } catch (error) {
+        console.error("[IDENTITY] Status lookup failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            verified: false,
+            discord_linked: false,
+            steam_linked: false,
+            verification_unavailable: true,
+            error: "Identity verification is temporarily unavailable."
         });
     }
 });
@@ -3919,6 +4188,7 @@ function normalizeRunSubmission(body, identity) {
     const createdAtServer = nowUnixSeconds();
     const createdAtClient = Math.round(finiteRunNumber(source.created_at_client, "created_at_client", 1, 4102444800));
     const playerKey = runDigest(identity.acGuid);
+    const accountId = cleanAccountId(identity.accountId);
     const discordRequested = runBoolean(discord.requested);
     const record = {
         schema_version: RUN_SCHEMA_VERSION,
@@ -3926,7 +4196,18 @@ function normalizeRunSubmission(body, identity) {
         created_at_client: createdAtClient,
         created_at_server: createdAtServer,
         player_key: playerKey,
-        discord_id: identity.discordId,
+        // player_key remains the original per-AC-identity ownership/index key.
+        // leaderboard_key is present only for a backend-verified external account.
+        leaderboard_key: accountId,
+        discord_id: cleanText(identity.discordId, 30),
+        steam_id: cleanSteamId(identity.steamId),
+        identity: {
+            version: 1,
+            account_id: accountId,
+            verified: Boolean(accountId),
+            discord_linked: Boolean(identity.discordId),
+            steam_linked: Boolean(identity.steamId)
+        },
         driver: {
             display_name: cleanRunObjectText(driver.display_name, 100) || "Driver",
             country: cleanRunObjectText(driver.country, 12),
@@ -4260,6 +4541,16 @@ function runRecordElapsed(record) {
     return Number.isFinite(elapsed) && elapsed > 0 ? elapsed : Number.POSITIVE_INFINITY;
 }
 function runRecordDriverKey(record) {
+    const resolved = cleanAccountId(record?._resolved_identity_account);
+    if (resolved) return `account:${resolved}`;
+    const storedAccount = cleanAccountId(record?.identity?.account_id || record?.leaderboard_key);
+    if (storedAccount) return `account:${storedAccount}`;
+    const historicalDiscord = cleanText(record?.discord_id, 30);
+    if (/^\d{5,30}$/.test(historicalDiscord)) {
+        return `account:${derivedAccountId("discord", historicalDiscord)}`;
+    }
+    const historicalSteam = cleanSteamId(record?.steam_id);
+    if (historicalSteam) return `account:${derivedAccountId("steam", historicalSteam)}`;
     const playerKey = cleanRunObjectText(record?.player_key, 128);
     if (playerKey) return `player:${playerKey}`;
     return `name:${runRecordDriverName(record).toLocaleLowerCase()}`;
@@ -4354,6 +4645,47 @@ async function loadStoredRuns(runIds) {
     return (Array.isArray(rawRecords) ? rawRecords : [])
         .map((raw) => parseStoredJson(raw, "indexed run"));
 }
+async function hydrateRunRecordIdentities(records) {
+    const rows = (Array.isArray(records) ? records : []).filter(Boolean);
+    const lookups = [];
+    const lookupMeta = [];
+    const seen = new Set();
+    for (const record of rows) {
+        if (cleanAccountId(record?.identity?.account_id || record?.leaderboard_key)) continue;
+        const discordId = cleanText(record?.discord_id, 30);
+        const steamId = cleanSteamId(record?.steam_id);
+        const descriptor = /^\d{5,30}$/.test(discordId)
+            ? { kind: "discord", value: discordId, key: identityDiscordKey(discordId) }
+            : steamId
+                ? { kind: "steam", value: steamId, key: identitySteamKey(steamId) }
+                : null;
+        if (!descriptor || seen.has(descriptor.key)) continue;
+        seen.add(descriptor.key);
+        lookups.push(["GET", descriptor.key]);
+        lookupMeta.push(descriptor);
+    }
+    const resolvedByExternal = new Map();
+    if (lookups.length) {
+        const values = await upstashPipeline(lookups);
+        lookupMeta.forEach((item, index) => {
+            const accountId = cleanAccountId(values[index]);
+            if (accountId) resolvedByExternal.set(`${item.kind}:${item.value}`, accountId);
+        });
+    }
+    for (const record of rows) {
+        const stored = cleanAccountId(record?.identity?.account_id || record?.leaderboard_key);
+        if (stored) {
+            record._resolved_identity_account = stored;
+            continue;
+        }
+        const discordId = cleanText(record?.discord_id, 30);
+        const steamId = cleanSteamId(record?.steam_id);
+        const mapped = (/^\d{5,30}$/.test(discordId) && resolvedByExternal.get(`discord:${discordId}`))
+            || (steamId && resolvedByExternal.get(`steam:${steamId}`));
+        if (mapped) record._resolved_identity_account = mapped;
+    }
+    return rows;
+}
 async function scanEligibleRunRecords(runTypes, visit) {
     let scanned = 0;
     let eligibleConsidered = 0;
@@ -4364,6 +4696,7 @@ async function scanEligibleRunRecords(runTypes, visit) {
             const pageIds = Array.isArray(ids) ? ids.map(cleanRunId).filter(Boolean) : [];
             if (!pageIds.length) break;
             const records = await loadStoredRuns(pageIds);
+            await hydrateRunRecordIdentities(records);
             scanned += pageIds.length;
             for (const record of records) {
                 if (!record || record.leaderboard_eligible !== true || record.run_type !== runType || !Number.isFinite(runRecordElapsed(record))) continue;
@@ -4385,6 +4718,7 @@ async function scanStoredRunRecordsForType(runType, visit) {
         const pageIds = Array.isArray(ids) ? ids.map(cleanRunId).filter(Boolean) : [];
         if (!pageIds.length) break;
         const records = await loadStoredRuns(pageIds);
+        await hydrateRunRecordIdentities(records);
         scanned += pageIds.length;
         for (const record of records) {
             if (!record || record.run_type !== runType) continue;
@@ -4547,7 +4881,7 @@ app.post("/admin/runs/bulk-delete", requireRunStorage, requireAdminRunDeletion, 
     });
 });
 
-app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => {
+app.post("/runs", requireRunStorage, resolveRunIdentity, async (req, res) => {
     noStore(res);
     try {
         if (req.body?.developer_preview === true) return res.status(422).json({ success: false, error: "Developer preview runs are not stored." });
@@ -4593,7 +4927,7 @@ app.post("/runs", requireRunStorage, requireLinkedIdentity, async (req, res) => 
     }
 });
 
-app.put("/runs/:runId/graph", requireRunStorage, requireLinkedIdentity, async (req, res) => {
+app.put("/runs/:runId/graph", requireRunStorage, resolveRunIdentity, async (req, res) => {
     noStore(res);
     try {
         const runId = cleanRunId(req.params.runId);
@@ -4611,7 +4945,7 @@ app.put("/runs/:runId/graph", requireRunStorage, requireLinkedIdentity, async (r
     }
 });
 
-app.post("/runs/:runId/webhook-status", requireRunStorage, requireLinkedIdentity, async (req, res) => {
+app.post("/runs/:runId/webhook-status", requireRunStorage, resolveRunIdentity, async (req, res) => {
     noStore(res);
     try {
         const runId = cleanRunId(req.params.runId);
