@@ -2474,6 +2474,57 @@ app.get("/config", async (_req, res) => {
     });
 });
 
+// v3.0.71 feature permissions: separate from legacy /config to protect older clients.
+const FEATURE_POLICY_KEY = "mydragypro:config:feature-access:v1";
+const FEATURE_POLICY_CACHE_MS = 60 * 1000;
+let featurePolicyCache = { value: { schema: 1, features: {}, servers: {} }, at: 0 };
+const FEATURE_POLICY_IDS = new Set([
+  "controlCenterPro", "controlCenterPlus", "tireTemps", "miniMap", "runHistory",
+  "sessionTracker", "teleportManager", "gripDisplay", "dragySlips", "liveRunSlip",
+  "powertrain", "pedalsDisplay", "runCardSettings", "teleportManagerSettings",
+  "teleportSidebar", "controlCenterTireTemps", "tronMode", "startGuide"
+]);
+function validateFeaturePolicy(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.schema !== 1) throw new Error("Invalid feature policy schema");
+  const cleanFeatures = (features) => {
+    if (!features || typeof features !== "object" || Array.isArray(features)) throw new Error("Invalid feature permissions");
+    const clean = {};
+    for (const [name, tiers] of Object.entries(features)) {
+      if (!FEATURE_POLICY_IDS.has(name) || !tiers || typeof tiers !== "object" || Array.isArray(tiers)) throw new Error("Unknown feature permission");
+      clean[name] = {};
+      for (const [tier, value] of Object.entries(tiers)) {
+        if (!["guest", "pro", "basic", "plus"].includes(tier) || typeof value !== "boolean") throw new Error("Invalid feature tier");
+        clean[name][tier] = value;
+      }
+    }
+    return clean;
+  };
+  const servers = {};
+  if (raw.servers !== undefined) {
+    if (!raw.servers || typeof raw.servers !== "object" || Array.isArray(raw.servers)) throw new Error("Invalid server policies");
+    for (const [digest, value] of Object.entries(raw.servers)) {
+      if (!/^[a-f0-9]{64}$/i.test(digest) || !value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid sponsor key");
+      servers[digest.toLowerCase()] = { features: cleanFeatures(value.features) };
+    }
+  }
+  return { schema: 1, features: cleanFeatures(raw.features), servers };
+}
+app.get("/features/config", async (_req, res) => {
+  noStore(res);
+  res.set("X-Content-Type-Options", "nosniff");
+  try {
+    if (Date.now() - featurePolicyCache.at >= FEATURE_POLICY_CACHE_MS) {
+      const stored = await upstashCommand("GET", FEATURE_POLICY_KEY);
+      const parsed = parseStoredJson(stored, "feature access policy");
+      featurePolicyCache = { value: parsed ? validateFeaturePolicy(parsed) : { schema: 1, features: {}, servers: {} }, at: Date.now() };
+    }
+    return res.status(200).json(featurePolicyCache.value);
+  } catch (error) {
+    console.error("[FEATURE ACCESS] Policy read failed:", error.message);
+    return res.status(503).json({ success: false, error: "Feature configuration unavailable" });
+  }
+});
+
 // Stage 2 updater authorization uses an opaque OAuth state plus a verifier
 // held only by the in-game client. The resulting bearer session is short-lived,
 // stored hashed in Upstash, and never placed in a browser URL.
