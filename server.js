@@ -2474,8 +2474,9 @@ app.get("/config", async (_req, res) => {
     });
 });
 
-// v3.0.73 feature registry: separate from legacy /config to protect older clients.
-// This expands accepted IDs and the frozen baseline only; it does not write policy data.
+// v3.0.73 feature governance: separate from legacy /config to protect older clients.
+// Daily Trial decisions use a dedicated top-level map so older clients can keep
+// consuming Guest/Basic/Plus/Pro policy data without understanding the new tier.
 const FEATURE_POLICY_KEY = "mydragypro:config:feature-access:v1";
 const FEATURE_POLICY_HISTORY_PREFIX = `${FEATURE_POLICY_KEY}:history:revision:`;
 const FEATURE_POLICY_CACHE_MS = 60 * 1000;
@@ -2485,6 +2486,23 @@ let featurePolicyCache = { value: { schema: 1, features: {}, servers: {} }, at: 
 // exact prior revision and replace the current record in one Redis transaction,
 // but only if the policy has not changed since it was verified.
 const REAFFIRM_FEATURE_BASELINE_SCRIPT = `
+local current = redis.call("GET", KEYS[1])
+if current ~= ARGV[1] then
+  return 0
+end
+local archived = redis.call("GET", KEYS[2])
+if archived and archived ~= ARGV[2] then
+  return -1
+end
+redis.call("SET", KEYS[2], ARGV[2])
+redis.call("SET", KEYS[1], ARGV[3])
+return 1
+`;
+
+// Publishing a new policy also archives the exact policy it replaces. This
+// preserves revision 12 (and every later revision) instead of relying on a
+// non-atomic GET followed by SET.
+const PUBLISH_FEATURE_POLICY_SCRIPT = `
 local current = redis.call("GET", KEYS[1])
 if current ~= ARGV[1] then
   return 0
@@ -2711,11 +2729,13 @@ const FEATURE_TRIAL_RULES = Object.freeze({
 });
 const FEATURE_BASELINE_CORE = Object.freeze({
   schema: 1,
-  id: "mydragypro-v3.0.73-feature-governance-r12",
+  id: "mydragypro-v3.0.73-feature-governance-r13-online-trial",
   governable_ids: FEATURE_POLICY_ACTIVE_IDS,
+  governable_tiers: ["guest", "trial", "basic", "plus", "pro"],
   legacy_compatibility_ids: FEATURE_POLICY_LEGACY_IDS,
   rules: FEATURE_BASELINE_RULES,
-  // Daily Trial remains read-only and outside online policy storage.
+  // These values remain the client-safe fallback when no explicit online
+  // Daily Trial decision is available.
   trial_rules: FEATURE_TRIAL_RULES
 });
 const FEATURE_BASELINE = Object.freeze({
@@ -2750,6 +2770,17 @@ function validateFeaturePolicy(raw) {
     }
     return clean;
   };
+  const cleanTrialRules = trialRules => {
+    if (trialRules === undefined) return undefined;
+    if (!trialRules || typeof trialRules !== "object" || Array.isArray(trialRules)) throw new Error("Invalid Daily Trial permissions");
+    const clean = {};
+    for (const [name, value] of Object.entries(trialRules)) {
+      if (!FEATURE_POLICY_IDS.has(name) || typeof value !== "boolean") throw new Error("Invalid Daily Trial permission");
+      if (name === "zmaxAutoLaunch" && value === true) throw new Error("ZMAX Automatic Launch is Pro-only");
+      clean[name] = value;
+    }
+    return clean;
+  };
   const servers = {};
   if (raw.servers !== undefined) {
     if (!raw.servers || typeof raw.servers !== "object" || Array.isArray(raw.servers)) throw new Error("Invalid server policies");
@@ -2760,6 +2791,10 @@ function validateFeaturePolicy(raw) {
     }
   }
   const clean = { schema: 1, features: cleanFeatures(raw.features, ["guest", "pro", "basic", "plus"]), servers };
+  const trialRules = cleanTrialRules(raw.trial_rules);
+  // Omission is meaningful to new clients: use the local Lua fallback. Keep it
+  // omitted until an administrator publishes explicit online trial decisions.
+  if (trialRules !== undefined) clean.trial_rules = trialRules;
   const governance = validateFeatureGovernance(raw.governance);
   if (governance) clean.governance = governance;
   return clean;
@@ -2808,9 +2843,14 @@ function preserveLegacyFeatureDecisions(nextPolicy, currentPolicy) {
       nextPolicy.servers[digest].features[id] = JSON.parse(JSON.stringify(currentEntry.features[id]));
     }
   }
+  for (const id of FEATURE_POLICY_LEGACY_IDS) {
+    if (typeof currentPolicy.trial_rules?.[id] !== "boolean") continue;
+    if (!nextPolicy.trial_rules) nextPolicy.trial_rules = {};
+    nextPolicy.trial_rules[id] = currentPolicy.trial_rules[id];
+  }
   return nextPolicy;
 }
-const FEATURE_GLOBAL_DECISION_COUNT = FEATURE_POLICY_ACTIVE_IDS.length * 4;
+const FEATURE_GLOBAL_DECISION_COUNT = FEATURE_POLICY_ACTIVE_IDS.length * 5;
 
 function allPublishedGlobalDecisionsMatchBaseline(policy) {
   for (const id of FEATURE_POLICY_ACTIVE_IDS) {
@@ -2819,6 +2859,10 @@ function allPublishedGlobalDecisionsMatchBaseline(policy) {
       if (typeof decision !== "boolean" || decision !== (FEATURE_BASELINE_RULES[id]?.[tier] === true)) {
         return false;
       }
+    }
+    if (typeof policy?.trial_rules?.[id] !== "boolean"
+        || policy.trial_rules[id] !== (FEATURE_TRIAL_RULES[id] === true)) {
+      return false;
     }
   }
   return true;
@@ -2874,14 +2918,23 @@ app.get("/admin/features/config", async (req, res) => {
 });
 app.put("/admin/features/config", requireAdminRunDeletion, express.json({ limit: "128kb" }), async (req, res) => {
   try {
-    const current = await readStoredFeaturePolicy();
+    const currentRaw = await upstashCommand("GET", FEATURE_POLICY_KEY);
+    const currentParsed = parseStoredJson(currentRaw, "feature access policy");
+    const current = currentParsed ? validateFeaturePolicy(currentParsed) : { schema: 1, features: {}, servers: {} };
     // Publishing always bypasses the read cache and verifies the authoritative
     // registry. If it cannot be verified, fail closed without touching the
     // existing revision or stored global/server-specific policies.
     const registry = await readSponsoredTracksRegistry({ forceRefresh: true });
     const activeDigests = new Set(registry.servers.map(server => server.digest));
+    const requestedPolicy = validateFeaturePolicy(req.body);
+    // A pre-online-trial dashboard does not know about trial_rules. Preserve
+    // already-published trial decisions when that field is absent; the new
+    // dashboard always sends an object (including {} when intentionally clear).
+    if (!Object.prototype.hasOwnProperty.call(req.body || {}, "trial_rules") && current.trial_rules) {
+      requestedPolicy.trial_rules = JSON.parse(JSON.stringify(current.trial_rules));
+    }
     const config = preserveLegacyFeatureDecisions(
-      preserveInactiveFeatureServerPolicies(validateFeaturePolicy(req.body), current, activeDigests),
+      preserveInactiveFeatureServerPolicies(requestedPolicy, current, activeDigests),
       current
     );
     config.governance = {
@@ -2889,9 +2942,46 @@ app.put("/admin/features/config", requireAdminRunDeletion, express.json({ limit:
       published_at: new Date().toISOString(),
       baseline_sha256: FEATURE_BASELINE.sha256
     };
-    await upstashCommand("SET", FEATURE_POLICY_KEY, JSON.stringify(config));
+    let historyPreserved = false;
+    if (currentRaw && current.governance) {
+      const previousRevision = current.governance.revision;
+      const historyRecord = {
+        schema: 1,
+        revision: previousRevision,
+        archived_at: config.governance.published_at,
+        archived_by_discord_id: String(req.mdpAdmin.discord_id),
+        reason: "policy_published",
+        policy: current
+      };
+      const result = Number(await upstashCommand(
+        "EVAL",
+        PUBLISH_FEATURE_POLICY_SCRIPT,
+        2,
+        FEATURE_POLICY_KEY,
+        featurePolicyHistoryKey(previousRevision),
+        currentRaw,
+        JSON.stringify(historyRecord),
+        JSON.stringify(config)
+      ));
+      if (result === 0) {
+        return res.status(409).json({ success: false, error: "The feature policy changed during publication. Reload and verify it again." });
+      }
+      if (result === -1) {
+        return res.status(409).json({ success: false, error: `Governance revision ${previousRevision} has a conflicting history record.` });
+      }
+      if (result !== 1) throw new Error("Unexpected feature-policy publication result");
+      historyPreserved = true;
+    } else {
+      await upstashCommand("SET", FEATURE_POLICY_KEY, JSON.stringify(config));
+    }
     featurePolicyCache = { value: config, at: Date.now() };
-    return res.json({ success: true, config, baseline: FEATURE_BASELINE });
+    return res.json({
+      success: true,
+      config,
+      baseline: FEATURE_BASELINE,
+      previous_revision: current.governance?.revision || null,
+      history_preserved: historyPreserved
+    });
   } catch (error) {
     const invalid = /Invalid|Unknown/.test(String(error.message));
     console.error("[FEATURE ACCESS] Publish failed:", error.message);
