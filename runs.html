@@ -3586,6 +3586,7 @@
     }
   
       /* Stage 19 Feature Access governance: isolated Service Control Center styling. */
+      :root{--feature-guest:#ff992e;--feature-trial:#ffd54f;--feature-basic:#33bfff;--feature-plus:#4dff73;--feature-pro:#33e6ff;--feature-dev:#bf59ff}
       .feature-admin-head,.feature-admin-toolbar,.feature-governance-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
       .feature-admin-head h3{margin:0;color:var(--cyan);font-family:var(--font-display);font-size:17px}
       .feature-admin-head p,.feature-admin-foot,.feature-compatibility-note{color:var(--muted);font-size:11px;line-height:1.5}
@@ -3606,6 +3607,19 @@
       .feature-table-wrap{overflow-x:auto}.feature-table{table-layout:auto;min-width:980px}.feature-table th{white-space:nowrap}.feature-table td{height:auto;padding:10px}.feature-table td:first-child{color:#e9f2f5;font-weight:800;min-width:155px}.feature-table select{width:100%;min-width:100px}
       .feature-section-row td{padding:13px 10px 8px!important;border-top:1px solid rgba(79,223,255,.24);background:linear-gradient(90deg,rgba(79,223,255,.09),rgba(79,223,255,.018) 58%,transparent);color:var(--cyan)!important;font-family:var(--font-display);font-size:11px;font-weight:900!important;letter-spacing:.1em;text-transform:uppercase}.feature-section-row:first-child td{border-top:0}
       .feature-table select:disabled{opacity:.62}.feature-progress{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-weight:500}.feature-role-cell{min-width:130px;vertical-align:top}.feature-cell-meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;color:var(--muted);font-size:9px}.feature-cell-meta span{padding:2px 5px;border-radius:999px;background:rgba(255,255,255,.045)}
+      .feature-table th.feature-tier-guest{color:var(--feature-guest);border-top:2px solid var(--feature-guest);background:rgba(255,153,46,.08)}
+      .feature-table th.feature-tier-trial{color:var(--feature-trial);border-top:2px solid var(--feature-trial);background:rgba(255,213,79,.08)}
+      .feature-table th.feature-tier-basic{color:var(--feature-basic);border-top:2px solid var(--feature-basic);background:rgba(51,191,255,.08)}
+      .feature-table th.feature-tier-plus{color:var(--feature-plus);border-top:2px solid var(--feature-plus);background:rgba(77,255,115,.08)}
+      .feature-table th.feature-tier-pro{color:var(--feature-pro);border-top:2px solid var(--feature-pro);background:rgba(51,230,255,.08)}
+      .feature-table th.feature-tier-dev{color:var(--feature-dev);border-top:2px solid var(--feature-dev);background:rgba(191,89,255,.08)}
+      .feature-role-cell.feature-tier-guest{box-shadow:inset 3px 0 var(--feature-guest);background:rgba(255,153,46,.025)}
+      .feature-role-cell.feature-tier-trial{box-shadow:inset 3px 0 var(--feature-trial);background:rgba(255,213,79,.025)}
+      .feature-role-cell.feature-tier-basic{box-shadow:inset 3px 0 var(--feature-basic);background:rgba(51,191,255,.025)}
+      .feature-role-cell.feature-tier-plus{box-shadow:inset 3px 0 var(--feature-plus);background:rgba(77,255,115,.025)}
+      .feature-role-cell.feature-tier-pro{box-shadow:inset 3px 0 var(--feature-pro);background:rgba(51,230,255,.025)}
+      .feature-role-cell.feature-tier-dev{box-shadow:inset 3px 0 var(--feature-dev);background:rgba(191,89,255,.025)}
+      .feature-role-cell.feature-tier-guest select{border-color:rgba(255,153,46,.48)}.feature-role-cell.feature-tier-trial select{border-color:rgba(255,213,79,.48)}.feature-role-cell.feature-tier-basic select{border-color:rgba(51,191,255,.48)}.feature-role-cell.feature-tier-plus select{border-color:rgba(77,255,115,.48)}.feature-role-cell.feature-tier-pro select{border-color:rgba(51,230,255,.48)}
       .feature-governance-badge{display:inline-block;margin-top:5px;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:.03em;text-transform:uppercase}.feature-governance-badge.unreviewed{color:#c7d1d6;background:rgba(180,195,205,.1)}.feature-governance-badge.match{color:#84ddff;background:rgba(79,200,255,.1)}.feature-governance-badge.override{color:#ffc06a;background:rgba(255,168,55,.12)}.feature-governance-badge.local{color:#c3a6ff;background:rgba(167,112,255,.12)}
       .feature-readonly{padding:7px 8px;border:1px solid rgba(167,112,255,.25);border-radius:5px;background:rgba(167,112,255,.06);color:#d5c4ff;font-size:11px}.feature-empty-row td{text-align:center;color:var(--muted)!important;font-weight:500!important;padding:20px!important}
       .feature-compatibility-note{margin-top:10px;padding:9px 11px;border-left:3px solid rgba(79,223,255,.35);background:rgba(255,255,255,.02)}.feature-admin-foot{margin-top:12px}
@@ -3711,7 +3725,7 @@
           </div>
                       <div aria-labelledby="service-features-tab" class="service-view" hidden id="service-features-view" role="tabpanel">
               <div class="feature-admin-head">
-                <div><h3>Feature Access Governance</h3><p>Default is unreviewed and follows the frozen client baseline. Allow and Deny are explicit governance decisions.</p></div>
+                <div><h3>Feature Access Governance</h3><p>Guest Free, Daily Trial, sponsored tiers, and Pro are publishable online. Default follows the frozen client fallback; Developer remains protected locally.</p></div>
                 <span class="view-chip" id="feature-admin-status">Read only</span>
               </div>
               <div class="feature-governance-meta" aria-label="Feature policy metadata">
@@ -3728,8 +3742,8 @@
                 <div class="feature-summary-card overrides"><strong id="feature-override-count">0</strong><span>Overrides</span></div>
               </div>
                 <div class="feature-overall-progress" aria-label="Overall feature governance progress">
-                  <div class="feature-overall-progress-label"><span>Governance progress</span><strong id="feature-progress-label">0 / 68 roles reviewed (0%)</strong></div>
-                  <div class="feature-overall-progress-track" id="feature-progress-track" role="progressbar" aria-label="Reviewed role permissions" aria-valuemin="0" aria-valuemax="68" aria-valuenow="0"><div class="feature-overall-progress-fill" id="feature-progress-fill"></div></div>
+                  <div class="feature-overall-progress-label"><span>Governance progress</span><strong id="feature-progress-label">0 / 185 roles reviewed (0%)</strong></div>
+                  <div class="feature-overall-progress-track" id="feature-progress-track" role="progressbar" aria-label="Reviewed role permissions" aria-valuemin="0" aria-valuemax="185" aria-valuenow="0"><div class="feature-overall-progress-fill" id="feature-progress-fill"></div></div>
                 </div>
               <div class="feature-admin-toolbar">
                 <label>Scope <select id="feature-scope"><option value="global">Global defaults</option></select></label>
@@ -3743,7 +3757,7 @@
               <div class="feature-admin-note" id="feature-message" role="status">Loading feature policy and baseline…</div>
               <div class="feature-table-wrap"><table class="feature-table"><thead id="feature-table-head"></thead><tbody id="feature-rows"></tbody></table></div>
               <div class="feature-compatibility-note" id="feature-compatibility-note">Legacy compatibility entries are loading…</div>
-              <div class="feature-admin-foot">Changes require verified Discord administrator authentication. Developer permissions remain local and read-only. Sponsored-server scopes govern only Basic and Plus. Existing online decisions, including hidden legacy compatibility entries, are preserved when publishing.</div>
+              <div class="feature-admin-foot">Changes require verified Discord administrator authentication. Daily Trial controls feature eligibility only; the local 15-minute, once-per-day activation and expiry policy remains authoritative. Developer permissions remain local and read-only. Sponsored-server scopes govern only Basic and Plus. Existing online decisions, hidden legacy entries, and the replaced governance revision are preserved when publishing.</div>
             </div>
 <div aria-labelledby="service-admin-tab" class="service-view" hidden="" id="service-admin-view"
             role="tabpanel">
@@ -5873,7 +5887,7 @@
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
     
-      // Stage 19 Feature Access governance. Six legacy/redundant IDs remain
+      // Online Daily Trial governance. Six legacy/redundant IDs remain
       // round-tripped in policy JSON for compatibility, but never appear as
       // governable dashboard rows or contribute to governance totals.
       const FEATURE_GROUPS = [
@@ -5912,9 +5926,9 @@
               ]}
             ];
       const FEATURE_NAMES = FEATURE_GROUPS.flatMap(group=>group.features);
-      const FEATURE_GLOBAL_TIERS = ['guest','basic','plus','pro'];
+      const FEATURE_GLOBAL_TIERS = ['guest','trial','basic','plus','pro'];
       const FEATURE_SERVER_TIERS = ['basic','plus'];
-      const FEATURE_TIER_LABELS = {guest:'Guest Free',trial:'Daily Trial',pro:'Pro',basic:'Basic',plus:'Plus',dev:'Developer'};
+      const FEATURE_TIER_LABELS = {guest:'Guest Free',trial:'Daily Trial',pro:'Pro',basic:'Sponsor Basic',plus:'Sponsor Plus',dev:'Developer'};
       const FEATURE_GLOBAL_DECISION_COUNT = FEATURE_NAMES.length * FEATURE_GLOBAL_TIERS.length;
       const featureState = { saved:null, draft:null, baseline:null, registry:{servers:[]}, registryError:'', busy:false };
       const featureAdmin = () => Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin && adminAuthState.csrfToken);
@@ -5928,24 +5942,35 @@
         return policy.servers?.[scope]?.features || {};
       }
       function featureMessage(message){ $('#feature-message').textContent=message; }
-      function featureBaselineAllowed(id,tier){ return featureState.baseline?.rules?.[id]?.[tier] === true; }
-      function featureTrialAllowed(id){ return featureState.baseline?.trial_rules?.[id] === true; }
-      function featureDecision(target,id,tier){ const value=target?.[id]?.[tier]; return typeof value==='boolean' ? value : null; }
-      function featureFallbackAllowed(scope,id,tier){
+      function featureBaselineAllowed(id,tier){ return tier==='trial' ? featureState.baseline?.trial_rules?.[id] === true : featureState.baseline?.rules?.[id]?.[tier] === true; }
+      function featureDecision(policy,scope,id,tier){
+        const value=scope==='global'&&tier==='trial' ? policy?.trial_rules?.[id] : featureTarget(policy,scope)?.[id]?.[tier];
+        return typeof value==='boolean' ? value : null;
+      }
+      function featureSetDecision(policy,scope,id,tier,value){
+        if(scope==='global'&&tier==='trial'){
+          if(!policy.trial_rules)policy.trial_rules={};
+          if(value===null)delete policy.trial_rules[id];
+          else policy.trial_rules[id]=value;
+          return;
+        }
+        const target=featureTarget(policy,scope,true);if(!target[id])target[id]={};if(value===null)delete target[id][tier];else target[id][tier]=value;if(!Object.keys(target[id]).length)delete target[id];if(scope!=='global'&&!Object.keys(target).length)delete policy.servers[scope];
+      }
+      function featureFallbackAllowed(policy,scope,id,tier){
         if(scope==='global')return featureBaselineAllowed(id,tier);
-        const globalDecision=featureDecision(featureTarget(featureState.draft,'global'),id,tier);
+        const globalDecision=featureDecision(policy,'global',id,tier);
         return globalDecision===null?featureBaselineAllowed(id,tier):globalDecision;
       }
-      function featureEffective(target,id,tier,scope=featureScope()){const decision=featureDecision(target,id,tier);return decision===null?featureFallbackAllowed(scope,id,tier):decision;}
-      function featureDecisionKind(target,id,tier,scope=featureScope()){const decision=featureDecision(target,id,tier);if(decision===null)return'unreviewed';return decision===featureFallbackAllowed(scope,id,tier)?'match':'override';}
-      function featureRowMetrics(target,id,tiers,scope=featureScope()){
+      function featureEffective(policy,id,tier,scope=featureScope()){const decision=featureDecision(policy,scope,id,tier);return decision===null?featureFallbackAllowed(policy,scope,id,tier):decision;}
+      function featureDecisionKind(policy,id,tier,scope=featureScope()){const decision=featureDecision(policy,scope,id,tier);if(decision===null)return'unreviewed';return decision===featureFallbackAllowed(policy,scope,id,tier)?'match':'override';}
+      function featureRowMetrics(policy,id,tiers,scope=featureScope()){
         const metrics={reviewed:0,unreviewed:0,matches:0,overrides:0};
-        tiers.forEach(tier=>{const kind=featureDecisionKind(target,id,tier,scope);if(kind==='unreviewed')metrics.unreviewed++;else{metrics.reviewed++;if(kind==='match')metrics.matches++;else metrics.overrides++;}});
+        tiers.forEach(tier=>{const kind=featureDecisionKind(policy,id,tier,scope);if(kind==='unreviewed')metrics.unreviewed++;else{metrics.reviewed++;if(kind==='match')metrics.matches++;else metrics.overrides++;}});
         return metrics;
       }
-      function featureMetrics(target,tiers,scope=featureScope()){
+      function featureMetrics(policy,tiers,scope=featureScope()){
         const totals={reviewed:0,unreviewed:0,matches:0,overrides:0};
-        FEATURE_NAMES.forEach(([id])=>{const row=featureRowMetrics(target,id,tiers,scope);Object.keys(totals).forEach(key=>totals[key]+=row[key]);});
+        FEATURE_NAMES.forEach(([id])=>{const row=featureRowMetrics(policy,id,tiers,scope);Object.keys(totals).forEach(key=>totals[key]+=row[key]);});
         return totals;
       }
       function featureRegistryServer(digest){return (featureState.registry?.servers||[]).find(server=>server.digest===digest)||null;}
@@ -5961,13 +5986,13 @@
       function featureLegacyDecisionCount(policy){
         const ids=new Set(featureState.baseline?.legacy_compatibility_ids||[]);let count=0;
         const inspect=features=>{ids.forEach(id=>{Object.values(features?.[id]||{}).forEach(value=>{if(typeof value==='boolean')count++;});});};
-        inspect(policy?.features);Object.values(policy?.servers||{}).forEach(entry=>inspect(entry?.features));return count;
+        inspect(policy?.features);Object.values(policy?.servers||{}).forEach(entry=>inspect(entry?.features));ids.forEach(id=>{if(typeof policy?.trial_rules?.[id]==='boolean')count++;});return count;
       }
       function featureFormatPublished(value){if(!value)return'—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString();}
       function featureBaselineDrift(){const governance=featureState.saved?.governance,baseline=featureState.baseline;return Boolean(governance&&baseline?.sha256&&governance.baseline_sha256!==baseline.sha256);}
       function featureSavedGlobalMatchesBaseline(){
         if(!featureState.saved||!featureState.baseline)return false;
-        const totals=featureMetrics(featureTarget(featureState.saved,'global'),FEATURE_GLOBAL_TIERS,'global');
+        const totals=featureMetrics(featureState.saved,FEATURE_GLOBAL_TIERS,'global');
         return totals.reviewed===FEATURE_NAMES.length*FEATURE_GLOBAL_TIERS.length&&totals.matches===totals.reviewed&&totals.overrides===0;
       }
       function featureRenderMetadata(){
@@ -5978,7 +6003,7 @@
         $('#feature-policy-published').textContent=`Published: ${featureFormatPublished(governance?.published_at)}`;
         const warning=$('#feature-baseline-warning');warning.classList.remove('bad');
         if(!baseline){warning.hidden=false;warning.classList.add('bad');warning.textContent='The governance baseline could not be loaded. Publishing is disabled to protect the existing policy.';return;}
-        if(!governance){warning.hidden=false;warning.textContent='Policy not stamped. Existing permissions remain active; publish once to record this policy against the frozen Stage 19 baseline.';return;}
+        if(!governance){warning.hidden=false;warning.textContent='Policy not stamped. Existing permissions remain active; publish once to record this policy against the frozen online-governance baseline.';return;}
         if(governance.baseline_sha256!==baseline.sha256){
           warning.hidden=false;warning.classList.add('bad');
           if(featureSavedGlobalMatchesBaseline())warning.textContent=featureAdmin()?`Baseline drift detected. All ${FEATURE_GLOBAL_DECISION_COUNT} published global decisions explicitly match the current baseline. Use Reaffirm Baseline to record a new governance revision without changing effective permissions.`:`Baseline drift detected. All ${FEATURE_GLOBAL_DECISION_COUNT} published global decisions explicitly match the current baseline. Sign in as administrator to reaffirm it without changing effective permissions.`;
@@ -5987,8 +6012,8 @@
         }
         warning.hidden=true;warning.textContent='';
       }
-      function featureRenderSummary(target,tiers,scope){
-        const totals=featureMetrics(target,tiers,scope);
+      function featureRenderSummary(policy,tiers,scope){
+        const totals=featureMetrics(policy,tiers,scope);
         $('#feature-reviewed-count').textContent=String(totals.reviewed);
         $('#feature-unreviewed-count').textContent=String(totals.unreviewed);
         $('#feature-match-count').textContent=String(totals.matches);
@@ -5999,15 +6024,15 @@
           $('#feature-progress-fill').style.width=`${percent}%`;
           const progress=$('#feature-progress-track');progress.setAttribute('aria-valuemax',String(maximum));progress.setAttribute('aria-valuenow',String(totals.reviewed));
       }
-      function featureRoleCell(id,label,tier,target,editable,scope){
-        const decision=featureDecision(target,id,tier),selected=decision===true?'allow':decision===false?'deny':'default';
-        const fallback=featureFallbackAllowed(scope,id,tier),effective=featureEffective(target,id,tier,scope),kind=featureDecisionKind(target,id,tier,scope);
+      function featureRoleCell(id,label,tier,policy,editable,scope){
+        const decision=featureDecision(policy,scope,id,tier),selected=decision===true?'allow':decision===false?'deny':'default';
+        const fallback=featureFallbackAllowed(policy,scope,id,tier),effective=featureEffective(policy,id,tier,scope),kind=featureDecisionKind(policy,id,tier,scope);
         const proOnly=id==='zmaxAutoLaunch'&&tier!=='pro';
         const defaultLabel=scope==='global'?'Default':'Global fallback';
         const choices=proOnly?[['default',defaultLabel],['deny','Deny']]:[['default',defaultLabel],['allow','Allow'],['deny','Deny']];
         const kindLabel=kind==='unreviewed'?(scope==='global'?'Unreviewed':'Inherited'):kind==='match'?'Explicit match':'Override';
         const fallbackLabel=scope==='global'?'Base':'Fallback';
-        return `<td class="feature-role-cell"><select data-feature="${esc(id)}" data-tier="${tier}" aria-label="${esc(label)} ${esc(FEATURE_TIER_LABELS[tier])}" ${editable?'':'disabled'}>${choices.map(([value,text])=>`<option value="${value}" ${selected===value?'selected':''}>${text}</option>`).join('')}</select><div class="feature-cell-meta"><span>${fallbackLabel}: ${fallback?'Allow':'Deny'}</span><span>Effective: ${effective?'Allow':'Deny'}</span></div><span class="feature-governance-badge ${kind}">${kindLabel}</span></td>`;
+        return `<td class="feature-role-cell feature-tier-${tier}"><select data-feature="${esc(id)}" data-tier="${tier}" aria-label="${esc(label)} ${esc(FEATURE_TIER_LABELS[tier])}" ${editable?'':'disabled'}>${choices.map(([value,text])=>`<option value="${value}" ${selected===value?'selected':''}>${text}</option>`).join('')}</select><div class="feature-cell-meta"><span>${fallbackLabel}: ${fallback?'Allow':'Deny'}</span><span>Effective: ${effective?'Allow':'Deny'}</span></div><span class="feature-governance-badge ${kind}">${kindLabel}</span></td>`;
       }
       function featureRender() {
         const ready=Boolean(featureState.draft&&featureState.baseline),editable=featureAdmin()&&!featureState.busy&&ready;
@@ -6017,13 +6042,13 @@
         const reaffirm=$('#feature-reaffirm'),showReaffirm=featureAdmin()&&featureBaselineDrift()&&featureSavedGlobalMatchesBaseline()&&scope==='global';
         reaffirm.hidden=!showReaffirm;reaffirm.disabled=!showReaffirm||featureState.busy||hasUnpublishedEdits;
         $('#feature-discard').disabled=!featureState.draft||featureState.busy;
-        const tiers=featureTiers(),target=featureTarget(featureState.draft,scope),filter=$('#feature-filter').value;
-        featureRenderMetadata();featureRenderScopeDetail();featureRenderSummary(target,tiers,scope);
+        const tiers=featureTiers(),filter=$('#feature-filter').value;
+        featureRenderMetadata();featureRenderScopeDetail();featureRenderSummary(featureState.draft,tiers,scope);
         const global=scope==='global';
-        $('#feature-table-head').innerHTML=`<tr><th>Feature</th><th>Governance</th>${tiers.map(tier=>`<th>${esc(FEATURE_TIER_LABELS[tier])}</th>`).join('')}${global?'<th>Daily Trial</th><th>Developer</th>':''}</tr>`;
-        const visible=FEATURE_NAMES.filter(([id])=>{const row=featureRowMetrics(target,id,tiers,scope);if(filter==='review')return row.unreviewed>0;if(filter==='overrides')return row.overrides>0;if(filter==='governed')return row.reviewed===tiers.length;return true;});
-        const columnCount=2+tiers.length+(global?2:0),visibleIds=new Set(visible.map(([id])=>id));
-        const renderFeatureRow=([id,label])=>{const row=featureRowMetrics(target,id,tiers,scope);return `<tr><td>${esc(label)}<span class="feature-progress">${row.reviewed}/${tiers.length} roles reviewed</span></td><td><span class="feature-governance-badge ${row.overrides?'override':row.unreviewed?'unreviewed':'match'}">${row.overrides?`${row.overrides} override${row.overrides===1?'':'s'}`:row.unreviewed?(global?`${row.unreviewed} pending`:`${row.unreviewed} inherited`):'Fully reviewed'}</span></td>${tiers.map(tier=>featureRoleCell(id,label,tier,target,editable,scope)).join('')}${global?`<td class="feature-role-cell"><div class="feature-readonly">${featureTrialAllowed(id)?'Eligible':'Not eligible'} · Local only</div><span class="feature-governance-badge local">Read only</span></td><td class="feature-role-cell"><div class="feature-readonly">${featureBaselineAllowed(id,'dev')?'Allowed':'Denied'} · Local only</div><span class="feature-governance-badge local">Read only</span></td>`:''}</tr>`;};
+        $('#feature-table-head').innerHTML=`<tr><th>Feature</th><th>Governance</th>${tiers.map(tier=>`<th class="feature-tier-${tier}">${esc(FEATURE_TIER_LABELS[tier])}</th>`).join('')}${global?'<th class="feature-tier-dev">Developer</th>':''}</tr>`;
+        const visible=FEATURE_NAMES.filter(([id])=>{const row=featureRowMetrics(featureState.draft,id,tiers,scope);if(filter==='review')return row.unreviewed>0;if(filter==='overrides')return row.overrides>0;if(filter==='governed')return row.reviewed===tiers.length;return true;});
+        const columnCount=2+tiers.length+(global?1:0),visibleIds=new Set(visible.map(([id])=>id));
+        const renderFeatureRow=([id,label])=>{const row=featureRowMetrics(featureState.draft,id,tiers,scope);return `<tr><td>${esc(label)}<span class="feature-progress">${row.reviewed}/${tiers.length} roles reviewed</span></td><td><span class="feature-governance-badge ${row.overrides?'override':row.unreviewed?'unreviewed':'match'}">${row.overrides?`${row.overrides} override${row.overrides===1?'':'s'}`:row.unreviewed?(global?`${row.unreviewed} pending`:`${row.unreviewed} inherited`):'Fully reviewed'}</span></td>${tiers.map(tier=>featureRoleCell(id,label,tier,featureState.draft,editable,scope)).join('')}${global?`<td class="feature-role-cell feature-tier-dev"><div class="feature-readonly">${featureBaselineAllowed(id,'dev')?'Allowed':'Denied'} · Local only</div><span class="feature-governance-badge local">Read only</span></td>`:''}</tr>`;};
         const groupedRows=FEATURE_GROUPS.map(group=>{const rows=group.features.filter(([id])=>visibleIds.has(id));return rows.length?`<tr class="feature-section-row"><td colspan="${columnCount}">${esc(group.label)}</td></tr>${rows.map(renderFeatureRow).join('')}`:'';}).join('');
         $('#feature-rows').innerHTML=visible.length?groupedRows:`<tr class="feature-empty-row"><td colspan="${columnCount}">No features match this filter.</td></tr>`;
         const legacyCount=featureLegacyDecisionCount(featureState.draft);
@@ -6036,17 +6061,18 @@
           if(!configResponse.ok)throw new Error(`Configuration HTTP ${configResponse.status}`);if(!baselineResponse.ok)throw new Error(`Baseline HTTP ${baselineResponse.status}`);
           const config=await configResponse.json(),baselinePayload=await baselineResponse.json();const baseline=baselinePayload?.baseline;
           if(config.schema!==1||!config.features||!config.servers)throw new Error('Unexpected feature configuration');
-          if(!baselinePayload?.success||!baseline?.rules||!baseline?.trial_rules||!Array.isArray(baseline.governable_ids))throw new Error('Unexpected feature baseline');
+          if(!baselinePayload?.success||!baseline?.rules||!baseline?.trial_rules||!Array.isArray(baseline.governable_ids)||!Array.isArray(baseline.governable_tiers)||!baseline.governable_tiers.includes('trial'))throw new Error('Unexpected feature baseline');
           const dashboardIds=FEATURE_NAMES.map(([id])=>id);if(dashboardIds.some(id=>!baseline.governable_ids.includes(id)))throw new Error('Dashboard and server governable features do not match');
           let registryPayload=null;try{registryPayload=await registryResponse.json()}catch{}
           featureState.registryError=registryResponse.ok&&registryPayload?.success?'':registryPayload?.error||`Registry HTTP ${registryResponse.status}`;
           featureState.registry=registryResponse.ok&&registryPayload?.success&&Array.isArray(registryPayload.servers)?featureClone(registryPayload):{servers:[]};
-          featureState.baseline=featureClone(baseline);featureState.saved=featureClone(config);featureState.draft=featureClone(config);
+          const normalizedConfig=featureClone(config);if(!normalizedConfig.trial_rules)normalizedConfig.trial_rules={};
+          featureState.baseline=featureClone(baseline);featureState.saved=featureClone(normalizedConfig);featureState.draft=featureClone(normalizedConfig);
           const select=$('#feature-scope'),previous=select.value;
           select.innerHTML='<option value="global">Global defaults</option>'+(featureState.registry.servers||[]).map(server=>{const friendly=[server.name,server.note].filter(Boolean).join(' — ');return `<option value="${esc(server.digest)}">${esc(friendly)} · ${esc(FEATURE_TIER_LABELS[server.tier]||server.tier)} · expires ${esc(server.expires_at)}</option>`;}).join('');
           select.value=[...select.options].some(option=>option.value===previous)?previous:'global';
           const registryNote=featureState.registryError?` Sponsored-server scopes are unavailable: ${featureState.registryError}. Global governance remains available.`:` ${(featureState.registry.servers||[]).length} active sponsored server${(featureState.registry.servers||[]).length===1?'':'s'} loaded from the authoritative registry.`;
-          featureMessage(`${FEATURE_NAMES.length} governable features loaded. Default means unreviewed; current effective access is shown beside every decision.${registryNote}`);
+          featureMessage(`${FEATURE_NAMES.length} governable features loaded across five online access categories. Daily Trial defaults use the local Lua fallback until explicitly published; current effective access is shown beside every decision.${registryNote}`);
         } catch(error){featureMessage(`Unable to load feature governance: ${error.message}`)}
         finally{featureState.busy=false;featureRender()}
       }
@@ -6054,7 +6080,7 @@
         const control=event.target.closest('[data-feature][data-tier]');if(!control||!featureAdmin()||!featureState.draft)return;
         const scope=featureScope(),allowedTiers=scope==='global'?FEATURE_GLOBAL_TIERS:FEATURE_SERVER_TIERS,id=control.dataset.feature,tier=control.dataset.tier;
         if(!FEATURE_NAMES.some(([known])=>known===id)||!allowedTiers.includes(tier)||(scope!=='global'&&!featureRegistryServer(scope)))return;
-        const target=featureTarget(featureState.draft,scope,true);if(!target[id])target[id]={};if(control.value==='default')delete target[id][tier];else target[id][tier]=control.value==='allow';if(!Object.keys(target[id]).length)delete target[id];if(scope!=='global'&&!Object.keys(target).length)delete featureState.draft.servers[scope];
+        featureSetDecision(featureState.draft,scope,id,tier,control.value==='default'?null:control.value==='allow');
         featureMessage('Unpublished governance changes. Baseline and effective access have been recalculated.');featureRender();
       });
       $('#feature-scope').addEventListener('change',featureRender);
@@ -6074,13 +6100,13 @@
       });
       $('#feature-publish').addEventListener('click',async()=>{
         if(!featureAdmin()||!featureState.draft||!featureState.baseline||featureState.busy)return;
-        if(!confirm('Publish these explicit feature-governance decisions? Hidden legacy compatibility entries and all untouched online overrides will be preserved.'))return;
+        if(!confirm('Publish these explicit feature-governance decisions? Daily Trial changes affect feature eligibility only; the local 15-minute once-per-day timer remains unchanged. Hidden legacy entries, sponsored-server policies, and the current revision will be preserved in history.'))return;
         featureState.busy=true;featureRender();featureMessage('Publishing governance policy…');
         try{
           const response=await fetch(apiUrl('/admin/features/config'),{method:'PUT',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-Token':adminAuthState.csrfToken},body:JSON.stringify(featureState.draft)});
           const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
           if(payload.baseline)featureState.baseline=featureClone(payload.baseline);featureState.saved=featureClone(payload.config);featureState.draft=featureClone(payload.config);
-          featureMessage(`Published successfully as revision ${payload.config.governance?.revision||'—'}. Clients will refresh automatically.`);
+          featureMessage(`Published successfully as revision ${payload.config.governance?.revision||'—'}. ${payload.history_preserved?'The previous revision was archived; ':''}clients will refresh automatically.`);
         }catch(error){featureMessage(`Publish failed: ${error.message}`)}finally{featureState.busy=false;featureRender()}
       });
 
