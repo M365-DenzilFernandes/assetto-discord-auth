@@ -2480,7 +2480,7 @@ const FEATURE_POLICY_CACHE_MS = 60 * 1000;
 let featurePolicyCache = { value: { schema: 1, features: {}, servers: {} }, at: 0 };
 const FEATURE_POLICY_IDS = new Set([
   "controlCenterPro", "controlCenterPlus", "tireTemps", "miniMap", "runHistory",
-  "sessionTracker", "teleportManager", "gripDisplay", "reactionTime", "dragySlips", "liveRunSlip",
+  "sessionTracker", "teleportManager", "gripDisplay", "reactionTime", "zmaxAutoLaunch", "dragySlips", "liveRunSlip",
   "powertrain", "pedalsDisplay", "runCardSettings", "teleportManagerSettings",
   "teleportSidebar", "controlCenterTireTemps", "tronMode", "startGuide"
 ]);
@@ -2494,6 +2494,7 @@ function validateFeaturePolicy(raw) {
       clean[name] = {};
       for (const [tier, value] of Object.entries(tiers)) {
         if (!["guest", "pro", "basic", "plus"].includes(tier) || typeof value !== "boolean") throw new Error("Invalid feature tier");
+        if (name === "zmaxAutoLaunch" && tier !== "pro" && value === true) throw new Error("ZMAX Automatic Launch is Pro-only");
         clean[name][tier] = value;
       }
     }
