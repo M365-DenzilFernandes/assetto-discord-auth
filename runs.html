@@ -5864,15 +5864,15 @@
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
     
-      // Stage 19 Feature Access governance. The three legacy Control Center IDs
-      // remain round-tripped in policy JSON for compatibility, but never appear
-      // as governable dashboard rows or contribute to governance totals.
+      // Stage 19 Feature Access governance. Six legacy/redundant IDs remain
+      // round-tripped in policy JSON for compatibility, but never appear as
+      // governable dashboard rows or contribute to governance totals.
       const FEATURE_NAMES = [
         ['miniMap','MiniMap'],['runHistory','Run History'],['tireTemps','Tire Temperatures'],['sessionTracker','Session Tracker'],
-        ['gripDisplay','Grip Display'],['reactionTime','Reaction Time (R/T)'],['zmaxAutoLaunch','ZMAX Automatic Launch'],['teleportManager','Teleport Access'],['dragySlips','Dragy Slips'],
-        ['liveRunSlip','Live Run Slip'],['powertrain','Powertrain'],['pedalsDisplay','Pedals Display'],
-        ['runCardSettings','Run Card Settings'],['teleportManagerSettings','Teleport Manager Settings'],
-        ['teleportSidebar','Teleport Sidebar'],['tronMode','TRON Mode'],['startGuide','Start Guide']
+        ['gripDisplay','Grip Display'],['reactionTime','Reaction Time (R/T)'],['zmaxAutoLaunch','ZMAX Automatic Launch'],
+        ['liveRunSlip','Live Run Slip'],['powertrain','Powertrain'],['pedalsDisplay','Pedals'],
+        ['runCardSettings','Run Card Fade Time'],['teleportManagerSettings','Teleport Manager'],
+        ['tronMode','TRON Mode'],['startGuide','Start Guide']
       ];
       const FEATURE_GLOBAL_TIERS = ['guest','pro','basic','plus'];
       const FEATURE_SERVER_TIERS = ['basic','plus'];
