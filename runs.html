@@ -3608,6 +3608,11 @@
       .feature-compatibility-note{margin-top:10px;padding:9px 11px;border-left:3px solid rgba(79,223,255,.35);background:rgba(255,255,255,.02)}.feature-admin-foot{margin-top:12px}
       @media(max-width:760px){.feature-governance-summary{grid-template-columns:repeat(2,minmax(110px,1fr))}}
 
+        .feature-overall-progress{margin:-3px 0 14px;padding:10px 12px;border:1px solid rgba(79,223,255,.18);border-radius:7px;background:rgba(255,255,255,.018)}
+        .feature-overall-progress-label{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px;font-size:11px;color:#aebbc3}
+        .feature-overall-progress-label strong{color:var(--cyan);font-family:var(--font-display);font-size:12px}
+        .feature-overall-progress-track{height:9px;overflow:hidden;border-radius:999px;background:rgba(255,255,255,.10)}
+        .feature-overall-progress-fill{width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .2s ease}
     </style>
 </head>
 
@@ -3715,6 +3720,10 @@
                 <div class="feature-summary-card matches"><strong id="feature-match-count">0</strong><span>Explicit matches</span></div>
                 <div class="feature-summary-card overrides"><strong id="feature-override-count">0</strong><span>Overrides</span></div>
               </div>
+                <div class="feature-overall-progress" aria-label="Overall feature governance progress">
+                  <div class="feature-overall-progress-label"><span>Governance progress</span><strong id="feature-progress-label">0 / 68 roles reviewed (0%)</strong></div>
+                  <div class="feature-overall-progress-track" id="feature-progress-track" role="progressbar" aria-label="Reviewed role permissions" aria-valuemin="0" aria-valuemax="68" aria-valuenow="0"><div class="feature-overall-progress-fill" id="feature-progress-fill"></div></div>
+                </div>
               <div class="feature-admin-toolbar">
                 <label>Scope <select id="feature-scope"><option value="global">Global defaults</option></select></label>
                 <label>Show <select id="feature-filter"><option value="all">All features</option><option value="review">Needs review</option><option value="overrides">Has overrides</option><option value="governed">Fully reviewed</option></select></label>
@@ -5918,6 +5927,11 @@
         $('#feature-unreviewed-count').textContent=String(totals.unreviewed);
         $('#feature-match-count').textContent=String(totals.matches);
         $('#feature-override-count').textContent=String(totals.overrides);
+          const maximum=FEATURE_NAMES.length*tiers.length;
+          const percent=maximum?Math.round(totals.reviewed/maximum*100):0;
+          $('#feature-progress-label').textContent=`${totals.reviewed} / ${maximum} roles reviewed (${percent}%)`;
+          $('#feature-progress-fill').style.width=`${percent}%`;
+          const progress=$('#feature-progress-track');progress.setAttribute('aria-valuemax',String(maximum));progress.setAttribute('aria-valuenow',String(totals.reviewed));
       }
       function featureRoleCell(id,label,tier,target,editable){
         const decision=featureDecision(target,id,tier),selected=decision===true?'allow':decision===false?'deny':'default';
