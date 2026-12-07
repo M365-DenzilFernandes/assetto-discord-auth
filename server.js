@@ -2525,6 +2525,30 @@ app.get("/features/config", async (_req, res) => {
   }
 });
 
+// Feature policy writes reuse the same Discord admin session, origin and CSRF checks as run deletion.
+app.get("/admin/features/config", async (req, res) => {
+  noStore(res);
+  try {
+    const { session } = await readAdminSession(req);
+    if (!session) return res.status(401).json({ success: false, error: "Administrator sign-in required" });
+    const stored = await upstashCommand("GET", FEATURE_POLICY_KEY);
+    const parsed = parseStoredJson(stored, "feature access policy");
+    return res.json({ success: true, config: parsed ? validateFeaturePolicy(parsed) : { schema: 1, features: {}, servers: {} } });
+  } catch (error) { return res.status(503).json({ success: false, error: "Feature policy unavailable" }); }
+});
+app.put("/admin/features/config", requireAdminRunDeletion, express.json({ limit: "128kb" }), async (req, res) => {
+  try {
+    const config = validateFeaturePolicy(req.body);
+    await upstashCommand("SET", FEATURE_POLICY_KEY, JSON.stringify(config));
+    featurePolicyCache = { value: config, at: Date.now() };
+    return res.json({ success: true, config });
+  } catch (error) {
+    const invalid = /Invalid|Unknown/.test(String(error.message));
+    console.error("[FEATURE ACCESS] Publish failed:", error.message);
+    return res.status(invalid ? 400 : 503).json({ success: false, error: invalid ? error.message : "Feature configuration could not be saved" });
+  }
+});
+
 // Stage 2 updater authorization uses an opaque OAuth state plus a verifier
 // held only by the in-game client. The resulting bearer session is short-lived,
 // stored hashed in Upstash, and never placed in a browser URL.
