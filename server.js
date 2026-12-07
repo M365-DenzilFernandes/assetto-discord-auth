@@ -2476,8 +2476,30 @@ app.get("/config", async (_req, res) => {
 
 // v3.0.72-B2 feature permissions: separate from legacy /config to protect older clients.
 const FEATURE_POLICY_KEY = "mydragypro:config:feature-access:v1";
+const FEATURE_POLICY_HISTORY_PREFIX = `${FEATURE_POLICY_KEY}:history:revision:`;
 const FEATURE_POLICY_CACHE_MS = 60 * 1000;
 let featurePolicyCache = { value: { schema: 1, features: {}, servers: {} }, at: 0 };
+
+// Reaffirming a baseline is a metadata-only governance operation. Archive the
+// exact prior revision and replace the current record in one Redis transaction,
+// but only if the policy has not changed since it was verified.
+const REAFFIRM_FEATURE_BASELINE_SCRIPT = `
+local current = redis.call("GET", KEYS[1])
+if current ~= ARGV[1] then
+  return 0
+end
+local archived = redis.call("GET", KEYS[2])
+if archived and archived ~= ARGV[2] then
+  return -1
+end
+redis.call("SET", KEYS[2], ARGV[2])
+redis.call("SET", KEYS[1], ARGV[3])
+return 1
+`;
+
+function featurePolicyHistoryKey(revision) {
+  return `${FEATURE_POLICY_HISTORY_PREFIX}${revision}`;
+}
 
 // The same remote Lua registry used by the game client remains authoritative
 // for sponsored-server identity, tier and expiry. Keep this integration
@@ -2719,6 +2741,17 @@ function preserveLegacyFeatureDecisions(nextPolicy, currentPolicy) {
   }
   return nextPolicy;
 }
+function allPublishedGlobalDecisionsMatchBaseline(policy) {
+  for (const id of FEATURE_POLICY_ACTIVE_IDS) {
+    for (const tier of ["guest", "basic", "plus", "pro"]) {
+      const decision = policy?.features?.[id]?.[tier];
+      if (typeof decision !== "boolean" || decision !== (FEATURE_BASELINE_RULES[id]?.[tier] === true)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 async function readStoredFeaturePolicy() {
   const stored = await upstashCommand("GET", FEATURE_POLICY_KEY);
   const parsed = parseStoredJson(stored, "feature access policy");
@@ -2792,6 +2825,80 @@ app.put("/admin/features/config", requireAdminRunDeletion, express.json({ limit:
     const invalid = /Invalid|Unknown/.test(String(error.message));
     console.error("[FEATURE ACCESS] Publish failed:", error.message);
     return res.status(invalid ? 400 : 503).json({ success: false, error: invalid ? error.message : "Feature configuration could not be saved" });
+  }
+});
+
+app.post("/admin/features/reaffirm-baseline", requireAdminRunDeletion, async (req, res) => {
+  try {
+    const currentRaw = await upstashCommand("GET", FEATURE_POLICY_KEY);
+    const parsed = parseStoredJson(currentRaw, "feature access policy");
+    if (!currentRaw || !parsed) {
+      return res.status(409).json({ success: false, error: "A published feature policy is required." });
+    }
+    const current = validateFeaturePolicy(parsed);
+    if (!current.governance) {
+      return res.status(409).json({ success: false, error: "The published feature policy has no governance revision." });
+    }
+    if (secureEqualText(current.governance.baseline_sha256, FEATURE_BASELINE.sha256)) {
+      return res.status(409).json({ success: false, error: "The published policy already uses the current baseline fingerprint." });
+    }
+    if (!allPublishedGlobalDecisionsMatchBaseline(current)) {
+      return res.status(409).json({
+        success: false,
+        error: "Reaffirmation requires all 56 published global decisions to explicitly match the current baseline."
+      });
+    }
+
+    const previousRevision = current.governance.revision;
+    const reaffirmedAt = new Date().toISOString();
+    const config = JSON.parse(JSON.stringify(current));
+    config.governance = {
+      revision: previousRevision + 1,
+      published_at: reaffirmedAt,
+      baseline_sha256: FEATURE_BASELINE.sha256
+    };
+    const historyRecord = {
+      schema: 1,
+      revision: previousRevision,
+      archived_at: reaffirmedAt,
+      archived_by_discord_id: String(req.mdpAdmin.discord_id),
+      reason: "baseline_reaffirmed",
+      policy: current
+    };
+    const result = Number(await upstashCommand(
+      "EVAL",
+      REAFFIRM_FEATURE_BASELINE_SCRIPT,
+      2,
+      FEATURE_POLICY_KEY,
+      featurePolicyHistoryKey(previousRevision),
+      currentRaw,
+      JSON.stringify(historyRecord),
+      JSON.stringify(config)
+    ));
+    if (result === 0) {
+      return res.status(409).json({ success: false, error: "The feature policy changed during reaffirmation. Reload and verify it again." });
+    }
+    if (result === -1) {
+      return res.status(409).json({ success: false, error: `Governance revision ${previousRevision} has a conflicting history record.` });
+    }
+    if (result !== 1) throw new Error("Unexpected feature-policy reaffirmation result");
+
+    featurePolicyCache = { value: config, at: Date.now() };
+    console.log(
+      `[FEATURE ACCESS] Baseline reaffirmed as revision ${config.governance.revision} ` +
+      `by Discord administrator ${req.mdpAdmin.discord_id}; revision ${previousRevision} archived.`
+    );
+    return res.json({
+      success: true,
+      config,
+      baseline: FEATURE_BASELINE,
+      previous_revision: previousRevision,
+      history_preserved: true,
+      effective_permissions_changed: false
+    });
+  } catch (error) {
+    console.error("[FEATURE ACCESS] Baseline reaffirmation failed:", error.message);
+    return res.status(503).json({ success: false, error: "The baseline could not be reaffirmed." });
   }
 });
 
