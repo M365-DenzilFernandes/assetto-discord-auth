@@ -3585,15 +3585,41 @@
       }
     }
   
-      /* Feature Access: isolated Service Control Center styling. */
-      .feature-admin-head,.feature-admin-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-      .feature-admin-head h3{margin:0;color:var(--cyan);font-family:var(--font-display);font-size:17px}
-      .feature-admin-head p,.feature-admin-foot{color:var(--muted);font-size:11px;line-height:1.5}
-      .feature-admin-toolbar label{display:flex;gap:9px;align-items:center;font-size:12px;color:var(--muted)}
+      /* Stage 19 Feature Governance: isolated Service Control Center styling. */
+      .feature-admin-head,.feature-admin-toolbar,.feature-baseline-strip{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+      .feature-admin-head{margin-bottom:12px}.feature-admin-head h3{margin:0;color:var(--cyan);font-family:var(--font-display);font-size:17px}
+      .feature-admin-head p,.feature-admin-foot,.feature-baseline-copy{color:var(--muted);font-size:11px;line-height:1.5}
+      .feature-baseline-strip{padding:11px 12px;margin:0 0 12px;border:1px solid rgba(79,223,255,.2);border-radius:7px;background:rgba(9,16,20,.7)}
+      .feature-baseline-copy strong{color:var(--text);font-size:12px}.feature-baseline-copy code{color:var(--cyan);font-size:10px}
+      .feature-baseline-state{font-size:10px;font-weight:900;letter-spacing:.45px;text-transform:uppercase;padding:5px 8px;border-radius:999px;border:1px solid rgba(150,164,172,.35);color:var(--muted)}
+      .feature-baseline-state.ok{color:var(--green);border-color:rgba(64,255,64,.36);background:rgba(64,255,64,.07)}
+      .feature-baseline-state.warn{color:var(--amber);border-color:rgba(255,190,72,.42);background:rgba(255,190,72,.08)}
+      .feature-governance-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 0 12px}
+      .feature-governance-card{padding:10px 11px;border:1px solid rgba(150,164,172,.18);border-radius:7px;background:rgba(8,13,16,.72)}
+      .feature-governance-card .label{display:block;color:var(--muted);font-size:9px;font-weight:900;letter-spacing:.55px;text-transform:uppercase}
+      .feature-governance-card strong{display:block;margin-top:4px;color:var(--text);font-family:var(--font-display);font-size:18px}
+      .feature-governance-card.reviewed strong,.feature-governance-card.matches strong{color:var(--green)}
+      .feature-governance-card.unreviewed strong{color:#c7d1d6}.feature-governance-card.overrides strong{color:var(--amber)}
+      .feature-admin-toolbar{margin-bottom:10px}.feature-admin-toolbar .feature-toolbar-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+      .feature-admin-toolbar label{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--muted)}
       .feature-admin-toolbar select,.feature-table select{background:#11191e;color:var(--text);border:1px solid rgba(79,223,255,.35);border-radius:5px;padding:7px}
-      .feature-admin-note{padding:9px;color:var(--cyan);font-size:12px}
-      .feature-table-wrap{overflow-x:auto}.feature-table{table-layout:auto;min-width:640px}.feature-table td{height:auto;padding:9px 10px}.feature-table td:first-child{color:#e9f2f5;font-weight:800}.feature-table select{width:100%;min-width:88px}
-      .feature-table select:disabled{opacity:.6}.feature-admin-foot{margin-top:12px}
+      .feature-admin-note{min-height:18px;padding:8px 2px;color:var(--cyan);font-size:11px}
+      .feature-table-wrap{overflow-x:auto;border:1px solid rgba(150,164,172,.15);border-radius:7px}
+      .feature-table{table-layout:auto;min-width:1120px;margin:0}.feature-table th{font-size:9px;letter-spacing:.45px;white-space:nowrap}
+      .feature-table td{height:auto;padding:9px 9px;vertical-align:top;border-bottom-color:rgba(150,164,172,.1)}
+      .feature-table td:first-child{color:#e9f2f5;font-weight:800;min-width:190px}.feature-table td:nth-child(2){min-width:116px}
+      .feature-name{display:block}.feature-id{display:block;margin-top:3px;color:var(--muted);font-family:monospace;font-size:9px;font-weight:400}
+      .feature-tag{display:inline-block;margin:5px 4px 0 0;padding:2px 5px;border-radius:999px;font-size:8px;letter-spacing:.35px;text-transform:uppercase;color:var(--amber);border:1px solid rgba(255,190,72,.35)}
+      .feature-tag.safety{color:#ff8f8f;border-color:rgba(255,105,105,.35)}
+      .feature-row-governance{font-size:10px;color:var(--muted);line-height:1.35}.feature-row-governance strong{display:block;color:var(--text);font-size:12px}
+      .feature-progress{height:3px;margin:6px 0;background:rgba(150,164,172,.16);border-radius:99px;overflow:hidden}.feature-progress span{display:block;height:100%;background:var(--green)}
+      .feature-table select{width:100%;min-width:96px;font-size:11px}.feature-table select:disabled{opacity:.55}
+      .feature-cell-facts{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.feature-fact,.feature-decision-state{font-size:8px;line-height:1.2;padding:2px 4px;border-radius:3px;background:rgba(150,164,172,.09);color:var(--muted);white-space:nowrap}
+      .feature-fact.allow{color:var(--green)}.feature-fact.deny{color:#ff8f8f}.feature-decision-state.match{color:var(--green);background:rgba(64,255,64,.08)}
+      .feature-decision-state.override{color:var(--amber);background:rgba(255,190,72,.09)}.feature-decision-state.unreviewed{color:#c7d1d6}
+      .feature-developer-cell{min-width:104px;color:var(--green);font-size:10px;font-weight:800}.feature-developer-cell small{display:block;margin-top:5px;color:var(--muted);font-weight:400}
+      .feature-admin-foot{margin-top:12px}.feature-empty-row td{text-align:center!important;color:var(--muted)!important;padding:24px!important}
+      @media(max-width:900px){.feature-governance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
     </style>
 </head>
@@ -3685,11 +3711,18 @@
             <div class="service-foot" id="service-versions-foot"></div>
           </div>
                       <div aria-labelledby="service-features-tab" class="service-view" hidden id="service-features-view" role="tabpanel">
-              <div class="feature-admin-head"><div><h3>Feature Access Manager</h3><p>Default keeps the client rule. Allow and Deny publish explicit overrides.</p></div><span class="view-chip" id="feature-admin-status">Read only</span></div>
-              <div class="feature-admin-toolbar"><label>Scope <select id="feature-scope"><option value="global">Global defaults</option></select></label><button class="action" id="feature-reload" type="button">Reload</button><button class="action" id="feature-discard" type="button">Discard edits</button><button class="action primary" id="feature-publish" disabled type="button">Publish configuration</button></div>
+              <div class="feature-admin-head"><div><h3>Feature Access Governance</h3><p>Default is unreviewed. Allow and Deny are explicit governance decisions, even when they match the client baseline.</p></div><span class="view-chip" id="feature-admin-status">Read only</span></div>
+              <div class="feature-baseline-strip"><div class="feature-baseline-copy"><strong id="feature-baseline-name">Loading client baseline…</strong><br><span id="feature-baseline-detail">Retrieving the versioned permission fingerprint.</span></div><span class="feature-baseline-state" id="feature-baseline-state">Checking baseline</span></div>
+              <div class="feature-governance-summary" aria-label="Feature governance summary">
+                <div class="feature-governance-card reviewed"><span class="label">Reviewed</span><strong id="feature-reviewed-count">—</strong></div>
+                <div class="feature-governance-card unreviewed"><span class="label">Unreviewed</span><strong id="feature-unreviewed-count">—</strong></div>
+                <div class="feature-governance-card matches"><span class="label">Explicit matches</span><strong id="feature-match-count">—</strong></div>
+                <div class="feature-governance-card overrides"><span class="label">Overrides</span><strong id="feature-override-count">—</strong></div>
+              </div>
+              <div class="feature-admin-toolbar"><div class="feature-toolbar-group"><label>Scope <select id="feature-scope"><option value="global">Global defaults</option></select></label><label>Show <select id="feature-filter"><option value="all">All features</option><option value="unreviewed">Needs review</option><option value="overrides">Overrides</option><option value="legacy">Legacy IDs</option></select></label></div><div class="feature-toolbar-group"><button class="action" id="feature-reload" type="button">Reload</button><button class="action" id="feature-discard" type="button">Discard edits</button><button class="action primary" id="feature-publish" disabled type="button">Publish configuration</button></div></div>
               <div class="feature-admin-note" id="feature-message" role="status">Loading feature policy...</div>
-              <div class="feature-table-wrap"><table class="feature-table"><thead><tr><th>Feature</th><th>Guest</th><th>Pro</th><th>Basic</th><th>Plus</th></tr></thead><tbody id="feature-rows"></tbody></table></div>
-              <div class="feature-admin-foot">Changes require verified Discord administrator authentication. Developer permissions remain local. Existing client defaults are unchanged unless overridden.</div>
+              <div class="feature-table-wrap"><table class="feature-table"><thead><tr><th>Feature</th><th>Governance</th><th>Guest</th><th>Pro</th><th>Basic</th><th>Plus</th><th>Developer</th></tr></thead><tbody id="feature-rows"></tbody></table></div>
+              <div class="feature-admin-foot">Baseline shows the frozen v3.0.71 client defaults. Effective access applies the published online decision to that baseline. Developer permissions remain local and ZMAX Automatic Launch remains Pro-only. Server scopes govern sponsored tiers only.</div>
             </div>
 <div aria-labelledby="service-admin-tab" class="service-view" hidden="" id="service-admin-view"
             role="tabpanel">
@@ -5819,76 +5852,169 @@
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
     
-      // Feature Access Administration. No effect on public dashboard views.
-      const FEATURE_NAMES = [
-        ['miniMap','MiniMap'],['runHistory','Run History'],['tireTemps','Tire Temperatures'],['sessionTracker','Session Tracker'],
-        ['gripDisplay','Grip Display'],['reactionTime','Reaction Time (R/T)'],['zmaxAutoLaunch','ZMAX Automatic Launch'],['teleportManager','Teleport Access'],['dragySlips','Dragy Slips'],
-        ['liveRunSlip','Live Run Slip'],['powertrain','Powertrain'],['pedalsDisplay','Pedals Display'],
-        ['runCardSettings','Run Card Settings'],['teleportManagerSettings','Teleport Manager Settings'],
-        ['teleportSidebar','Teleport Sidebar'],
-        ['tronMode','TRON Mode'],['startGuide','Start Guide']
-      ];
-      const featureState = { saved:null, draft:null, busy:false };
+      // Stage 19 Feature Access Governance. No effect on public dashboard views.
+      const FEATURE_TIERS = ['guest', 'pro', 'basic', 'plus'];
+      const featureState = { saved: null, draft: null, baseline: null, busy: false };
       const featureAdmin = () => Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin && adminAuthState.csrfToken);
       const featureClone = value => JSON.parse(JSON.stringify(value));
       const featureScope = () => $('#feature-scope').value;
-      function featureTarget(policy, scope, create=false) {
-        if (scope==='global') return policy.features;
-        if (create && !policy.servers[scope]) policy.servers[scope]={features:{}};
+      const featureCatalog = () => Array.isArray(featureState.baseline?.features) ? featureState.baseline.features : [];
+      function featureTarget(policy, scope, create = false) {
+        if (scope === 'global') return policy.features;
+        if (create && !policy.servers[scope]) policy.servers[scope] = { features: {} };
         return policy.servers[scope]?.features || {};
       }
-      function featureMessage(message){ $('#feature-message').textContent=message; }
+      function featureBaselineValue(feature, tier) { return feature?.defaults?.[tier] === true }
+      function featureLocalDecision(policy, scope, id, tier) {
+        const value = featureTarget(policy, scope)?.[id]?.[tier];
+        return typeof value === 'boolean' ? value : undefined;
+      }
+      function featureEffectiveValue(policy, scope, feature, tier) {
+        const baseline = featureBaselineValue(feature, tier);
+        if (tier === 'dev') return baseline;
+        if (feature.safety === 'pro-only' && tier !== 'pro') return false;
+        const globalValue = policy?.features?.[feature.id]?.[tier];
+        if (scope === 'global' || tier === 'guest' || tier === 'pro') {
+          return typeof globalValue === 'boolean' ? globalValue : baseline;
+        }
+        const serverFeature = policy?.servers?.[scope]?.features?.[feature.id];
+        if (serverFeature && typeof serverFeature === 'object') {
+          return typeof serverFeature[tier] === 'boolean' ? serverFeature[tier] : baseline;
+        }
+        return typeof globalValue === 'boolean' ? globalValue : baseline;
+      }
+      function featureApplicableTiers(scope) { return scope === 'global' ? FEATURE_TIERS : ['basic', 'plus'] }
+      function featureRowStats(feature, scope) {
+        const tiers = featureApplicableTiers(scope);
+        let matches = 0, overrides = 0;
+        tiers.forEach(tier => {
+          const decision = featureLocalDecision(featureState.draft, scope, feature.id, tier);
+          if (typeof decision !== 'boolean') return;
+          if (decision === featureBaselineValue(feature, tier)) matches += 1; else overrides += 1;
+        });
+        return { total: tiers.length, reviewed: matches + overrides, unreviewed: tiers.length - matches - overrides, matches, overrides };
+      }
+      function featureGovernanceSummary(scope = featureScope()) {
+        return featureCatalog().reduce((summary, feature) => {
+          const row = featureRowStats(feature, scope);
+          Object.keys(summary).forEach(key => { summary[key] += row[key] });
+          return summary;
+        }, { total: 0, reviewed: 0, unreviewed: 0, matches: 0, overrides: 0 });
+      }
+      function featureMessage(message) { $('#feature-message').textContent = message }
+      function featureRenderBaseline() {
+        const baseline = featureState.baseline, governance = featureState.draft?.governance || {};
+        const state = $('#feature-baseline-state');
+        state.className = 'feature-baseline-state';
+        if (!baseline) {
+          $('#feature-baseline-name').textContent = 'Loading client baseline…';
+          $('#feature-baseline-detail').textContent = 'Retrieving the versioned permission fingerprint.';
+          state.textContent = 'Checking baseline'; return;
+        }
+        $('#feature-baseline-name').textContent = `Client v${baseline.client_version} · ${baseline.feature_count} registered features`;
+        const revision = Number(governance.revision) || 0;
+        const published = governance.published_at ? new Date(governance.published_at).toLocaleString() : 'not yet published';
+        $('#feature-baseline-detail').innerHTML = `Baseline ${esc(baseline.id)} · Fingerprint <code title="${esc(baseline.fingerprint)}">${esc(baseline.fingerprint.slice(0, 12))}…</code> · Policy revision ${revision} · ${esc(published)}`;
+        if (!revision || !governance.baseline_fingerprint) {
+          state.classList.add('warn'); state.textContent = 'Policy not stamped';
+        } else if (governance.baseline_fingerprint === baseline.fingerprint) {
+          state.classList.add('ok'); state.textContent = 'Baseline aligned';
+        } else {
+          state.classList.add('warn'); state.textContent = 'Baseline drift';
+        }
+      }
+      function featureDecisionCell(feature, tier, scope, editable) {
+        const baseline = featureBaselineValue(feature, tier);
+        const effective = featureEffectiveValue(featureState.draft, scope, feature, tier);
+        if (scope !== 'global' && (tier === 'guest' || tier === 'pro')) {
+          return `<td><div class="feature-developer-cell">Global only<small>Effective: ${effective ? 'Allow' : 'Deny'}</small></div></td>`;
+        }
+        const decision = featureLocalDecision(featureState.draft, scope, feature.id, tier);
+        const selected = decision === true ? 'allow' : decision === false ? 'deny' : 'default';
+        const proOnly = feature.safety === 'pro-only' && tier !== 'pro';
+        const options = proOnly ? [['default', scope === 'global' ? 'Default' : 'Default / Inherit'], ['deny', 'Deny']]
+          : [['default', scope === 'global' ? 'Default' : 'Default / Inherit'], ['allow', 'Allow'], ['deny', 'Deny']];
+        const state = typeof decision !== 'boolean' ? ['unreviewed', 'Unreviewed']
+          : decision === baseline ? ['match', 'Explicit match'] : ['override', 'Override'];
+        return `<td><select data-feature="${esc(feature.id)}" data-tier="${tier}" aria-label="${esc(feature.label)} ${tier}" ${editable ? '' : 'disabled'}>${options.map(([value, label]) => `<option value="${value}" ${selected === value ? 'selected' : ''}>${label}</option>`).join('')}</select><div class="feature-cell-facts"><span class="feature-fact ${baseline ? 'allow' : 'deny'}">B ${baseline ? 'Allow' : 'Deny'}</span><span class="feature-fact ${effective ? 'allow' : 'deny'}">E ${effective ? 'Allow' : 'Deny'}</span><span class="feature-decision-state ${state[0]}">${state[1]}</span></div></td>`;
+      }
+      function featureMatchesFilter(feature, stats) {
+        const filter = $('#feature-filter').value;
+        if (filter === 'unreviewed') return stats.unreviewed > 0;
+        if (filter === 'overrides') return stats.overrides > 0;
+        if (filter === 'legacy') return feature.legacy === true;
+        return true;
+      }
       function featureRender() {
-        const editable=featureAdmin() && !featureState.busy && Boolean(featureState.draft);
-        $('#feature-admin-status').textContent=featureAdmin()?'Administrator verified':'Read only';
-        $('#feature-publish').disabled=!editable || JSON.stringify(featureState.draft)===JSON.stringify(featureState.saved);
-        $('#feature-discard').disabled=!featureState.draft || featureState.busy;
-        const scope=featureScope(), permissions=featureState.draft ? featureTarget(featureState.draft,scope) : {};
-        $('#feature-rows').innerHTML=FEATURE_NAMES.map(([id,label])=>`<tr><td>${esc(label)}</td>${['guest','pro','basic','plus'].map(tier=>{
-          const value=permissions[id]?.[tier], selected=value===true?'allow':value===false?'deny':'default';
-          const proOnly=id==='zmaxAutoLaunch' && tier!=='pro';
-          return `<td><select data-feature="${esc(id)}" data-tier="${tier}" aria-label="${esc(label)} ${tier}" ${editable?'':'disabled'}>${(proOnly?[['default','Default'],['deny','Deny']]:[['default','Default'],['allow','Allow'],['deny','Deny']]).map(([v,l])=>`<option value="${v}" ${selected===v?'selected':''}>${l}</option>`).join('')}</select></td>`;
-        }).join('')}</tr>`).join('');
+        const editable = featureAdmin() && !featureState.busy && Boolean(featureState.draft);
+        $('#feature-admin-status').textContent = featureAdmin() ? 'Administrator verified' : 'Read only';
+        $('#feature-publish').disabled = !editable || JSON.stringify(featureState.draft) === JSON.stringify(featureState.saved);
+        $('#feature-discard').disabled = !featureState.draft || featureState.busy;
+        $('#feature-reload').disabled = featureState.busy;
+        featureRenderBaseline();
+        const summary = featureGovernanceSummary();
+        $('#feature-reviewed-count').textContent = summary.total ? `${summary.reviewed}/${summary.total}` : '—';
+        $('#feature-unreviewed-count').textContent = summary.total ? summary.unreviewed.toLocaleString() : '—';
+        $('#feature-match-count').textContent = summary.total ? summary.matches.toLocaleString() : '—';
+        $('#feature-override-count').textContent = summary.total ? summary.overrides.toLocaleString() : '—';
+        const scope = featureScope();
+        const rows = featureCatalog().map(feature => ({ feature, stats: featureRowStats(feature, scope) }))
+          .filter(({ feature, stats }) => featureMatchesFilter(feature, stats));
+        $('#feature-rows').innerHTML = rows.length ? rows.map(({ feature, stats }) => {
+          const percent = stats.total ? Math.round(stats.reviewed / stats.total * 100) : 0;
+          const tags = `${feature.legacy ? '<span class="feature-tag">Legacy ID</span>' : ''}${feature.safety ? '<span class="feature-tag safety">Pro-only safeguard</span>' : ''}`;
+          const rowState = stats.overrides ? `${stats.overrides} override${stats.overrides === 1 ? '' : 's'}` : stats.unreviewed ? `${stats.unreviewed} still default` : 'Baseline matched';
+          return `<tr><td><span class="feature-name">${esc(feature.label)}</span><span class="feature-id">${esc(feature.id)}</span>${tags}</td><td><div class="feature-row-governance"><strong>${stats.reviewed}/${stats.total} reviewed</strong><div class="feature-progress" aria-hidden="true"><span style="width:${percent}%"></span></div>${esc(rowState)}</div></td>${FEATURE_TIERS.map(tier => featureDecisionCell(feature, tier, scope, editable)).join('')}<td class="feature-developer-cell">${featureBaselineValue(feature, 'dev') ? 'Allow' : 'Deny'}<small>Local only</small></td></tr>`;
+        }).join('') : '<tr class="feature-empty-row"><td colspan="7">No features match this governance filter.</td></tr>';
       }
       async function featureLoad() {
-        featureState.busy=true; featureRender(); featureMessage('Loading published configuration...');
+        featureState.busy = true; featureRender(); featureMessage('Loading baseline and published configuration…');
         try {
-          const response=await fetch(apiUrl('/features/config'),{cache:'no-store'});
-          if(!response.ok) throw new Error(`HTTP ${response.status}`);
-          const config=await response.json();
-          if(config.schema!==1 || !config.features || !config.servers) throw new Error('Unexpected feature configuration');
-          featureState.saved=featureClone(config); featureState.draft=featureClone(config);
-          const select=$('#feature-scope'), previous=select.value;
-          select.innerHTML='<option value="global">Global defaults</option>'+Object.keys(config.servers).map(key=>`<option value="${esc(key)}">Server ${esc(key.slice(0,12))}...</option>`).join('');
-          if([...select.options].some(option=>option.value===previous)) select.value=previous;
-          featureMessage('Published configuration loaded. Sign in to edit and publish.');
-        } catch(error){featureMessage(`Unable to load feature policy: ${error.message}`)}
-        finally{featureState.busy=false;featureRender()}
+          const [baselineResponse, configResponse] = await Promise.all([
+            fetch(apiUrl('/features/baseline'), { cache: 'no-store', headers: { Accept: 'application/json' } }),
+            fetch(apiUrl('/features/config'), { cache: 'no-store', headers: { Accept: 'application/json' } })
+          ]);
+          if (!baselineResponse.ok || !configResponse.ok) throw new Error(`HTTP ${!baselineResponse.ok ? baselineResponse.status : configResponse.status}`);
+          const baselinePayload = await baselineResponse.json(), config = await configResponse.json();
+          if (!baselinePayload?.success || !baselinePayload.baseline || !Array.isArray(baselinePayload.baseline.features)) throw new Error('Unexpected feature baseline');
+          if (config.schema !== 1 || !config.features || !config.servers) throw new Error('Unexpected feature configuration');
+          featureState.baseline = featureClone(baselinePayload.baseline);
+          featureState.saved = featureClone(config); featureState.draft = featureClone(config);
+          const select = $('#feature-scope'), previous = select.value;
+          select.innerHTML = '<option value="global">Global defaults</option>' + Object.keys(config.servers).map(key => `<option value="${esc(key)}">Server ${esc(key.slice(0, 12))}…</option>`).join('');
+          if ([...select.options].some(option => option.value === previous)) select.value = previous;
+          const summary = featureGovernanceSummary(select.value);
+          featureMessage(`Published configuration loaded. ${summary.reviewed} of ${summary.total} decisions are explicitly governed in this scope.`);
+        } catch (error) { featureMessage(`Unable to load feature governance: ${error.message}`) }
+        finally { featureState.busy = false; featureRender() }
       }
-      $('#feature-rows').addEventListener('change',event=>{
-        const control=event.target.closest('[data-feature][data-tier]');
-        if(!control || !featureAdmin() || !featureState.draft) return;
-        const target=featureTarget(featureState.draft,featureScope(),true), id=control.dataset.feature, tier=control.dataset.tier;
-        if(!target[id]) target[id]={};
-        if(control.value==='default') delete target[id][tier]; else target[id][tier]=control.value==='allow';
-        if(!Object.keys(target[id]).length) delete target[id];
-        featureMessage('Unpublished changes. Review before publishing.'); featureRender();
+      $('#feature-rows').addEventListener('change', event => {
+        const control = event.target.closest('[data-feature][data-tier]');
+        if (!control || !featureAdmin() || !featureState.draft) return;
+        const target = featureTarget(featureState.draft, featureScope(), true), id = control.dataset.feature, tier = control.dataset.tier;
+        if (!target[id]) target[id] = {};
+        if (control.value === 'default') delete target[id][tier]; else target[id][tier] = control.value === 'allow';
+        if (!Object.keys(target[id]).length) delete target[id];
+        featureMessage('Unpublished governance changes. Review the baseline and effective access before publishing.'); featureRender();
       });
-      $('#feature-scope').addEventListener('change',featureRender);
-      $('#feature-reload').addEventListener('click',()=>{if(featureState.draft && JSON.stringify(featureState.draft)!==JSON.stringify(featureState.saved) && !confirm('Discard unpublished edits and reload?'))return;featureLoad()});
-      $('#feature-discard').addEventListener('click',()=>{if(featureState.saved){featureState.draft=featureClone(featureState.saved);featureMessage('Unpublished changes discarded.');featureRender()}});
-      $('#feature-publish').addEventListener('click',async()=>{
-        if(!featureAdmin() || !featureState.draft || featureState.busy) return;
-        if(!confirm('Publish these feature permissions to all new clients? Changes can take up to 10 minutes to refresh.'))return;
-        featureState.busy=true;featureRender();featureMessage('Publishing...');
-        try{
-          const response=await fetch(apiUrl('/admin/features/config'),{method:'PUT',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-Token':adminAuthState.csrfToken},body:JSON.stringify(featureState.draft)});
-          const payload=await response.json().catch(()=>null);
-          if(!response.ok || !payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
-          featureState.saved=featureClone(payload.config);featureState.draft=featureClone(payload.config);
-          featureMessage('Published successfully. Clients will refresh automatically.');
-        }catch(error){featureMessage(`Publish failed: ${error.message}`)}
-        finally{featureState.busy=false;featureRender()}
+      $('#feature-scope').addEventListener('change', () => { featureRender(); const summary = featureGovernanceSummary(); featureMessage(`${summary.reviewed} of ${summary.total} decisions are explicitly governed in this scope.`) });
+      $('#feature-filter').addEventListener('change', featureRender);
+      $('#feature-reload').addEventListener('click', () => { if (featureState.draft && JSON.stringify(featureState.draft) !== JSON.stringify(featureState.saved) && !confirm('Discard unpublished governance edits and reload?')) return; featureLoad() });
+      $('#feature-discard').addEventListener('click', () => { if (featureState.saved) { featureState.draft = featureClone(featureState.saved); featureMessage('Unpublished governance changes discarded.'); featureRender() } });
+      $('#feature-publish').addEventListener('click', async () => {
+        if (!featureAdmin() || !featureState.draft || featureState.busy) return;
+        const summary = featureGovernanceSummary();
+        const nextRevision = (Number(featureState.saved?.governance?.revision) || 0) + 1;
+        if (!confirm(`Publish governance revision ${nextRevision}? ${summary.reviewed} of ${summary.total} decisions in this scope are explicit, including ${summary.overrides} baseline override${summary.overrides === 1 ? '' : 's'}. Clients can take up to 10 minutes to refresh.`)) return;
+        featureState.busy = true; featureRender(); featureMessage('Publishing governance configuration…');
+        try {
+          const response = await fetch(apiUrl('/admin/features/config'), { method: 'PUT', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': adminAuthState.csrfToken }, body: JSON.stringify(featureState.draft) });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok || !payload?.success) throw new Error(payload?.error || `HTTP ${response.status}`);
+          featureState.saved = featureClone(payload.config); featureState.draft = featureClone(payload.config);
+          featureMessage(`Governance revision ${payload.config.governance?.revision || nextRevision} published successfully. Clients will refresh automatically.`);
+        } catch (error) { featureMessage(`Publish failed: ${error.message}`) }
+        finally { featureState.busy = false; featureRender() }
       });
 
 // Export only the currently visible/filtered API window, never private backend records.
