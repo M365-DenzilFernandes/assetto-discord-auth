@@ -29,7 +29,7 @@ app.use(
 app.use(express.json({ limit: `${RUN_MAX_BODY_KB}kb` }));
 
 // Allow public browser access to Service Control Center endpoints.
-app.use(['/health', '/config'], (req, res, next) => {
+app.use(['/health', '/config', '/features'], (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     next();
 });
@@ -2475,15 +2475,64 @@ app.get("/config", async (_req, res) => {
 });
 
 // v3.0.71 feature permissions: separate from legacy /config to protect older clients.
+// Stage 19 freezes these client defaults as a versioned governance baseline. The
+// online policy still contains only explicit Allow/Deny decisions; a missing
+// value remains Default and therefore follows the client rule.
 const FEATURE_POLICY_KEY = "mydragypro:config:feature-access:v1";
 const FEATURE_POLICY_CACHE_MS = 60 * 1000;
-let featurePolicyCache = { value: { schema: 1, features: {}, servers: {} }, at: 0 };
-const FEATURE_POLICY_IDS = new Set([
-  "controlCenterPro", "controlCenterPlus", "tireTemps", "miniMap", "runHistory",
-  "sessionTracker", "teleportManager", "gripDisplay", "reactionTime", "zmaxAutoLaunch", "dragySlips", "liveRunSlip",
-  "powertrain", "pedalsDisplay", "runCardSettings", "teleportManagerSettings",
-  "teleportSidebar", "controlCenterTireTemps", "tronMode", "startGuide"
-]);
+const FEATURE_BASELINE_ID = "v3.0.71-baseline-1";
+const FEATURE_BASELINE_CLIENT_VERSION = "3.0.71";
+const FEATURE_GOVERNABLE_ROLES = ["guest", "pro", "basic", "plus"];
+const FEATURE_BASELINE_ROLES = [...FEATURE_GOVERNABLE_ROLES, "dev"];
+const FEATURE_CATALOG = [
+  { id: "miniMap", label: "MiniMap", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "runHistory", label: "Run History", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "tireTemps", label: "Tire Temperatures", defaults: { guest: false, pro: true, basic: true, plus: true, dev: true } },
+  { id: "sessionTracker", label: "Session Tracker", defaults: { guest: false, pro: true, basic: true, plus: true, dev: true } },
+  { id: "gripDisplay", label: "Grip Display", defaults: { guest: false, pro: true, basic: false, plus: false, dev: true } },
+  { id: "reactionTime", label: "Reaction Time (R/T)", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "zmaxAutoLaunch", label: "ZMAX Automatic Launch", safety: "pro-only", defaults: { guest: false, pro: true, basic: false, plus: false, dev: true } },
+  { id: "teleportManager", label: "Teleport Access", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "dragySlips", label: "Dragy Slips", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "liveRunSlip", label: "Live Run Slip", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "powertrain", label: "Powertrain", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "pedalsDisplay", label: "Pedals Display", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "runCardSettings", label: "Run Card Settings", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "teleportManagerSettings", label: "Teleport Manager Settings", defaults: { guest: false, pro: true, basic: false, plus: false, dev: true } },
+  { id: "teleportSidebar", label: "Teleport Sidebar", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "tronMode", label: "TRON Mode", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "startGuide", label: "Start Guide", defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "controlCenterPro", label: "Control Center Pro", legacy: true, defaults: { guest: false, pro: true, basic: false, plus: false, dev: true } },
+  { id: "controlCenterPlus", label: "Control Center Plus", legacy: true, defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } },
+  { id: "controlCenterTireTemps", label: "Control Center Tire Temperatures", legacy: true, defaults: { guest: false, pro: true, basic: false, plus: true, dev: true } }
+];
+function stableFeatureJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableFeatureJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableFeatureJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+const FEATURE_BASELINE_FEATURES = Object.fromEntries(
+  [...FEATURE_CATALOG]
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map(feature => [feature.id, Object.fromEntries(FEATURE_BASELINE_ROLES.map(role => [role, feature.defaults[role] === true]))])
+);
+const FEATURE_BASELINE_FINGERPRINT = crypto.createHash("sha256").update(stableFeatureJson({
+  id: FEATURE_BASELINE_ID,
+  client_version: FEATURE_BASELINE_CLIENT_VERSION,
+  features: FEATURE_BASELINE_FEATURES
+})).digest("hex");
+const FEATURE_POLICY_IDS = new Set(FEATURE_CATALOG.map(feature => feature.id));
+function emptyFeaturePolicy() {
+  return {
+    schema: 1,
+    features: {},
+    servers: {},
+    governance: { baseline_id: null, baseline_fingerprint: null, revision: 0, published_at: null }
+  };
+}
+let featurePolicyCache = { value: emptyFeaturePolicy(), at: 0 };
 function validateFeaturePolicy(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.schema !== 1) throw new Error("Invalid feature policy schema");
   const cleanFeatures = (features) => {
@@ -2493,7 +2542,7 @@ function validateFeaturePolicy(raw) {
       if (!FEATURE_POLICY_IDS.has(name) || !tiers || typeof tiers !== "object" || Array.isArray(tiers)) throw new Error("Unknown feature permission");
       clean[name] = {};
       for (const [tier, value] of Object.entries(tiers)) {
-        if (!["guest", "pro", "basic", "plus"].includes(tier) || typeof value !== "boolean") throw new Error("Invalid feature tier");
+        if (!FEATURE_GOVERNABLE_ROLES.includes(tier) || typeof value !== "boolean") throw new Error("Invalid feature tier");
         if (name === "zmaxAutoLaunch" && tier !== "pro" && value === true) throw new Error("ZMAX Automatic Launch is Pro-only");
         clean[name][tier] = value;
       }
@@ -2508,8 +2557,40 @@ function validateFeaturePolicy(raw) {
       servers[digest.toLowerCase()] = { features: cleanFeatures(value.features) };
     }
   }
-  return { schema: 1, features: cleanFeatures(raw.features), servers };
+  const sourceGovernance = raw.governance && typeof raw.governance === "object" && !Array.isArray(raw.governance)
+    ? raw.governance : {};
+  const baselineId = typeof sourceGovernance.baseline_id === "string" && /^[a-z0-9._-]{1,80}$/i.test(sourceGovernance.baseline_id)
+    ? sourceGovernance.baseline_id : null;
+  const baselineFingerprint = typeof sourceGovernance.baseline_fingerprint === "string" && /^[a-f0-9]{64}$/i.test(sourceGovernance.baseline_fingerprint)
+    ? sourceGovernance.baseline_fingerprint.toLowerCase() : null;
+  const revision = Number.isSafeInteger(sourceGovernance.revision) && sourceGovernance.revision >= 0
+    ? sourceGovernance.revision : 0;
+  const publishedAt = typeof sourceGovernance.published_at === "string" && !Number.isNaN(Date.parse(sourceGovernance.published_at))
+    ? new Date(sourceGovernance.published_at).toISOString() : null;
+  return {
+    schema: 1,
+    features: cleanFeatures(raw.features),
+    servers,
+    governance: { baseline_id: baselineId, baseline_fingerprint: baselineFingerprint, revision, published_at: publishedAt }
+  };
 }
+app.get("/features/baseline", (_req, res) => {
+  noStore(res);
+  res.set("X-Content-Type-Options", "nosniff");
+  return res.status(200).json({
+    success: true,
+    schema: 1,
+    baseline: {
+      id: FEATURE_BASELINE_ID,
+      client_version: FEATURE_BASELINE_CLIENT_VERSION,
+      fingerprint: FEATURE_BASELINE_FINGERPRINT,
+      feature_count: FEATURE_CATALOG.length,
+      governable_roles: FEATURE_GOVERNABLE_ROLES,
+      developer_policy: "local-only",
+      features: FEATURE_CATALOG
+    }
+  });
+});
 app.get("/features/config", async (_req, res) => {
   noStore(res);
   res.set("X-Content-Type-Options", "nosniff");
@@ -2517,7 +2598,7 @@ app.get("/features/config", async (_req, res) => {
     if (Date.now() - featurePolicyCache.at >= FEATURE_POLICY_CACHE_MS) {
       const stored = await upstashCommand("GET", FEATURE_POLICY_KEY);
       const parsed = parseStoredJson(stored, "feature access policy");
-      featurePolicyCache = { value: parsed ? validateFeaturePolicy(parsed) : { schema: 1, features: {}, servers: {} }, at: Date.now() };
+      featurePolicyCache = { value: parsed ? validateFeaturePolicy(parsed) : emptyFeaturePolicy(), at: Date.now() };
     }
     return res.status(200).json(featurePolicyCache.value);
   } catch (error) {
@@ -2534,17 +2615,26 @@ app.get("/admin/features/config", async (req, res) => {
     if (!session) return res.status(401).json({ success: false, error: "Administrator sign-in required" });
     const stored = await upstashCommand("GET", FEATURE_POLICY_KEY);
     const parsed = parseStoredJson(stored, "feature access policy");
-    return res.json({ success: true, config: parsed ? validateFeaturePolicy(parsed) : { schema: 1, features: {}, servers: {} } });
+    return res.json({ success: true, config: parsed ? validateFeaturePolicy(parsed) : emptyFeaturePolicy() });
   } catch (error) { return res.status(503).json({ success: false, error: "Feature policy unavailable" }); }
 });
 app.put("/admin/features/config", requireAdminRunDeletion, express.json({ limit: "128kb" }), async (req, res) => {
   try {
     const config = validateFeaturePolicy(req.body);
+    const stored = await upstashCommand("GET", FEATURE_POLICY_KEY);
+    const previousRaw = parseStoredJson(stored, "feature access policy");
+    const previous = previousRaw ? validateFeaturePolicy(previousRaw) : emptyFeaturePolicy();
+    config.governance = {
+      baseline_id: FEATURE_BASELINE_ID,
+      baseline_fingerprint: FEATURE_BASELINE_FINGERPRINT,
+      revision: previous.governance.revision + 1,
+      published_at: new Date().toISOString()
+    };
     await upstashCommand("SET", FEATURE_POLICY_KEY, JSON.stringify(config));
     featurePolicyCache = { value: config, at: Date.now() };
     return res.json({ success: true, config });
   } catch (error) {
-    const invalid = /Invalid|Unknown/.test(String(error.message));
+    const invalid = /Invalid|Unknown|Pro-only/.test(String(error.message));
     console.error("[FEATURE ACCESS] Publish failed:", error.message);
     return res.status(invalid ? 400 : 503).json({ success: false, error: invalid ? error.message : "Feature configuration could not be saved" });
   }
