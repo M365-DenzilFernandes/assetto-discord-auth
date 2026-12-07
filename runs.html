@@ -5877,27 +5877,45 @@
       // round-tripped in policy JSON for compatibility, but never appear as
       // governable dashboard rows or contribute to governance totals.
       const FEATURE_GROUPS = [
-        { label:'Dragy Timer & Results', features:[
-          ['reactionTime','Reaction Time (R/T)'],['gripDisplay','Grip Display'],['liveRunSlip','Live Run Slip'],
-          ['runCardSettings','Run Card Fade Time'],['runHistory','Run History']
-        ]},
-        { label:'Navigation & Tracking', features:[
-          ['miniMap','MiniMap'],['teleportManagerSettings','Teleport Manager'],['sessionTracker','Session Tracker']
-        ]},
-        { label:'Vehicle Telemetry', features:[
-          ['tireTemps','Tire Temperatures'],['powertrain','Powertrain'],['pedalsDisplay','Pedals']
-        ]},
-        { label:'Track Effects', features:[
-          ['tronMode','Track TRON Effects']
-        ]},
-        { label:'ZMAX', features:[
-          ['startGuide','ZMAX Start Guide'],['zmaxAutoLaunch','ZMAX Automatic Launch']
-        ]}
-      ];
+              { label:"Timing & Results", features:[
+                ["reactionTime","Reaction Time (R/T)"],["gripDisplay","Grip Display"],["liveRunSlip","Live Run Slip"],
+                ["runCardSettings","Run Card Fade Time"],["runHistory","Run History"]
+              ]},
+              { label:"Navigation & Tracking", features:[
+                ["miniMap","MiniMap"],["teleportManagerSettings","Teleport Manager"],["sessionTracker","Session Tracker"]
+              ]},
+              { label:"Vehicle Telemetry & Statistics", features:[
+                ["tireTemps","Tire Temperatures"],["powertrain","Powertrain"],["pedalsDisplay","Pedals"],
+                ["pedalTelemetryGraphs","Pedal Telemetry Graphs"],["sessionStats","Session Statistics"],["sessionSummaryExport","Session Tracker HTML Export"],
+                ["sessionTeleportTracking","Session Teleport Tracking"]
+              ]},
+              { label:"Driving Assistance", features:[
+                ["cruiseControl","Cruise Control"],["autoSteer","Auto Steer"],["autoFollow","Auto Follow"],
+                ["afkProtection","AFK Protection"],["oncomingTraffic","Oncoming Traffic"],["convoy","Convoy"],
+                ["paintModes","Vehicle Color & Paint Modes"],["policeMode","Police Mode"]
+              ]},
+              { label:"Spectating & Broadcast", features:[
+                ["watchSpectate","Watch / Spectate"],["broadcastDirector","Broadcast Director"],["cameraPresets","Camera Presets"]
+              ]},
+              { label:"Racing & Multiplayer", features:[
+                ["raceMessenger","Race Messenger"],["myHesiOtherDrivers","MyHesi Other-Driver Tracking"],["purpleAdvantage","Purple Advantage"]
+              ]},
+              { label:"Communication & Voice", features:[
+                ["gameChat","Game Chat"],["voiceRecognition","Voice Recognition"],["handsFreeChat","Hands-Free Chat"],
+                ["remotePhoneBridge","Remote Phone Bridge"]
+              ]},
+              { label:"Track Effects", features:[
+                ["tronMode","TRON Mode \u2014 LAC/Shutoko"],["trackEffects","Other Track Effects"]
+              ]},
+              { label:"ZMAX", features:[
+                ["startGuide","ZMAX Start Guide"],["zmaxAutoLaunch","ZMAX Automatic Launch"]
+              ]}
+            ];
       const FEATURE_NAMES = FEATURE_GROUPS.flatMap(group=>group.features);
       const FEATURE_GLOBAL_TIERS = ['guest','basic','plus','pro'];
       const FEATURE_SERVER_TIERS = ['basic','plus'];
-      const FEATURE_TIER_LABELS = {guest:'Guest',pro:'Pro',basic:'Basic',plus:'Plus',dev:'Developer'};
+      const FEATURE_TIER_LABELS = {guest:'Guest Free',trial:'Daily Trial',pro:'Pro',basic:'Basic',plus:'Plus',dev:'Developer'};
+      const FEATURE_GLOBAL_DECISION_COUNT = FEATURE_NAMES.length * FEATURE_GLOBAL_TIERS.length;
       const featureState = { saved:null, draft:null, baseline:null, registry:{servers:[]}, registryError:'', busy:false };
       const featureAdmin = () => Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin && adminAuthState.csrfToken);
       const featureClone = value => JSON.parse(JSON.stringify(value));
@@ -5911,6 +5929,7 @@
       }
       function featureMessage(message){ $('#feature-message').textContent=message; }
       function featureBaselineAllowed(id,tier){ return featureState.baseline?.rules?.[id]?.[tier] === true; }
+      function featureTrialAllowed(id){ return featureState.baseline?.trial_rules?.[id] === true; }
       function featureDecision(target,id,tier){ const value=target?.[id]?.[tier]; return typeof value==='boolean' ? value : null; }
       function featureFallbackAllowed(scope,id,tier){
         if(scope==='global')return featureBaselineAllowed(id,tier);
@@ -5962,8 +5981,8 @@
         if(!governance){warning.hidden=false;warning.textContent='Policy not stamped. Existing permissions remain active; publish once to record this policy against the frozen Stage 19 baseline.';return;}
         if(governance.baseline_sha256!==baseline.sha256){
           warning.hidden=false;warning.classList.add('bad');
-          if(featureSavedGlobalMatchesBaseline())warning.textContent=featureAdmin()?'Baseline drift detected. All 56 published global decisions explicitly match the current baseline. Use Reaffirm Baseline to record a new governance revision without changing effective permissions.':'Baseline drift detected. All 56 published global decisions explicitly match the current baseline. Sign in as administrator to reaffirm it without changing effective permissions.';
-          else warning.textContent='Baseline drift detected. Reaffirmation is unavailable because all 56 published global decisions do not explicitly match the current baseline. Review the effective access shown below before publishing.';
+          if(featureSavedGlobalMatchesBaseline())warning.textContent=featureAdmin()?`Baseline drift detected. All ${FEATURE_GLOBAL_DECISION_COUNT} published global decisions explicitly match the current baseline. Use Reaffirm Baseline to record a new governance revision without changing effective permissions.`:`Baseline drift detected. All ${FEATURE_GLOBAL_DECISION_COUNT} published global decisions explicitly match the current baseline. Sign in as administrator to reaffirm it without changing effective permissions.`;
+          else warning.textContent=`Baseline drift detected. Reaffirmation is unavailable because all ${FEATURE_GLOBAL_DECISION_COUNT} published global decisions do not explicitly match the current baseline. Review the effective access shown below before publishing.`;
           return;
         }
         warning.hidden=true;warning.textContent='';
@@ -6001,10 +6020,10 @@
         const tiers=featureTiers(),target=featureTarget(featureState.draft,scope),filter=$('#feature-filter').value;
         featureRenderMetadata();featureRenderScopeDetail();featureRenderSummary(target,tiers,scope);
         const global=scope==='global';
-        $('#feature-table-head').innerHTML=`<tr><th>Feature</th><th>Governance</th>${tiers.map(tier=>`<th>${esc(FEATURE_TIER_LABELS[tier])}</th>`).join('')}${global?'<th>Developer</th>':''}</tr>`;
+        $('#feature-table-head').innerHTML=`<tr><th>Feature</th><th>Governance</th>${tiers.map(tier=>`<th>${esc(FEATURE_TIER_LABELS[tier])}</th>`).join('')}${global?'<th>Daily Trial</th><th>Developer</th>':''}</tr>`;
         const visible=FEATURE_NAMES.filter(([id])=>{const row=featureRowMetrics(target,id,tiers,scope);if(filter==='review')return row.unreviewed>0;if(filter==='overrides')return row.overrides>0;if(filter==='governed')return row.reviewed===tiers.length;return true;});
-        const columnCount=2+tiers.length+(global?1:0),visibleIds=new Set(visible.map(([id])=>id));
-        const renderFeatureRow=([id,label])=>{const row=featureRowMetrics(target,id,tiers,scope);return `<tr><td>${esc(label)}<span class="feature-progress">${row.reviewed}/${tiers.length} roles reviewed</span></td><td><span class="feature-governance-badge ${row.overrides?'override':row.unreviewed?'unreviewed':'match'}">${row.overrides?`${row.overrides} override${row.overrides===1?'':'s'}`:row.unreviewed?(global?`${row.unreviewed} pending`:`${row.unreviewed} inherited`):'Fully reviewed'}</span></td>${tiers.map(tier=>featureRoleCell(id,label,tier,target,editable,scope)).join('')}${global?`<td class="feature-role-cell"><div class="feature-readonly">${featureBaselineAllowed(id,'dev')?'Allowed':'Denied'} · Local only</div><span class="feature-governance-badge local">Read only</span></td>`:''}</tr>`;};
+        const columnCount=2+tiers.length+(global?2:0),visibleIds=new Set(visible.map(([id])=>id));
+        const renderFeatureRow=([id,label])=>{const row=featureRowMetrics(target,id,tiers,scope);return `<tr><td>${esc(label)}<span class="feature-progress">${row.reviewed}/${tiers.length} roles reviewed</span></td><td><span class="feature-governance-badge ${row.overrides?'override':row.unreviewed?'unreviewed':'match'}">${row.overrides?`${row.overrides} override${row.overrides===1?'':'s'}`:row.unreviewed?(global?`${row.unreviewed} pending`:`${row.unreviewed} inherited`):'Fully reviewed'}</span></td>${tiers.map(tier=>featureRoleCell(id,label,tier,target,editable,scope)).join('')}${global?`<td class="feature-role-cell"><div class="feature-readonly">${featureTrialAllowed(id)?'Eligible':'Not eligible'} · Local only</div><span class="feature-governance-badge local">Read only</span></td><td class="feature-role-cell"><div class="feature-readonly">${featureBaselineAllowed(id,'dev')?'Allowed':'Denied'} · Local only</div><span class="feature-governance-badge local">Read only</span></td>`:''}</tr>`;};
         const groupedRows=FEATURE_GROUPS.map(group=>{const rows=group.features.filter(([id])=>visibleIds.has(id));return rows.length?`<tr class="feature-section-row"><td colspan="${columnCount}">${esc(group.label)}</td></tr>${rows.map(renderFeatureRow).join('')}`:'';}).join('');
         $('#feature-rows').innerHTML=visible.length?groupedRows:`<tr class="feature-empty-row"><td colspan="${columnCount}">No features match this filter.</td></tr>`;
         const legacyCount=featureLegacyDecisionCount(featureState.draft);
@@ -6017,7 +6036,7 @@
           if(!configResponse.ok)throw new Error(`Configuration HTTP ${configResponse.status}`);if(!baselineResponse.ok)throw new Error(`Baseline HTTP ${baselineResponse.status}`);
           const config=await configResponse.json(),baselinePayload=await baselineResponse.json();const baseline=baselinePayload?.baseline;
           if(config.schema!==1||!config.features||!config.servers)throw new Error('Unexpected feature configuration');
-          if(!baselinePayload?.success||!baseline?.rules||!Array.isArray(baseline.governable_ids))throw new Error('Unexpected feature baseline');
+          if(!baselinePayload?.success||!baseline?.rules||!baseline?.trial_rules||!Array.isArray(baseline.governable_ids))throw new Error('Unexpected feature baseline');
           const dashboardIds=FEATURE_NAMES.map(([id])=>id);if(dashboardIds.some(id=>!baseline.governable_ids.includes(id)))throw new Error('Dashboard and server governable features do not match');
           let registryPayload=null;try{registryPayload=await registryResponse.json()}catch{}
           featureState.registryError=registryResponse.ok&&registryPayload?.success?'':registryPayload?.error||`Registry HTTP ${registryResponse.status}`;
@@ -6044,8 +6063,8 @@
       $('#feature-discard').addEventListener('click',()=>{if(featureState.saved){featureState.draft=featureClone(featureState.saved);featureMessage('Unpublished changes discarded.');featureRender()}});
       $('#feature-reaffirm').addEventListener('click',async()=>{
         if(!featureAdmin()||!featureBaselineDrift()||!featureSavedGlobalMatchesBaseline()||featureState.busy||JSON.stringify(featureState.draft)!==JSON.stringify(featureState.saved))return;
-        if(!confirm('Reaffirm the current baseline? The server will verify all 56 published global decisions, preserve every global and sponsored-server policy, archive the current governance revision, and update only the governance revision, timestamp, and baseline fingerprint.'))return;
-        featureState.busy=true;featureRender();featureMessage('Verifying all 56 global decisions and reaffirming the current baseline…');
+        if(!confirm(`Reaffirm the current baseline? The server will verify all ${FEATURE_GLOBAL_DECISION_COUNT} published global decisions, preserve every global and sponsored-server policy, archive the current governance revision, and update only the governance revision, timestamp, and baseline fingerprint.`))return;
+        featureState.busy=true;featureRender();featureMessage(`Verifying all ${FEATURE_GLOBAL_DECISION_COUNT} global decisions and reaffirming the current baseline…`);
         try{
           const response=await fetch(apiUrl('/admin/features/reaffirm-baseline'),{method:'POST',credentials:'include',cache:'no-store',headers:{'Accept':'application/json','X-CSRF-Token':adminAuthState.csrfToken}});
           const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
