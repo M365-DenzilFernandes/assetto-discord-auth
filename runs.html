@@ -3736,6 +3736,7 @@
                 <label>Show <select id="feature-filter"><option value="all">All features</option><option value="review">Needs review</option><option value="overrides">Has overrides</option><option value="governed">Fully reviewed</option></select></label>
                 <button class="action" id="feature-reload" type="button">Reload</button>
                 <button class="action" id="feature-discard" type="button">Discard edits</button>
+                <button class="action" hidden id="feature-reaffirm" type="button">Reaffirm Baseline</button>
                 <button class="action primary" id="feature-publish" disabled type="button">Publish configuration</button>
               </div>
               <div class="feature-scope-detail" id="feature-scope-detail">Global policy. Sponsored-server scopes inherit Basic and Plus decisions from here.</div>
@@ -5944,6 +5945,12 @@
         inspect(policy?.features);Object.values(policy?.servers||{}).forEach(entry=>inspect(entry?.features));return count;
       }
       function featureFormatPublished(value){if(!value)return'—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString();}
+      function featureBaselineDrift(){const governance=featureState.saved?.governance,baseline=featureState.baseline;return Boolean(governance&&baseline?.sha256&&governance.baseline_sha256!==baseline.sha256);}
+      function featureSavedGlobalMatchesBaseline(){
+        if(!featureState.saved||!featureState.baseline)return false;
+        const totals=featureMetrics(featureTarget(featureState.saved,'global'),FEATURE_GLOBAL_TIERS,'global');
+        return totals.reviewed===FEATURE_NAMES.length*FEATURE_GLOBAL_TIERS.length&&totals.matches===totals.reviewed&&totals.overrides===0;
+      }
       function featureRenderMetadata(){
         const baseline=featureState.baseline,governance=featureState.draft?.governance;
         $('#feature-baseline-id').textContent=`Baseline: ${baseline?.id||'unavailable'}`;
@@ -5953,7 +5960,12 @@
         const warning=$('#feature-baseline-warning');warning.classList.remove('bad');
         if(!baseline){warning.hidden=false;warning.classList.add('bad');warning.textContent='The governance baseline could not be loaded. Publishing is disabled to protect the existing policy.';return;}
         if(!governance){warning.hidden=false;warning.textContent='Policy not stamped. Existing permissions remain active; publish once to record this policy against the frozen Stage 19 baseline.';return;}
-        if(governance.baseline_sha256!==baseline.sha256){warning.hidden=false;warning.classList.add('bad');warning.textContent='Baseline drift detected. This policy was published against a different baseline fingerprint. Review the effective access shown below before publishing.';return;}
+        if(governance.baseline_sha256!==baseline.sha256){
+          warning.hidden=false;warning.classList.add('bad');
+          if(featureSavedGlobalMatchesBaseline())warning.textContent=featureAdmin()?'Baseline drift detected. All 56 published global decisions explicitly match the current baseline. Use Reaffirm Baseline to record a new governance revision without changing effective permissions.':'Baseline drift detected. All 56 published global decisions explicitly match the current baseline. Sign in as administrator to reaffirm it without changing effective permissions.';
+          else warning.textContent='Baseline drift detected. Reaffirmation is unavailable because all 56 published global decisions do not explicitly match the current baseline. Review the effective access shown below before publishing.';
+          return;
+        }
         warning.hidden=true;warning.textContent='';
       }
       function featureRenderSummary(target,tiers,scope){
@@ -5980,10 +5992,13 @@
       }
       function featureRender() {
         const ready=Boolean(featureState.draft&&featureState.baseline),editable=featureAdmin()&&!featureState.busy&&ready;
+        const scope=featureScope(),hasUnpublishedEdits=Boolean(featureState.draft&&featureState.saved&&JSON.stringify(featureState.draft)!==JSON.stringify(featureState.saved));
         $('#feature-admin-status').textContent=featureAdmin()?'Administrator verified':'Read only';
-        $('#feature-publish').disabled=!editable||JSON.stringify(featureState.draft)===JSON.stringify(featureState.saved);
+        $('#feature-publish').disabled=!editable||!hasUnpublishedEdits;
+        const reaffirm=$('#feature-reaffirm'),showReaffirm=featureAdmin()&&featureBaselineDrift()&&featureSavedGlobalMatchesBaseline()&&scope==='global';
+        reaffirm.hidden=!showReaffirm;reaffirm.disabled=!showReaffirm||featureState.busy||hasUnpublishedEdits;
         $('#feature-discard').disabled=!featureState.draft||featureState.busy;
-        const scope=featureScope(),tiers=featureTiers(),target=featureTarget(featureState.draft,scope),filter=$('#feature-filter').value;
+        const tiers=featureTiers(),target=featureTarget(featureState.draft,scope),filter=$('#feature-filter').value;
         featureRenderMetadata();featureRenderScopeDetail();featureRenderSummary(target,tiers,scope);
         const global=scope==='global';
         $('#feature-table-head').innerHTML=`<tr><th>Feature</th><th>Governance</th>${tiers.map(tier=>`<th>${esc(FEATURE_TIER_LABELS[tier])}</th>`).join('')}${global?'<th>Developer</th>':''}</tr>`;
@@ -6027,6 +6042,17 @@
       $('#feature-filter').addEventListener('change',featureRender);
       $('#feature-reload').addEventListener('click',()=>{if(featureState.draft&&JSON.stringify(featureState.draft)!==JSON.stringify(featureState.saved)&&!confirm('Discard unpublished edits and reload?'))return;featureLoad()});
       $('#feature-discard').addEventListener('click',()=>{if(featureState.saved){featureState.draft=featureClone(featureState.saved);featureMessage('Unpublished changes discarded.');featureRender()}});
+      $('#feature-reaffirm').addEventListener('click',async()=>{
+        if(!featureAdmin()||!featureBaselineDrift()||!featureSavedGlobalMatchesBaseline()||featureState.busy||JSON.stringify(featureState.draft)!==JSON.stringify(featureState.saved))return;
+        if(!confirm('Reaffirm the current baseline? The server will verify all 56 published global decisions, preserve every global and sponsored-server policy, archive the current governance revision, and update only the governance revision, timestamp, and baseline fingerprint.'))return;
+        featureState.busy=true;featureRender();featureMessage('Verifying all 56 global decisions and reaffirming the current baseline…');
+        try{
+          const response=await fetch(apiUrl('/admin/features/reaffirm-baseline'),{method:'POST',credentials:'include',cache:'no-store',headers:{'Accept':'application/json','X-CSRF-Token':adminAuthState.csrfToken}});
+          const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
+          if(payload.baseline)featureState.baseline=featureClone(payload.baseline);featureState.saved=featureClone(payload.config);featureState.draft=featureClone(payload.config);
+          featureMessage(`Baseline reaffirmed as revision ${payload.config.governance?.revision||'—'}. Revision ${payload.previous_revision||'—'} was preserved in history; effective permissions did not change.`);
+        }catch(error){featureMessage(`Baseline reaffirmation failed: ${error.message}`)}finally{featureState.busy=false;featureRender()}
+      });
       $('#feature-publish').addEventListener('click',async()=>{
         if(!featureAdmin()||!featureState.draft||!featureState.baseline||featureState.busy)return;
         if(!confirm('Publish these explicit feature-governance decisions? Hidden legacy compatibility entries and all untouched online overrides will be preserved.'))return;
