@@ -3584,7 +3584,18 @@
         font-weight: 800 !important
       }
     }
-  </style>
+  
+      /* Feature Access: isolated Service Control Center styling. */
+      .feature-admin-head,.feature-admin-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+      .feature-admin-head h3{margin:0;color:var(--cyan);font-family:var(--font-display);font-size:17px}
+      .feature-admin-head p,.feature-admin-foot{color:var(--muted);font-size:11px;line-height:1.5}
+      .feature-admin-toolbar label{display:flex;gap:9px;align-items:center;font-size:12px;color:var(--muted)}
+      .feature-admin-toolbar select,.feature-table select{background:#11191e;color:var(--text);border:1px solid rgba(79,223,255,.35);border-radius:5px;padding:7px}
+      .feature-admin-note{padding:9px;color:var(--cyan);font-size:12px}
+      .feature-table-wrap{overflow-x:auto}.feature-table{table-layout:auto;min-width:640px}.feature-table td{height:auto;padding:9px 10px}.feature-table td:first-child{color:#e9f2f5;font-weight:800}.feature-table select{width:100%;min-width:88px}
+      .feature-table select:disabled{opacity:.6}.feature-admin-foot{margin-top:12px}
+
+    </style>
 </head>
 
 <body>
@@ -3638,7 +3649,7 @@
             aria-controls="service-versions-view" aria-selected="false" class="service-tab" data-service-tab="versions"
               id="service-versions-tab" role="tab" type="button">Client Versions</button><button
               aria-controls="service-admin-view" aria-selected="false" class="service-tab" data-service-tab="admin"
-              id="service-admin-tab" role="tab" type="button">Administration</button><button class="service-refresh"
+              id="service-admin-tab" role="tab" type="button">Administration</button><button aria-controls="service-features-view" aria-selected="false" class="service-tab" data-service-tab="features" id="service-features-tab" role="tab" type="button">Feature Access</button><button class="service-refresh"
             id="service-refresh" type="button">Refresh status</button></div>
         <div class="service-content">
           <div aria-labelledby="service-health-tab" class="service-view" id="service-health-view" role="tabpanel">
@@ -3673,7 +3684,14 @@
             </div>
             <div class="service-foot" id="service-versions-foot"></div>
           </div>
-          <div aria-labelledby="service-admin-tab" class="service-view" hidden="" id="service-admin-view"
+                      <div aria-labelledby="service-features-tab" class="service-view" hidden id="service-features-view" role="tabpanel">
+              <div class="feature-admin-head"><div><h3>Feature Access Manager</h3><p>Default keeps the client rule. Allow and Deny publish explicit overrides.</p></div><span class="view-chip" id="feature-admin-status">Read only</span></div>
+              <div class="feature-admin-toolbar"><label>Scope <select id="feature-scope"><option value="global">Global defaults</option></select></label><button class="action" id="feature-reload" type="button">Reload</button><button class="action" id="feature-discard" type="button">Discard edits</button><button class="action primary" id="feature-publish" disabled type="button">Publish configuration</button></div>
+              <div class="feature-admin-note" id="feature-message" role="status">Loading feature policy...</div>
+              <div class="feature-table-wrap"><table class="feature-table"><thead><tr><th>Feature</th><th>Guest</th><th>Pro</th><th>Basic</th><th>Plus</th></tr></thead><tbody id="feature-rows"></tbody></table></div>
+              <div class="feature-admin-foot">Changes require verified Discord administrator authentication. Developer permissions remain local. Existing client defaults are unchanged unless overridden.</div>
+            </div>
+<div aria-labelledby="service-admin-tab" class="service-view" hidden="" id="service-admin-view"
             role="tabpanel">
             <div class="admin-auth-card">
               <div class="admin-auth-copy">
@@ -5654,6 +5672,7 @@
       signOut.disabled = adminAuthState.busy;
       refresh.disabled = adminAuthState.busy;
       renderHistory();
+      setTimeout(featureRender, 0);
     }
     async function adminAuthLoad() {
       if (adminAuthState.busy) return adminAuthState.session;
@@ -5795,11 +5814,84 @@
     }
     $('#service-toggle').addEventListener('click', () => setServicePanel($('#service-center').hidden));
     $('#service-close').addEventListener('click', () => { setServicePanel(false); $('#service-toggle').focus() });
-    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad() }));
+    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad(); if (button.dataset.serviceTab === 'features') featureLoad() }));
     $('#service-categories').addEventListener('click', event => { const button = event.target.closest('[data-service-category]'); if (button) { serviceState.category = button.dataset.serviceCategory; serviceRenderConfig() } });
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
-    // Export only the currently visible/filtered API window, never private backend records.
+    
+      // Feature Access Administration. No effect on public dashboard views.
+      const FEATURE_NAMES = [
+        ['miniMap','MiniMap'],['runHistory','Run History'],['tireTemps','Tire Temperatures'],['sessionTracker','Session Tracker'],
+        ['gripDisplay','Grip Display'],['teleportManager','Teleport Access'],['dragySlips','Dragy Slips'],
+        ['liveRunSlip','Live Run Slip'],['powertrain','Powertrain'],['pedalsDisplay','Pedals Display'],
+        ['runCardSettings','Run Card Settings'],['teleportManagerSettings','Teleport Manager Settings'],
+        ['teleportSidebar','Teleport Sidebar'],['controlCenterTireTemps','Control Center Tire Temps'],
+        ['controlCenterPro','Control Center Pro Group'],['controlCenterPlus','Control Center Plus Group'],
+        ['tronMode','TRON Mode'],['startGuide','Start Guide']
+      ];
+      const featureState = { saved:null, draft:null, busy:false };
+      const featureAdmin = () => Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin && adminAuthState.csrfToken);
+      const featureClone = value => JSON.parse(JSON.stringify(value));
+      const featureScope = () => $('#feature-scope').value;
+      function featureTarget(policy, scope, create=false) {
+        if (scope==='global') return policy.features;
+        if (create && !policy.servers[scope]) policy.servers[scope]={features:{}};
+        return policy.servers[scope]?.features || {};
+      }
+      function featureMessage(message){ $('#feature-message').textContent=message; }
+      function featureRender() {
+        const editable=featureAdmin() && !featureState.busy && Boolean(featureState.draft);
+        $('#feature-admin-status').textContent=featureAdmin()?'Administrator verified':'Read only';
+        $('#feature-publish').disabled=!editable || JSON.stringify(featureState.draft)===JSON.stringify(featureState.saved);
+        $('#feature-discard').disabled=!featureState.draft || featureState.busy;
+        const scope=featureScope(), permissions=featureState.draft ? featureTarget(featureState.draft,scope) : {};
+        $('#feature-rows').innerHTML=FEATURE_NAMES.map(([id,label])=>`<tr><td>${esc(label)}</td>${['guest','pro','basic','plus'].map(tier=>{
+          const value=permissions[id]?.[tier], selected=value===true?'allow':value===false?'deny':'default';
+          return `<td><select data-feature="${esc(id)}" data-tier="${tier}" aria-label="${esc(label)} ${tier}" ${editable?'':'disabled'}>${[['default','Default'],['allow','Allow'],['deny','Deny']].map(([v,l])=>`<option value="${v}" ${selected===v?'selected':''}>${l}</option>`).join('')}</select></td>`;
+        }).join('')}</tr>`).join('');
+      }
+      async function featureLoad() {
+        featureState.busy=true; featureRender(); featureMessage('Loading published configuration...');
+        try {
+          const response=await fetch(apiUrl('/features/config'),{cache:'no-store'});
+          if(!response.ok) throw new Error(`HTTP ${response.status}`);
+          const config=await response.json();
+          if(config.schema!==1 || !config.features || !config.servers) throw new Error('Unexpected feature configuration');
+          featureState.saved=featureClone(config); featureState.draft=featureClone(config);
+          const select=$('#feature-scope'), previous=select.value;
+          select.innerHTML='<option value="global">Global defaults</option>'+Object.keys(config.servers).map(key=>`<option value="${esc(key)}">Server ${esc(key.slice(0,12))}...</option>`).join('');
+          if([...select.options].some(option=>option.value===previous)) select.value=previous;
+          featureMessage('Published configuration loaded. Sign in to edit and publish.');
+        } catch(error){featureMessage(`Unable to load feature policy: ${error.message}`)}
+        finally{featureState.busy=false;featureRender()}
+      }
+      $('#feature-rows').addEventListener('change',event=>{
+        const control=event.target.closest('[data-feature][data-tier]');
+        if(!control || !featureAdmin() || !featureState.draft) return;
+        const target=featureTarget(featureState.draft,featureScope(),true), id=control.dataset.feature, tier=control.dataset.tier;
+        if(!target[id]) target[id]={};
+        if(control.value==='default') delete target[id][tier]; else target[id][tier]=control.value==='allow';
+        if(!Object.keys(target[id]).length) delete target[id];
+        featureMessage('Unpublished changes. Review before publishing.'); featureRender();
+      });
+      $('#feature-scope').addEventListener('change',featureRender);
+      $('#feature-reload').addEventListener('click',()=>{if(featureState.draft && JSON.stringify(featureState.draft)!==JSON.stringify(featureState.saved) && !confirm('Discard unpublished edits and reload?'))return;featureLoad()});
+      $('#feature-discard').addEventListener('click',()=>{if(featureState.saved){featureState.draft=featureClone(featureState.saved);featureMessage('Unpublished changes discarded.');featureRender()}});
+      $('#feature-publish').addEventListener('click',async()=>{
+        if(!featureAdmin() || !featureState.draft || featureState.busy) return;
+        if(!confirm('Publish these feature permissions to all new clients? Changes can take up to 10 minutes to refresh.'))return;
+        featureState.busy=true;featureRender();featureMessage('Publishing...');
+        try{
+          const response=await fetch(apiUrl('/admin/features/config'),{method:'PUT',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-Token':adminAuthState.csrfToken},body:JSON.stringify(featureState.draft)});
+          const payload=await response.json().catch(()=>null);
+          if(!response.ok || !payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
+          featureState.saved=featureClone(payload.config);featureState.draft=featureClone(payload.config);
+          featureMessage('Published successfully. Clients will refresh automatically.');
+        }catch(error){featureMessage(`Publish failed: ${error.message}`)}
+        finally{featureState.busy=false;featureRender()}
+      });
+
+// Export only the currently visible/filtered API window, never private backend records.
     function exportCsv() {
       const fields = [['Run ID', r => r.run_id], ['Driver', driverName], ['Run', runLabel], ['Car', carName], ['Track', trackName], ['Server', serverName], ['Elapsed (s)', r => r.elapsed_time_s], ['Slope (%)', r => r.slope_pct], ['Valid', r => isValid(r)], ['Date', formatFullDate]];
       const csvCell = value => `"${String(value ?? '').replace(/^[\s]*[=+@-]/, match => "'" + match).replaceAll('"', '""')}"`;
