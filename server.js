@@ -29,7 +29,7 @@ app.use(
 app.use(express.json({ limit: `${RUN_MAX_BODY_KB}kb` }));
 
 // Allow public browser access to Service Control Center endpoints.
-app.use(['/health', '/config', '/features/config', '/features/baseline'], (req, res, next) => {
+app.use(['/health', '/config', '/features/config', '/features/baseline', '/features/registry'], (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     next();
 });
@@ -2479,6 +2479,109 @@ const FEATURE_POLICY_KEY = "mydragypro:config:feature-access:v1";
 const FEATURE_POLICY_CACHE_MS = 60 * 1000;
 let featurePolicyCache = { value: { schema: 1, features: {}, servers: {} }, at: 0 };
 
+// The same remote Lua registry used by the game client remains authoritative
+// for sponsored-server identity, tier and expiry. Keep this integration
+// separate from feature-policy storage: registry membership never grants a
+// player entitlement; it only identifies scopes an administrator may govern.
+const SPONSORED_TRACKS_REGISTRY_URL = String(
+  process.env.SPONSORED_TRACKS_REGISTRY_URL
+  || "https://gist.githubusercontent.com/raw/7441cdff25678bd749e1f1234b7e9353/sponsored_tracks.lua"
+).trim();
+const SPONSORED_TRACKS_REGISTRY_CACHE_MS = Math.max(
+  30 * 1000,
+  Math.min(15 * 60 * 1000, Number(process.env.SPONSORED_TRACKS_REGISTRY_CACHE_MS) || 5 * 60 * 1000)
+);
+const SPONSORED_TRACKS_REGISTRY_TIMEOUT_MS = Math.max(
+  2000,
+  Math.min(20000, Number(process.env.SPONSORED_TRACKS_REGISTRY_TIMEOUT_MS) || 8000)
+);
+const SPONSORED_TRACKS_REGISTRY_MAX_BYTES = 256 * 1024;
+let sponsoredTracksRegistryCache = { servers: [], fetchedAt: 0 };
+
+function decodeLuaRegistryString(value) {
+  return String(value || "").replace(/\\(x[0-9a-fA-F]{2}|[0-9]{1,3}|.)/gs, (_match, escaped) => {
+    if (/^x[0-9a-fA-F]{2}$/.test(escaped)) return String.fromCharCode(Number.parseInt(escaped.slice(1), 16));
+    if (/^[0-9]{1,3}$/.test(escaped)) return String.fromCharCode(Math.min(255, Number.parseInt(escaped, 10)));
+    return ({ a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\x0b" })[escaped] ?? escaped;
+  });
+}
+
+function registryText(value, maximum) {
+  return String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, maximum);
+}
+
+function registryExpiryEndMs(value) {
+  const text = String(value || "").trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const start = Date.UTC(year, month - 1, day);
+  const date = new Date(start);
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return start + (24 * 60 * 60 * 1000) - 1;
+}
+
+function parseSponsoredTracksRegistry(luaSource, nowMs = Date.now()) {
+  const source = String(luaSource || "");
+  if (!source.trim() || Buffer.byteLength(source, "utf8") > SPONSORED_TRACKS_REGISTRY_MAX_BYTES) {
+    throw new Error("Sponsored-server registry response was empty or too large");
+  }
+  const entryPattern = /\[\s*(["'])([a-f0-9]{64})\1\s*\]\s*=\s*\{([\s\S]*?)\}\s*,?/gi;
+  const fieldPattern = /\b(expiresAt|sponsor|note|tier|join)\s*=\s*(["'])((?:\\.|(?!\2)[\s\S])*)\2/g;
+  const servers = [];
+  const seen = new Set();
+  let entryMatch;
+  while ((entryMatch = entryPattern.exec(source)) !== null) {
+    const digest = entryMatch[2].toLowerCase();
+    if (seen.has(digest)) throw new Error("Sponsored-server registry contains a duplicate digest");
+    seen.add(digest);
+    const fields = {};
+    fieldPattern.lastIndex = 0;
+    let fieldMatch;
+    while ((fieldMatch = fieldPattern.exec(entryMatch[3])) !== null) {
+      fields[fieldMatch[1]] = decodeLuaRegistryString(fieldMatch[3]);
+    }
+    const name = registryText(fields.sponsor, 240);
+    const note = registryText(fields.note, 240);
+    const tier = String(fields.tier || "").trim().toLowerCase();
+    const expiresAt = String(fields.expiresAt || "").trim();
+    const expiryEndMs = registryExpiryEndMs(expiresAt);
+    if (!name || !["basic", "plus"].includes(tier) || expiryEndMs === null) {
+      throw new Error(`Sponsored-server registry entry ${digest.slice(0, 12)} is invalid`);
+    }
+    // An expiry date remains active through 23:59:59.999 UTC on that date.
+    if (nowMs <= expiryEndMs) {
+      servers.push({ digest, name, note, tier, expires_at: expiresAt });
+    }
+  }
+  if (!seen.size) throw new Error("Sponsored-server registry did not contain any recognized entries");
+  return servers.sort((left, right) => left.name.localeCompare(right.name) || left.digest.localeCompare(right.digest));
+}
+
+async function readSponsoredTracksRegistry({ forceRefresh = false } = {}) {
+  if (!forceRefresh
+      && sponsoredTracksRegistryCache.fetchedAt
+      && Date.now() - sponsoredTracksRegistryCache.fetchedAt < SPONSORED_TRACKS_REGISTRY_CACHE_MS) {
+    return sponsoredTracksRegistryCache;
+  }
+  let parsedUrl;
+  try { parsedUrl = new URL(SPONSORED_TRACKS_REGISTRY_URL); }
+  catch { throw new Error("Sponsored-server registry URL is invalid"); }
+  if (parsedUrl.protocol !== "https:") throw new Error("Sponsored-server registry URL must use HTTPS");
+  const response = await axios.get(parsedUrl.toString(), {
+    responseType: "text",
+    timeout: SPONSORED_TRACKS_REGISTRY_TIMEOUT_MS,
+    maxContentLength: SPONSORED_TRACKS_REGISTRY_MAX_BYTES,
+    maxBodyLength: SPONSORED_TRACKS_REGISTRY_MAX_BYTES,
+    headers: { Accept: "text/plain, text/x-lua;q=0.9, */*;q=0.1" }
+  });
+  const servers = parseSponsoredTracksRegistry(response.data);
+  sponsoredTracksRegistryCache = { servers, fetchedAt: Date.now() };
+  return sponsoredTracksRegistryCache;
+}
+
 // Only these IDs are active governance rows. Legacy IDs remain accepted and
 // round-tripped so existing policy history and older clients keep working.
 const FEATURE_POLICY_ACTIVE_IDS = Object.freeze([
@@ -2541,17 +2644,18 @@ function validateFeatureGovernance(raw) {
 }
 function validateFeaturePolicy(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.schema !== 1) throw new Error("Invalid feature policy schema");
-  const cleanFeatures = (features) => {
+  const cleanFeatures = (features, allowedTiers) => {
     if (!features || typeof features !== "object" || Array.isArray(features)) throw new Error("Invalid feature permissions");
     const clean = {};
     for (const [name, tiers] of Object.entries(features)) {
       if (!FEATURE_POLICY_IDS.has(name) || !tiers || typeof tiers !== "object" || Array.isArray(tiers)) throw new Error("Unknown feature permission");
-      clean[name] = {};
+      const cleanTiers = {};
       for (const [tier, value] of Object.entries(tiers)) {
-        if (!["guest", "pro", "basic", "plus"].includes(tier) || typeof value !== "boolean") throw new Error("Invalid feature tier");
+        if (!allowedTiers.includes(tier) || typeof value !== "boolean") throw new Error("Invalid feature tier");
         if (name === "zmaxAutoLaunch" && tier !== "pro" && value === true) throw new Error("ZMAX Automatic Launch is Pro-only");
-        clean[name][tier] = value;
+        cleanTiers[tier] = value;
       }
+      if (Object.keys(cleanTiers).length) clean[name] = cleanTiers;
     }
     return clean;
   };
@@ -2560,13 +2664,46 @@ function validateFeaturePolicy(raw) {
     if (!raw.servers || typeof raw.servers !== "object" || Array.isArray(raw.servers)) throw new Error("Invalid server policies");
     for (const [digest, value] of Object.entries(raw.servers)) {
       if (!/^[a-f0-9]{64}$/i.test(digest) || !value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid sponsor key");
-      servers[digest.toLowerCase()] = { features: cleanFeatures(value.features) };
+      const features = cleanFeatures(value.features, ["basic", "plus"]);
+      if (Object.keys(features).length) servers[digest.toLowerCase()] = { features };
     }
   }
-  const clean = { schema: 1, features: cleanFeatures(raw.features), servers };
+  const clean = { schema: 1, features: cleanFeatures(raw.features, ["guest", "pro", "basic", "plus"]), servers };
   const governance = validateFeatureGovernance(raw.governance);
   if (governance) clean.governance = governance;
   return clean;
+}
+
+function canonicalFeatureServerEntry(entry) {
+  const features = {};
+  for (const featureId of Object.keys(entry?.features || {}).sort()) {
+    const tiers = {};
+    for (const tier of ["basic", "plus"]) {
+      if (typeof entry.features[featureId]?.[tier] === "boolean") tiers[tier] = entry.features[featureId][tier];
+    }
+    if (Object.keys(tiers).length) features[featureId] = tiers;
+  }
+  return JSON.stringify({ features });
+}
+
+function preserveInactiveFeatureServerPolicies(nextPolicy, currentPolicy, activeDigests) {
+  const currentServers = currentPolicy?.servers || {};
+  for (const [digest, nextEntry] of Object.entries(nextPolicy.servers || {})) {
+    if (activeDigests.has(digest)) continue;
+    const currentEntry = currentServers[digest];
+    if (!currentEntry || canonicalFeatureServerEntry(nextEntry) !== canonicalFeatureServerEntry(currentEntry)) {
+      throw new Error("Invalid sponsor key: sponsored server is unknown, removed or expired");
+    }
+  }
+  // Keep historical policy data for scopes that have left or expired from the
+  // authoritative registry. They stay hidden and immutable, rather than being
+  // silently destroyed by a later global-policy publication.
+  for (const [digest, currentEntry] of Object.entries(currentServers)) {
+    if (!activeDigests.has(digest)) {
+      nextPolicy.servers[digest] = JSON.parse(JSON.stringify(currentEntry));
+    }
+  }
+  return nextPolicy;
 }
 function preserveLegacyFeatureDecisions(nextPolicy, currentPolicy) {
   if (!currentPolicy) return nextPolicy;
@@ -2591,6 +2728,22 @@ app.get("/features/baseline", (_req, res) => {
   noStore(res);
   res.set("X-Content-Type-Options", "nosniff");
   return res.status(200).json({ success: true, baseline: FEATURE_BASELINE });
+});
+app.get("/features/registry", async (_req, res) => {
+  noStore(res);
+  res.set("X-Content-Type-Options", "nosniff");
+  try {
+    const registry = await readSponsoredTracksRegistry();
+    return res.status(200).json({
+      success: true,
+      source: "remote_lua",
+      fetched_at: new Date(registry.fetchedAt).toISOString(),
+      servers: registry.servers
+    });
+  } catch (error) {
+    console.error("[FEATURE ACCESS] Sponsored-server registry read failed:", error.response?.status || error.message);
+    return res.status(503).json({ success: false, error: "Sponsored-server registry unavailable" });
+  }
 });
 app.get("/features/config", async (_req, res) => {
   noStore(res);
@@ -2618,7 +2771,15 @@ app.get("/admin/features/config", async (req, res) => {
 app.put("/admin/features/config", requireAdminRunDeletion, express.json({ limit: "128kb" }), async (req, res) => {
   try {
     const current = await readStoredFeaturePolicy();
-    const config = preserveLegacyFeatureDecisions(validateFeaturePolicy(req.body), current);
+    // Publishing always bypasses the read cache and verifies the authoritative
+    // registry. If it cannot be verified, fail closed without touching the
+    // existing revision or stored global/server-specific policies.
+    const registry = await readSponsoredTracksRegistry({ forceRefresh: true });
+    const activeDigests = new Set(registry.servers.map(server => server.digest));
+    const config = preserveLegacyFeatureDecisions(
+      preserveInactiveFeatureServerPolicies(validateFeaturePolicy(req.body), current, activeDigests),
+      current
+    );
     config.governance = {
       revision: (current.governance?.revision || 0) + 1,
       published_at: new Date().toISOString(),
