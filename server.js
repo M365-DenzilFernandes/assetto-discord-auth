@@ -2480,7 +2480,7 @@ const FEATURE_POLICY_CACHE_MS = 60 * 1000;
 let featurePolicyCache = { value: { schema: 1, features: {}, servers: {} }, at: 0 };
 const FEATURE_POLICY_IDS = new Set([
   "controlCenterPro", "controlCenterPlus", "tireTemps", "miniMap", "runHistory",
-  "sessionTracker", "teleportManager", "gripDisplay", "dragySlips", "liveRunSlip",
+  "sessionTracker", "teleportManager", "gripDisplay", "reactionTime", "dragySlips", "liveRunSlip",
   "powertrain", "pedalsDisplay", "runCardSettings", "teleportManagerSettings",
   "teleportSidebar", "controlCenterTireTemps", "tronMode", "startGuide"
 ]);
