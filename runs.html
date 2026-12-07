@@ -5822,7 +5822,7 @@
       // Feature Access Administration. No effect on public dashboard views.
       const FEATURE_NAMES = [
         ['miniMap','MiniMap'],['runHistory','Run History'],['tireTemps','Tire Temperatures'],['sessionTracker','Session Tracker'],
-        ['gripDisplay','Grip Display'],['reactionTime','Reaction Time (R/T)'],['teleportManager','Teleport Access'],['dragySlips','Dragy Slips'],
+        ['gripDisplay','Grip Display'],['reactionTime','Reaction Time (R/T)'],['zmaxAutoLaunch','ZMAX Automatic Launch'],['teleportManager','Teleport Access'],['dragySlips','Dragy Slips'],
         ['liveRunSlip','Live Run Slip'],['powertrain','Powertrain'],['pedalsDisplay','Pedals Display'],
         ['runCardSettings','Run Card Settings'],['teleportManagerSettings','Teleport Manager Settings'],
         ['teleportSidebar','Teleport Sidebar'],
@@ -5846,7 +5846,8 @@
         const scope=featureScope(), permissions=featureState.draft ? featureTarget(featureState.draft,scope) : {};
         $('#feature-rows').innerHTML=FEATURE_NAMES.map(([id,label])=>`<tr><td>${esc(label)}</td>${['guest','pro','basic','plus'].map(tier=>{
           const value=permissions[id]?.[tier], selected=value===true?'allow':value===false?'deny':'default';
-          return `<td><select data-feature="${esc(id)}" data-tier="${tier}" aria-label="${esc(label)} ${tier}" ${editable?'':'disabled'}>${[['default','Default'],['allow','Allow'],['deny','Deny']].map(([v,l])=>`<option value="${v}" ${selected===v?'selected':''}>${l}</option>`).join('')}</select></td>`;
+          const proOnly=id==='zmaxAutoLaunch' && tier!=='pro';
+          return `<td><select data-feature="${esc(id)}" data-tier="${tier}" aria-label="${esc(label)} ${tier}" ${editable?'':'disabled'}>${(proOnly?[['default','Default'],['deny','Deny']]:[['default','Default'],['allow','Allow'],['deny','Deny']]).map(([v,l])=>`<option value="${v}" ${selected===v?'selected':''}>${l}</option>`).join('')}</select></td>`;
         }).join('')}</tr>`).join('');
       }
       async function featureLoad() {
