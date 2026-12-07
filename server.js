@@ -2474,7 +2474,8 @@ app.get("/config", async (_req, res) => {
     });
 });
 
-// v3.0.72-B2 feature permissions: separate from legacy /config to protect older clients.
+// v3.0.73 feature registry: separate from legacy /config to protect older clients.
+// This expands accepted IDs and the frozen baseline only; it does not write policy data.
 const FEATURE_POLICY_KEY = "mydragypro:config:feature-access:v1";
 const FEATURE_POLICY_HISTORY_PREFIX = `${FEATURE_POLICY_KEY}:history:revision:`;
 const FEATURE_POLICY_CACHE_MS = 60 * 1000;
@@ -2608,9 +2609,13 @@ async function readSponsoredTracksRegistry({ forceRefresh = false } = {}) {
 // round-tripped so existing policy history and older clients keep working.
 const FEATURE_POLICY_ACTIVE_IDS = Object.freeze([
   "miniMap", "runHistory", "tireTemps", "sessionTracker", "gripDisplay",
-  "reactionTime", "zmaxAutoLaunch", "liveRunSlip", "powertrain",
-  "pedalsDisplay", "runCardSettings", "teleportManagerSettings",
-  "tronMode", "startGuide"
+  "reactionTime", "zmaxAutoLaunch", "liveRunSlip", "powertrain", "pedalsDisplay",
+  "runCardSettings", "teleportManagerSettings", "tronMode", "startGuide", "cruiseControl",
+  "oncomingTraffic", "convoy", "watchSpectate", "pedalTelemetryGraphs", "sessionStats",
+  "policeMode", "cameraPresets", "trackEffects", "paintModes", "myHesiOtherDrivers",
+  "raceMessenger", "gameChat", "broadcastDirector", "purpleAdvantage", "remotePhoneBridge",
+  "autoSteer", "autoFollow", "afkProtection", "voiceRecognition", "handsFreeChat",
+  "sessionSummaryExport", "sessionTeleportTracking"
 ]);
 const FEATURE_POLICY_LEGACY_IDS = Object.freeze([
   "controlCenterPro", "controlCenterPlus", "controlCenterTireTemps",
@@ -2640,14 +2645,78 @@ const FEATURE_BASELINE_RULES = Object.freeze({
   runCardSettings: { guest:false, pro:true, dev:true, basic:false, plus:true },
   teleportManagerSettings: { guest:false, pro:true, dev:true, basic:false, plus:false },
   tronMode: { guest:false, pro:true, dev:true, basic:false, plus:true },
-  startGuide: { guest:false, pro:true, dev:true, basic:false, plus:false }
+  startGuide: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  cruiseControl: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  oncomingTraffic: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  convoy: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  watchSpectate: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  pedalTelemetryGraphs: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  sessionStats: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  policeMode: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  cameraPresets: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  trackEffects: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  paintModes: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  myHesiOtherDrivers: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  raceMessenger: { guest:false, pro:true, dev:true, basic:true, plus:true },
+  gameChat: { guest:false, pro:true, dev:true, basic:true, plus:true },
+  broadcastDirector: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  purpleAdvantage: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  remotePhoneBridge: { guest:false, pro:true, dev:true, basic:false, plus:true },
+  autoSteer: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  autoFollow: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  afkProtection: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  voiceRecognition: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  handsFreeChat: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  sessionSummaryExport: { guest:false, pro:true, dev:true, basic:false, plus:false },
+  sessionTeleportTracking: { guest:false, pro:true, dev:true, basic:false, plus:false }
+});
+const FEATURE_TRIAL_RULES = Object.freeze({
+  miniMap: true,
+  runHistory: false,
+  tireTemps: true,
+  sessionTracker: true,
+  gripDisplay: false,
+  reactionTime: false,
+  zmaxAutoLaunch: false,
+  liveRunSlip: true,
+  powertrain: true,
+  pedalsDisplay: true,
+  runCardSettings: true,
+  teleportManagerSettings: true,
+  tronMode: false,
+  startGuide: false,
+  cruiseControl: true,
+  oncomingTraffic: true,
+  convoy: true,
+  watchSpectate: true,
+  pedalTelemetryGraphs: true,
+  sessionStats: true,
+  policeMode: true,
+  cameraPresets: true,
+  trackEffects: true,
+  paintModes: true,
+  myHesiOtherDrivers: true,
+  raceMessenger: true,
+  gameChat: true,
+  broadcastDirector: false,
+  purpleAdvantage: false,
+  remotePhoneBridge: false,
+  autoSteer: false,
+  autoFollow: false,
+  afkProtection: false,
+  voiceRecognition: false,
+  handsFreeChat: false,
+  sessionSummaryExport: false,
+  sessionTeleportTracking: false
 });
 const FEATURE_BASELINE_CORE = Object.freeze({
   schema: 1,
-  id: "mydragypro-v3.0.72-feature-governance-r10",
+  id: "mydragypro-v3.0.73-feature-governance-r12",
   governable_ids: FEATURE_POLICY_ACTIVE_IDS,
   legacy_compatibility_ids: FEATURE_POLICY_LEGACY_IDS,
-  rules: FEATURE_BASELINE_RULES
+  rules: FEATURE_BASELINE_RULES,
+  // Daily Trial remains read-only and outside online policy storage.
+  trial_rules: FEATURE_TRIAL_RULES
 });
 const FEATURE_BASELINE = Object.freeze({
   ...FEATURE_BASELINE_CORE,
@@ -2741,6 +2810,8 @@ function preserveLegacyFeatureDecisions(nextPolicy, currentPolicy) {
   }
   return nextPolicy;
 }
+const FEATURE_GLOBAL_DECISION_COUNT = FEATURE_POLICY_ACTIVE_IDS.length * 4;
+
 function allPublishedGlobalDecisionsMatchBaseline(policy) {
   for (const id of FEATURE_POLICY_ACTIVE_IDS) {
     for (const tier of ["guest", "basic", "plus", "pro"]) {
@@ -2845,7 +2916,7 @@ app.post("/admin/features/reaffirm-baseline", requireAdminRunDeletion, async (re
     if (!allPublishedGlobalDecisionsMatchBaseline(current)) {
       return res.status(409).json({
         success: false,
-        error: "Reaffirmation requires all 56 published global decisions to explicitly match the current baseline."
+        error: `Reaffirmation requires all ${FEATURE_GLOBAL_DECISION_COUNT} published global decisions to explicitly match the current baseline.`
       });
     }
 
