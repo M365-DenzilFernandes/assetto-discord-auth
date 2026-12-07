@@ -3602,6 +3602,7 @@
       .feature-summary-card span{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}
       .feature-summary-card.reviewed strong{color:#81efb1}.feature-summary-card.unreviewed strong{color:#c7d1d6}.feature-summary-card.matches strong{color:#83d8ff}.feature-summary-card.overrides strong{color:#ffc06a}
       .feature-table-wrap{overflow-x:auto}.feature-table{table-layout:auto;min-width:980px}.feature-table th{white-space:nowrap}.feature-table td{height:auto;padding:10px}.feature-table td:first-child{color:#e9f2f5;font-weight:800;min-width:155px}.feature-table select{width:100%;min-width:100px}
+      .feature-section-row td{padding:13px 10px 8px!important;border-top:1px solid rgba(79,223,255,.24);background:linear-gradient(90deg,rgba(79,223,255,.09),rgba(79,223,255,.018) 58%,transparent);color:var(--cyan)!important;font-family:var(--font-display);font-size:11px;font-weight:900!important;letter-spacing:.1em;text-transform:uppercase}.feature-section-row:first-child td{border-top:0}
       .feature-table select:disabled{opacity:.62}.feature-progress{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-weight:500}.feature-role-cell{min-width:130px;vertical-align:top}.feature-cell-meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;color:var(--muted);font-size:9px}.feature-cell-meta span{padding:2px 5px;border-radius:999px;background:rgba(255,255,255,.045)}
       .feature-governance-badge{display:inline-block;margin-top:5px;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:.03em;text-transform:uppercase}.feature-governance-badge.unreviewed{color:#c7d1d6;background:rgba(180,195,205,.1)}.feature-governance-badge.match{color:#84ddff;background:rgba(79,200,255,.1)}.feature-governance-badge.override{color:#ffc06a;background:rgba(255,168,55,.12)}.feature-governance-badge.local{color:#c3a6ff;background:rgba(167,112,255,.12)}
       .feature-readonly{padding:7px 8px;border:1px solid rgba(167,112,255,.25);border-radius:5px;background:rgba(167,112,255,.06);color:#d5c4ff;font-size:11px}.feature-empty-row td{text-align:center;color:var(--muted)!important;font-weight:500!important;padding:20px!important}
@@ -5867,13 +5868,25 @@
       // Stage 19 Feature Access governance. Six legacy/redundant IDs remain
       // round-tripped in policy JSON for compatibility, but never appear as
       // governable dashboard rows or contribute to governance totals.
-      const FEATURE_NAMES = [
-        ['miniMap','MiniMap'],['runHistory','Run History'],['tireTemps','Tire Temperatures'],['sessionTracker','Session Tracker'],
-        ['gripDisplay','Grip Display'],['reactionTime','Reaction Time (R/T)'],['zmaxAutoLaunch','ZMAX Automatic Launch'],
-        ['liveRunSlip','Live Run Slip'],['powertrain','Powertrain'],['pedalsDisplay','Pedals'],
-        ['runCardSettings','Run Card Fade Time'],['teleportManagerSettings','Teleport Manager'],
-        ['tronMode','TRON Mode'],['startGuide','Start Guide']
+      const FEATURE_GROUPS = [
+        { label:'Dragy Timer & Results', features:[
+          ['reactionTime','Reaction Time (R/T)'],['gripDisplay','Grip Display'],['liveRunSlip','Live Run Slip'],
+          ['runCardSettings','Run Card Fade Time'],['runHistory','Run History']
+        ]},
+        { label:'Navigation & Tracking', features:[
+          ['miniMap','MiniMap'],['teleportManagerSettings','Teleport Manager'],['sessionTracker','Session Tracker']
+        ]},
+        { label:'Vehicle Telemetry', features:[
+          ['tireTemps','Tire Temperatures'],['powertrain','Powertrain'],['pedalsDisplay','Pedals']
+        ]},
+        { label:'Track Effects', features:[
+          ['tronMode','Track TRON Effects']
+        ]},
+        { label:'ZMAX', features:[
+          ['startGuide','ZMAX Start Guide'],['zmaxAutoLaunch','ZMAX Automatic Launch']
+        ]}
       ];
+      const FEATURE_NAMES = FEATURE_GROUPS.flatMap(group=>group.features);
       const FEATURE_GLOBAL_TIERS = ['guest','pro','basic','plus'];
       const FEATURE_SERVER_TIERS = ['basic','plus'];
       const FEATURE_TIER_LABELS = {guest:'Guest',pro:'Pro',basic:'Basic',plus:'Plus',dev:'Developer'};
@@ -5951,7 +5964,10 @@
         const global=scope==='global';
         $('#feature-table-head').innerHTML=`<tr><th>Feature</th><th>Governance</th>${tiers.map(tier=>`<th>${esc(FEATURE_TIER_LABELS[tier])}</th>`).join('')}${global?'<th>Developer</th>':''}</tr>`;
         const visible=FEATURE_NAMES.filter(([id])=>{const row=featureRowMetrics(target,id,tiers);if(filter==='review')return row.unreviewed>0;if(filter==='overrides')return row.overrides>0;if(filter==='governed')return row.reviewed===tiers.length;return true;});
-        $('#feature-rows').innerHTML=visible.length?visible.map(([id,label])=>{const row=featureRowMetrics(target,id,tiers);return `<tr><td>${esc(label)}<span class="feature-progress">${row.reviewed}/${tiers.length} roles reviewed</span></td><td><span class="feature-governance-badge ${row.overrides?'override':row.unreviewed?'unreviewed':'match'}">${row.overrides?`${row.overrides} override${row.overrides===1?'':'s'}`:row.unreviewed?`${row.unreviewed} pending`:'Fully reviewed'}</span></td>${tiers.map(tier=>featureRoleCell(id,label,tier,target,editable)).join('')}${global?`<td class="feature-role-cell"><div class="feature-readonly">${featureBaselineAllowed(id,'dev')?'Allowed':'Denied'} · Local only</div><span class="feature-governance-badge local">Read only</span></td>`:''}</tr>`;}).join(''):`<tr class="feature-empty-row"><td colspan="${2+tiers.length+(global?1:0)}">No features match this filter.</td></tr>`;
+        const columnCount=2+tiers.length+(global?1:0),visibleIds=new Set(visible.map(([id])=>id));
+        const renderFeatureRow=([id,label])=>{const row=featureRowMetrics(target,id,tiers);return `<tr><td>${esc(label)}<span class="feature-progress">${row.reviewed}/${tiers.length} roles reviewed</span></td><td><span class="feature-governance-badge ${row.overrides?'override':row.unreviewed?'unreviewed':'match'}">${row.overrides?`${row.overrides} override${row.overrides===1?'':'s'}`:row.unreviewed?`${row.unreviewed} pending`:'Fully reviewed'}</span></td>${tiers.map(tier=>featureRoleCell(id,label,tier,target,editable)).join('')}${global?`<td class="feature-role-cell"><div class="feature-readonly">${featureBaselineAllowed(id,'dev')?'Allowed':'Denied'} · Local only</div><span class="feature-governance-badge local">Read only</span></td>`:''}</tr>`;};
+        const groupedRows=FEATURE_GROUPS.map(group=>{const rows=group.features.filter(([id])=>visibleIds.has(id));return rows.length?`<tr class="feature-section-row"><td colspan="${columnCount}">${esc(group.label)}</td></tr>${rows.map(renderFeatureRow).join('')}`:'';}).join('');
+        $('#feature-rows').innerHTML=visible.length?groupedRows:`<tr class="feature-empty-row"><td colspan="${columnCount}">No features match this filter.</td></tr>`;
         const legacyCount=featureLegacyDecisionCount(featureState.draft);
         $('#feature-compatibility-note').textContent=`The frozen baseline retains ${featureState.baseline?.legacy_compatibility_ids?.length||0} hidden legacy compatibility IDs so older clients and previously published policy entries remain valid. They are not separate features, are excluded from governance totals, and are not editable here.${legacyCount?` ${legacyCount} stored legacy decision${legacyCount===1?' is':'s are'} being preserved.`:''}`;
       }
