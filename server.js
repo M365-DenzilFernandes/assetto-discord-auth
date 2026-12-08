@@ -5382,13 +5382,35 @@ async function permanentlyDeleteStoredRun(runId) {
 }
 
 
+// Optional Discord REST lookup; independent of local bot and existing OAuth routes.
+const linkedDiscordProfileCache = new Map();
+async function linkedDiscordProfile(discordId) {
+    const now = Date.now();
+    const cached = linkedDiscordProfileCache.get(discordId);
+    if (cached && cached.expires > now) return cached.profile;
+    const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
+    if (!token) return null;
+    try {
+        const response = await axios.get(`https://discord.com/api/v10/users/${encodeURIComponent(discordId)}`, {
+            headers: { Authorization: `Bot ${token}` }, timeout: 7000,
+            validateStatus: status => status === 200 || status === 404
+        });
+        const profile = response.status === 200 && String(response.data?.id) === discordId
+            ? { username: String(response.data.username || ""), display_name: String(response.data.global_name || "") }
+            : null;
+        linkedDiscordProfileCache.set(discordId, { profile, expires: now + (profile ? 30 * 60 * 1000 : 5 * 60 * 1000) });
+        return profile;
+    } catch (error) {
+        console.warn("[LINKED-ACCOUNTS] Discord name lookup unavailable:", discordId, error?.response?.status || error?.message);
+        return cached?.profile || null;
+    }
+}
+
 // Linked Accounts administration: isolated from run storage and hybrid identity graph.
 app.get("/admin/linked-accounts", async (req, res) => {
     noStore(res);
     res.set("X-Content-Type-Options", "nosniff");
     try {
-        // Read-only GETs do not normally send an Origin header. Match the
-        // existing /admin/features/config session-only authorization pattern.
         const { session } = await readAdminSession(req);
         if (!session) return res.status(401).json({ success: false, error: "Administrator sign-in required." });
         const keys = [], seen = new Set(); let cursor = "0", pages = 0;
@@ -5411,6 +5433,15 @@ app.get("/admin/linked-accounts", async (req, res) => {
             group.links.push({ digest, linked_at: record.linked_at || null, driver_name: null, nation: null });
             if (record.linked_at && (!group.latest_linked_at || record.linked_at > group.latest_linked_at)) group.latest_linked_at = record.linked_at;
         }
+        // Bound concurrent Discord API requests; failure does not block OAuth inventory.
+        const groups = [...grouped.values()];
+        for (let offset = 0; offset < groups.length; offset += 4) {
+            await Promise.all(groups.slice(offset, offset + 4).map(async group => {
+                const profile = await linkedDiscordProfile(group.discord_id);
+                group.discord_username = profile?.username || null;
+                group.discord_display_name = profile?.display_name || null;
+            }));
+        }
         const accounts = [...grouped.values()].sort((a,b) => (b.latest_linked_at || "").localeCompare(a.latest_linked_at || ""));
         for (const account of accounts) account.links.sort((a,b) => (b.linked_at || "").localeCompare(a.linked_at || ""));
         return res.json({ success: true, accounts });
@@ -5425,19 +5456,12 @@ app.delete("/admin/linked-accounts/:digest", requireAdminRunDeletion, express.js
         const existing = parseStoredJson(await upstashCommand("GET", key), "Discord OAuth link");
         if (!existing) return res.status(404).json({ success: false, error: "OAuth link no longer exists." });
         if (String(existing.discord_id) !== discordId) return res.status(409).json({ success: false, error: "OAuth link changed. Refresh before deleting." });
-        // Atomic compare-and-delete protects against a concurrent OAuth re-link.
-        // The mapping is the only durable key changed; run and hybrid identity
-        // records are deliberately left untouched.
+        // Recheck the stored Discord ID before deletion; concurrent writes still require caution.
+        // Do not alter run records or hybrid identity pointers.
         const raw = await upstashCommand("GET", key);
-        const current = parseStoredJson(raw, "Discord OAuth link");
-        if (!raw || String(current?.discord_id || "") !== discordId) {
-            return res.status(409).json({ success: false, error: "OAuth link changed. Refresh before deleting." });
-        }
-        const deleted = Number(await upstashCommand("EVAL", `
-            if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
-            return redis.call('DEL', KEYS[1])
-        `, 1, key, raw));
-        if (deleted !== 1) return res.status(409).json({ success: false, error: "OAuth link changed. Refresh before deleting." });
+        if (!raw || String(parseStoredJson(raw, "Discord OAuth link")?.discord_id || "") !== discordId) return res.status(409).json({ success: false, error: "OAuth link changed. Refresh first." });
+        const deleted = Number(await upstashCommand("EVAL", "if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end return redis.call('DEL', KEYS[1])", 1, key, raw));
+        if (deleted !== 1) return res.status(409).json({ success: false, error: "OAuth link changed. Refresh first." });
         delete authenticatedUsers[digest];
         console.info("[LINKED-ACCOUNTS] OAuth mapping deleted", { digest, discord_id: discordId });
         return res.json({ success: true, digest, discord_id: discordId });
