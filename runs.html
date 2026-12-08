@@ -3633,7 +3633,10 @@
       .brand-url { display: inline-block; margin-top: 5px; color: var(--cyan); font-size: 12px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere }
       .brand-url:hover { color: #bdefff; text-decoration: underline }
       @media(max-width:480px) { .brand-copy { display: block } .brand-url { font-size: 11px } }
-    </style>
+    
+/* Linked Accounts: isolated styles */
+.linked-accounts-panel{padding:16px;color:var(--text,#e8edf0)}.linked-accounts-panel h3{margin:0 0 8px;font-size:20px}.linked-pill{font-size:11px;color:#8ce7c5;border:1px solid #287b60;border-radius:20px;padding:3px 9px;vertical-align:middle}.linked-help,.linked-status{font-size:12px;line-height:1.6;color:var(--muted,#9eabb4)}.linked-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}.linked-metrics>div{background:#172229;border:1px solid #304149;border-radius:9px;padding:12px}.linked-metrics small{display:block;color:#9fb3bb}.linked-metrics strong{font-size:24px;color:#77e3b7}.linked-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.linked-toolbar input{flex:1;min-width:220px}.linked-toolbar input,.linked-toolbar select{background:#101b20;border:1px solid #3b5159;border-radius:6px;padding:9px;color:#eaf2f5}.linked-table-wrap{overflow-x:auto}.linked-table{width:100%;border-collapse:collapse;font-size:12px}.linked-table th,.linked-table td{padding:11px;border-bottom:1px solid #304149;text-align:left;vertical-align:top}.linked-table th{color:#9fb3bb}.linked-table button{background:#17372e;color:#a2f0ce;border:1px solid #39735e;border-radius:6px;padding:6px 10px;cursor:pointer}.linked-table button:disabled{opacity:.45;cursor:not-allowed}.linked-detail{background:#101c22;padding:12px;border-radius:8px}.linked-digest{overflow-wrap:anywhere;font-family:monospace;font-size:11px}.linked-link{border-top:1px solid #34464d;padding:9px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}.linked-link:first-child{border-top:0}.linked-link button{border-color:#985858;color:#ffd1d1;background:#48242b}.linked-link button:disabled{opacity:.45}.linked-error{color:#ffb7b7}@media(max-width:720px){.linked-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </head>
 
 <body>
@@ -3688,7 +3691,7 @@
             aria-controls="service-versions-view" aria-selected="false" class="service-tab" data-service-tab="versions"
               id="service-versions-tab" role="tab" type="button">Client Versions</button><button
               aria-controls="service-admin-view" aria-selected="false" class="service-tab" data-service-tab="admin"
-              id="service-admin-tab" role="tab" type="button">Administration</button><button aria-controls="service-features-view" aria-selected="false" class="service-tab" data-service-tab="features" id="service-features-tab" role="tab" type="button">Feature Access</button><button class="service-refresh"
+              id="service-admin-tab" role="tab" type="button">Administration</button><button aria-controls="service-features-view" aria-selected="false" class="service-tab" data-service-tab="features" id="service-features-tab" role="tab" type="button">Feature Access</button><button aria-controls="service-linked-view" aria-selected="false" class="service-tab" data-service-tab="linked" id="service-linked-tab" role="tab" type="button">Linked Accounts</button><button class="service-refresh"
             id="service-refresh" type="button">Refresh status</button></div>
         <div class="service-content">
           <div aria-labelledby="service-health-tab" class="service-view" id="service-health-view" role="tabpanel">
@@ -3759,6 +3762,17 @@
               <div class="feature-compatibility-note" id="feature-compatibility-note">Legacy compatibility entries are loading…</div>
               <div class="feature-admin-foot">Changes require verified Discord administrator authentication. Daily Trial controls feature eligibility only; the local 15-minute, once-per-day activation and expiry policy remains authoritative. Developer permissions remain local and read-only. Sponsored-server scopes govern only Basic and Plus. Existing online decisions, hidden legacy entries, and the replaced governance revision are preserved when publishing.</div>
             </div>
+<div aria-labelledby="service-linked-tab" class="service-view" hidden id="service-linked-view" role="tabpanel">
+  <div class="linked-accounts-panel">
+    <h3>Linked Accounts <span class="linked-pill">OAuth administration</span></h3>
+    <p class="linked-help">Discord ID groups linked identities. Driver digests can change when a driver name or nation changes. Multiple links are not automatically duplicates.</p>
+    <div class="linked-metrics"><div><small>Discord accounts</small><strong id="linked-account-count">—</strong></div><div><small>OAuth links</small><strong id="linked-link-count">—</strong></div><div><small>Multiple links</small><strong id="linked-multi-count">—</strong></div><div><small>Driver names unresolved</small><strong id="linked-unresolved-count">—</strong></div></div>
+    <div class="linked-toolbar"><input id="linked-search" type="search" placeholder="Search Discord ID, driver name or digest" aria-label="Search linked accounts"><select id="linked-filter" aria-label="Filter linked accounts"><option value="all">All accounts</option><option value="multiple">Multiple links</option><option value="single">Single link</option></select><button class="action" id="linked-reload" type="button">Refresh</button></div>
+    <p class="linked-status" id="linked-status" role="status">Sign in as a Discord administrator to load OAuth links.</p>
+    <div class="linked-table-wrap"><table class="linked-table"><thead><tr><th>Discord ID</th><th>Identities</th><th>Latest linked</th><th>Last app opened</th><th>Details</th></tr></thead><tbody id="linked-rows"></tbody></table></div>
+    <p class="linked-help">Last app opened is shown only when an actual app-activity timestamp is available. OAuth linking time and online presence are not proof of a launch. Deleting a link removes only that OAuth mapping, not historical runs or hybrid identity records. Re-linking can recreate it.</p>
+  </div>
+</div>
 <div aria-labelledby="service-admin-tab" class="service-view" hidden="" id="service-admin-view"
             role="tabpanel">
             <div class="admin-auth-card">
@@ -5882,7 +5896,53 @@
     }
     $('#service-toggle').addEventListener('click', () => setServicePanel($('#service-center').hidden));
     $('#service-close').addEventListener('click', () => { setServicePanel(false); $('#service-toggle').focus() });
-    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad(); if (button.dataset.serviceTab === 'features') featureLoad() }));
+
+    // Linked Accounts: independent admin module; no existing run or governance handlers changed.
+    const linkedState={accounts:[],expanded:new Set(),busy:false};
+    const linkedEl=id=>document.getElementById(id);
+    const linkedDate=v=>v?new Date(v).toLocaleString():'Unknown';
+    function linkedRender(){
+      const accounts=linkedState.accounts, query=linkedEl('linked-search').value.trim().toLowerCase(), filter=linkedEl('linked-filter').value;
+      linkedEl('linked-account-count').textContent=accounts.length;
+      linkedEl('linked-link-count').textContent=accounts.reduce((n,a)=>n+a.links.length,0);
+      linkedEl('linked-multi-count').textContent=accounts.filter(a=>a.links.length>1).length;
+      linkedEl('linked-unresolved-count').textContent=accounts.reduce((n,a)=>n+a.links.filter(l=>!l.driver_name).length,0);
+      const body=linkedEl('linked-rows');body.replaceChildren();
+      for(const account of accounts){
+        if(filter==='multiple'&&account.links.length<2||filter==='single'&&account.links.length!==1)continue;
+        if(query&&!([account.discord_id,...account.links.flatMap(l=>[l.digest,l.driver_name||''])].join(' ').toLowerCase().includes(query)))continue;
+        const row=document.createElement('tr');
+        const add=text=>{const td=document.createElement('td');td.textContent=text;row.append(td);return td};
+        add(account.discord_id);add(String(account.links.length));add(linkedDate(account.latest_linked_at));add(account.last_app_opened_at?linkedDate(account.last_app_opened_at):'Not recorded');
+        const td=document.createElement('td'),toggle=document.createElement('button');toggle.type='button';toggle.textContent=linkedState.expanded.has(account.discord_id)?'Hide':'Manage';toggle.addEventListener('click',()=>{if(linkedState.expanded.has(account.discord_id))linkedState.expanded.delete(account.discord_id);else linkedState.expanded.add(account.discord_id);linkedRender()});td.append(toggle);row.append(td);body.append(row);
+        if(linkedState.expanded.has(account.discord_id)){
+          const detailRow=document.createElement('tr'),detailCell=document.createElement('td');detailCell.colSpan=5;const box=document.createElement('div');box.className='linked-detail';
+          for(const link of account.links){const item=document.createElement('div');item.className='linked-link';const info=document.createElement('div');const label=document.createElement('strong');label.textContent=(link.driver_name||'Unknown driver')+(link.nation?' · '+link.nation:'');const digest=document.createElement('div');digest.className='linked-digest';digest.textContent=link.digest;const date=document.createElement('small');date.textContent='Linked: '+linkedDate(link.linked_at);info.append(label,digest,date);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete OAuth link';remove.disabled=linkedState.busy;remove.addEventListener('click',()=>linkedDelete(account.discord_id,link.digest));item.append(info,remove);box.append(item)}
+          detailCell.append(box);detailRow.append(detailCell);body.append(detailRow);
+        }
+      }
+    }
+    async function linkedLoad(){
+      if(linkedState.busy)return;linkedState.busy=true;linkedEl('linked-reload').disabled=true;linkedEl('linked-status').textContent='Loading linked accounts…';
+      try{
+        await adminAuthLoad();if(!adminAuthState.csrfToken)throw new Error('Administrator sign-in required. Open Administration to sign in.');
+        const response=await fetch(apiUrl('/admin/linked-accounts'),{credentials:'include',cache:'no-store',headers:{'X-CSRF-Token':adminAuthState.csrfToken,Accept:'application/json'}});
+        const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||'Linked Accounts API unavailable. Deploy the matching server.js first.');
+        linkedState.accounts=Array.isArray(payload.accounts)?payload.accounts:[];linkedEl('linked-status').textContent='Loaded '+linkedState.accounts.length+' linked Discord accounts. Individual deletion requires confirmation.';
+      }catch(e){linkedState.accounts=[];linkedEl('linked-status').textContent=e.message||'Unable to load accounts.';linkedEl('linked-status').classList.add('linked-error')}
+      finally{linkedState.busy=false;linkedEl('linked-reload').disabled=false;linkedRender()}
+    }
+    async function linkedDelete(discordId,digest){
+      if(linkedState.busy)return;
+      if(!confirm('Delete ONLY this OAuth link?\n\nDiscord ID: '+discordId+'\nDigest: '+digest+'\n\nThis may require the user to link again. Runs and hybrid identity records are not deleted.'))return;
+      if(prompt('Type DELETE to confirm removal of this exact OAuth mapping:')!=='DELETE')return;
+      linkedState.busy=true;linkedRender();
+      try{const response=await fetch(apiUrl('/admin/linked-accounts/'+encodeURIComponent(digest)),{method:'DELETE',credentials:'include',headers:{'X-CSRF-Token':adminAuthState.csrfToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({discord_id:discordId})});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||'Delete failed');linkedEl('linked-status').textContent='OAuth mapping removed. Refreshing…'}catch(e){linkedEl('linked-status').textContent='Deletion failed: '+e.message;linkedEl('linked-status').classList.add('linked-error')}finally{linkedState.busy=false;await linkedLoad()}
+    }
+    linkedEl('linked-reload').addEventListener('click',linkedLoad);
+    linkedEl('linked-search').addEventListener('input',linkedRender);
+    linkedEl('linked-filter').addEventListener('change',linkedRender);
+    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad(); if (button.dataset.serviceTab === 'features') featureLoad(); if (button.dataset.serviceTab === 'linked') linkedLoad() }));
     $('#service-categories').addEventListener('click', event => { const button = event.target.closest('[data-service-category]'); if (button) { serviceState.category = button.dataset.serviceCategory; serviceRenderConfig() } });
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
