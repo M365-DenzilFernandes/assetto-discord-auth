@@ -3635,6 +3635,9 @@
       @media(max-width:480px) { .brand-copy { display: block } .brand-url { font-size: 11px } }
     
 /* Linked Accounts: isolated styles */
+.linked-confirm-overlay{position:fixed;inset:0;z-index:1600;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.83);backdrop-filter:blur(5px)}
+.linked-confirm-overlay[hidden]{display:none!important}.linked-confirm-card{width:min(540px,100%);max-height:90vh;overflow:auto;border:1px solid rgba(255,103,103,.55);border-radius:10px;background:#0d1216;box-shadow:0 20px 70px #000b}.linked-confirm-head{display:flex;justify-content:space-between;align-items:center;padding:15px 18px;border-bottom:1px solid #49343b;background:#26171d}.linked-confirm-head h2{margin:0;font-size:17px;color:#ffb0b9}.linked-confirm-head button{background:transparent;border:1px solid #5a4b50;color:#fff;border-radius:5px;font-size:21px;cursor:pointer}.linked-confirm-body{padding:18px}.linked-confirm-body p{font-size:12px;color:#c4cdd3;line-height:1.6}.linked-confirm-summary{display:grid;grid-template-columns:120px 1fr;border:1px solid #34414a;border-radius:6px;overflow:hidden;margin:15px 0}.linked-confirm-summary dt,.linked-confirm-summary dd{margin:0;padding:10px;border-bottom:1px solid #34414a;font-size:12px;overflow-wrap:anywhere}.linked-confirm-summary dt{background:#1a242a;color:#91a8b5}.linked-confirm-summary dd{color:#f1f5f6}.linked-confirm-label{display:block;font-size:12px;margin-bottom:8px}.linked-confirm-label strong{color:#ff9ea9}.linked-confirm-body input{width:100%;padding:11px;background:#111c22;color:white;border:1px solid #57666d;border-radius:5px}.linked-confirm-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.linked-confirm-actions button{padding:10px 14px;border-radius:5px;border:1px solid #55636b;background:#202b30;color:#edf3f5;cursor:pointer}.linked-confirm-actions #linked-confirm-submit{background:#5c2632;border-color:#b8566b;color:white}.linked-confirm-actions button:disabled{opacity:.4;cursor:not-allowed}
+
 .linked-name-sub{color:#93aab4;font-size:11px;margin-top:3px;overflow-wrap:anywhere}
 .linked-accounts-panel{padding:16px;color:var(--text,#e8edf0)}.linked-accounts-panel h3{margin:0 0 8px;font-size:20px}.linked-pill{font-size:11px;color:#8ce7c5;border:1px solid #287b60;border-radius:20px;padding:3px 9px;vertical-align:middle}.linked-help,.linked-status{font-size:12px;line-height:1.6;color:var(--muted,#9eabb4)}.linked-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}.linked-metrics>div{background:#172229;border:1px solid #304149;border-radius:9px;padding:12px}.linked-metrics small{display:block;color:#9fb3bb}.linked-metrics strong{font-size:24px;color:#77e3b7}.linked-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.linked-toolbar input{flex:1;min-width:220px}.linked-toolbar input,.linked-toolbar select{background:#101b20;border:1px solid #3b5159;border-radius:6px;padding:9px;color:#eaf2f5}.linked-table-wrap{overflow-x:auto}.linked-table{width:100%;border-collapse:collapse;font-size:12px}.linked-table th,.linked-table td{padding:11px;border-bottom:1px solid #304149;text-align:left;vertical-align:top}.linked-table th{color:#9fb3bb}.linked-table button{background:#17372e;color:#a2f0ce;border:1px solid #39735e;border-radius:6px;padding:6px 10px;cursor:pointer}.linked-table button:disabled{opacity:.45;cursor:not-allowed}.linked-detail{background:#101c22;padding:12px;border-radius:8px}.linked-digest{overflow-wrap:anywhere;font-family:monospace;font-size:11px}.linked-link{border-top:1px solid #34464d;padding:9px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}.linked-link:first-child{border-top:0}.linked-link button{border-color:#985858;color:#ffd1d1;background:#48242b}.linked-link button:disabled{opacity:.45}.linked-error{color:#ffb7b7}@media(max-width:720px){.linked-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -5920,7 +5923,7 @@
         const td=document.createElement('td'),toggle=document.createElement('button');toggle.type='button';toggle.textContent=linkedState.expanded.has(account.discord_id)?'Hide':'Manage';toggle.addEventListener('click',()=>{if(linkedState.expanded.has(account.discord_id))linkedState.expanded.delete(account.discord_id);else linkedState.expanded.add(account.discord_id);linkedRender()});td.append(toggle);row.append(td);body.append(row);
         if(linkedState.expanded.has(account.discord_id)){
           const detailRow=document.createElement('tr'),detailCell=document.createElement('td');detailCell.colSpan=6;const box=document.createElement('div');box.className='linked-detail';
-          for(const link of account.links){const item=document.createElement('div');item.className='linked-link';const info=document.createElement('div');const label=document.createElement('strong');label.textContent=(link.driver_name||'Unknown driver')+(link.nation?' · '+link.nation:'');const digest=document.createElement('div');digest.className='linked-digest';digest.textContent=link.digest;const date=document.createElement('small');date.textContent='Linked: '+linkedDate(link.linked_at);info.append(label,digest,date);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete OAuth link';remove.disabled=linkedState.busy;remove.addEventListener('click',()=>linkedDelete(account.discord_id,link.digest));item.append(info,remove);box.append(item)}
+          for(const link of account.links){const item=document.createElement('div');item.className='linked-link';const info=document.createElement('div');const label=document.createElement('strong');label.textContent=(link.driver_name||'Unknown driver')+(link.nation?' · '+link.nation:'');const digest=document.createElement('div');digest.className='linked-digest';digest.textContent=link.digest;const date=document.createElement('small');date.textContent='Linked: '+linkedDate(link.linked_at);info.append(label,digest,date);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete OAuth link';remove.disabled=linkedState.busy;remove.addEventListener('click',()=>linkedOpenDelete(account,link,remove));item.append(info,remove);box.append(item)}
           detailCell.append(box);detailRow.append(detailCell);body.append(detailRow);
         }
       }
@@ -5935,14 +5938,46 @@
       }catch(e){linkedEl('linked-status').textContent=e.message||'Unable to load accounts.';linkedEl('linked-status').classList.add('linked-error')}
       finally{linkedState.busy=false;linkedEl('linked-reload').disabled=false;linkedRender()}
     }
-    async function linkedDelete(discordId,digest){
-      if(linkedState.busy)return;
-      if(!confirm('Delete ONLY this OAuth link?\n\nDiscord ID: '+discordId+'\nDigest: '+digest+'\n\nThis may require the user to link again. Runs and hybrid identity records are not deleted.'))return;
-      if(prompt('Type DELETE to confirm removal of this exact OAuth mapping:')!=='DELETE')return;
-      linkedState.busy=true;linkedRender();
-      try{const response=await fetch(apiUrl('/admin/linked-accounts/'+encodeURIComponent(digest)),{method:'DELETE',credentials:'include',headers:{'X-CSRF-Token':adminAuthState.csrfToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({discord_id:discordId})});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||'Delete failed');linkedEl('linked-status').textContent='OAuth mapping removed. Refreshing…'}catch(e){linkedEl('linked-status').textContent='Deletion failed: '+e.message;linkedEl('linked-status').classList.add('linked-error')}finally{linkedState.busy=false;if(!linkedEl('linked-status').classList.contains('linked-error'))await linkedLoad()}
-    }
-    linkedEl('linked-reload').addEventListener('click',linkedLoad);
+          const linkedConfirmState={account:null,link:null,trigger:null,busy:false};
+      function linkedCloseDelete(){
+        if(linkedConfirmState.busy)return;
+        linkedEl('linked-confirm-overlay').hidden=true;
+        const trigger=linkedConfirmState.trigger;
+        linkedConfirmState.account=null;linkedConfirmState.link=null;linkedConfirmState.trigger=null;
+        if(trigger?.isConnected)trigger.focus();
+      }
+      function linkedOpenDelete(account,link,trigger){
+        if(linkedState.busy||linkedConfirmState.busy)return;
+        linkedConfirmState.account=account;linkedConfirmState.link=link;linkedConfirmState.trigger=trigger;
+        linkedEl('linked-confirm-account').textContent=(account.discord_display_name||account.discord_username||'Not resolved')+' ('+account.discord_id+')';
+        linkedEl('linked-confirm-driver').textContent=(link.driver_name||'Unresolved')+(link.nation?' · '+link.nation:'');
+        linkedEl('linked-confirm-digest').textContent=link.digest;
+        linkedEl('linked-confirm-input').value='';linkedEl('linked-confirm-error').hidden=true;
+        linkedEl('linked-confirm-submit').disabled=true;linkedEl('linked-confirm-submit').textContent='Delete OAuth link';
+        linkedEl('linked-confirm-overlay').hidden=false;linkedEl('linked-confirm-input').focus();
+      }
+      async function linkedDelete(){
+        if(linkedState.busy||linkedConfirmState.busy||linkedEl('linked-confirm-input').value!=='DELETE')return;
+        const {account,link}=linkedConfirmState;if(!account||!link)return;
+        linkedConfirmState.busy=true;linkedState.busy=true;
+        linkedEl('linked-confirm-submit').disabled=true;linkedEl('linked-confirm-submit').textContent='Deleting…';
+        linkedEl('linked-confirm-cancel').disabled=true;linkedEl('linked-confirm-close').disabled=true;
+        try{
+          const response=await fetch(apiUrl('/admin/linked-accounts/'+encodeURIComponent(link.digest)),{method:'DELETE',credentials:'include',headers:{'X-CSRF-Token':adminAuthState.csrfToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({discord_id:account.discord_id})});
+          const payload=await response.json().catch(()=>null);
+          if(!response.ok||!payload?.success)throw new Error(payload?.error||'Delete failed');
+          linkedEl('linked-status').textContent='OAuth mapping removed. Refreshing…';
+          linkedConfirmState.busy=false;linkedCloseDelete();linkedState.busy=false;await linkedLoad();
+        }catch(e){linkedEl('linked-confirm-error').textContent='Deletion failed: '+e.message;linkedEl('linked-confirm-error').hidden=false;linkedEl('linked-confirm-submit').textContent='Retry deletion';}
+        finally{linkedConfirmState.busy=false;linkedState.busy=false;linkedEl('linked-confirm-cancel').disabled=false;linkedEl('linked-confirm-close').disabled=false;linkedEl('linked-confirm-submit').disabled=linkedEl('linked-confirm-input').value!=='DELETE';}
+      }
+      linkedEl('linked-confirm-input').addEventListener('input',()=>linkedEl('linked-confirm-submit').disabled=linkedConfirmState.busy||linkedEl('linked-confirm-input').value!=='DELETE');
+      linkedEl('linked-confirm-submit').addEventListener('click',linkedDelete);
+      linkedEl('linked-confirm-cancel').addEventListener('click',linkedCloseDelete);
+      linkedEl('linked-confirm-close').addEventListener('click',linkedCloseDelete);
+      linkedEl('linked-confirm-overlay').addEventListener('click',e=>{if(e.target===linkedEl('linked-confirm-overlay'))linkedCloseDelete()});
+      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!linkedEl('linked-confirm-overlay').hidden){e.stopImmediatePropagation();linkedCloseDelete()}},true);
+linkedEl('linked-reload').addEventListener('click',linkedLoad);
     linkedEl('linked-search').addEventListener('input',linkedRender);
     linkedEl('linked-filter').addEventListener('change',linkedRender);
     $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad(); if (button.dataset.serviceTab === 'features') featureLoad(); if (button.dataset.serviceTab === 'linked') linkedLoad() }));
@@ -6193,6 +6228,14 @@
     renderHistory();
     render(); schedule(); loadRuns();
   </script>
+
+<div class="linked-confirm-overlay" id="linked-confirm-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="linked-confirm-title" aria-describedby="linked-confirm-warning">
+ <div class="linked-confirm-card"><div class="linked-confirm-head"><h2 id="linked-confirm-title">Delete OAuth link?</h2><button type="button" id="linked-confirm-close" aria-label="Cancel deletion">×</button></div>
+ <div class="linked-confirm-body"><p id="linked-confirm-warning">This removes only the selected OAuth mapping. Historical runs and hybrid identities are not deleted. The user may need to link again.</p>
+ <dl class="linked-confirm-summary"><dt>Discord account</dt><dd id="linked-confirm-account"></dd><dt>AC driver</dt><dd id="linked-confirm-driver"></dd><dt>OAuth digest</dt><dd id="linked-confirm-digest"></dd></dl>
+ <label class="linked-confirm-label" for="linked-confirm-input">Type <strong>DELETE</strong> to confirm</label><input id="linked-confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="DELETE" maxlength="6">
+ <p id="linked-confirm-error" class="linked-error" role="alert" hidden></p><div class="linked-confirm-actions"><button type="button" id="linked-confirm-cancel">Cancel</button><button type="button" id="linked-confirm-submit" disabled>Delete OAuth link</button></div></div></div>
+</div>
 </body>
 
 </html>
