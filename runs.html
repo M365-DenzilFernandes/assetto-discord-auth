@@ -4249,6 +4249,14 @@
       </div>
     </div>
   </div>
+<div class="linked-confirm-overlay" id="linked-confirm-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="linked-confirm-title" aria-describedby="linked-confirm-warning">
+ <div class="linked-confirm-card"><div class="linked-confirm-head"><h2 id="linked-confirm-title">Delete OAuth link?</h2><button type="button" id="linked-confirm-close" aria-label="Cancel deletion">×</button></div>
+ <div class="linked-confirm-body"><p id="linked-confirm-warning">This removes only the selected OAuth mapping. Historical runs and hybrid identities are not deleted. The user may need to link again.</p>
+ <dl class="linked-confirm-summary"><dt>Discord account</dt><dd id="linked-confirm-account"></dd><dt>AC driver</dt><dd id="linked-confirm-driver"></dd><dt>OAuth digest</dt><dd id="linked-confirm-digest"></dd></dl>
+ <label class="linked-confirm-label" for="linked-confirm-input">Type <strong>DELETE</strong> to confirm</label><input id="linked-confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="DELETE" maxlength="6">
+ <p id="linked-confirm-error" class="linked-error" role="alert" hidden></p><div class="linked-confirm-actions"><button type="button" id="linked-confirm-cancel">Cancel</button><button type="button" id="linked-confirm-submit" disabled>Delete OAuth link</button></div></div></div>
+</div>
+
   <script>
     'use strict';
 
@@ -6229,13 +6237,6 @@ linkedEl('linked-reload').addEventListener('click',linkedLoad);
     render(); schedule(); loadRuns();
   </script>
 
-<div class="linked-confirm-overlay" id="linked-confirm-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="linked-confirm-title" aria-describedby="linked-confirm-warning">
- <div class="linked-confirm-card"><div class="linked-confirm-head"><h2 id="linked-confirm-title">Delete OAuth link?</h2><button type="button" id="linked-confirm-close" aria-label="Cancel deletion">×</button></div>
- <div class="linked-confirm-body"><p id="linked-confirm-warning">This removes only the selected OAuth mapping. Historical runs and hybrid identities are not deleted. The user may need to link again.</p>
- <dl class="linked-confirm-summary"><dt>Discord account</dt><dd id="linked-confirm-account"></dd><dt>AC driver</dt><dd id="linked-confirm-driver"></dd><dt>OAuth digest</dt><dd id="linked-confirm-digest"></dd></dl>
- <label class="linked-confirm-label" for="linked-confirm-input">Type <strong>DELETE</strong> to confirm</label><input id="linked-confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="DELETE" maxlength="6">
- <p id="linked-confirm-error" class="linked-error" role="alert" hidden></p><div class="linked-confirm-actions"><button type="button" id="linked-confirm-cancel">Cancel</button><button type="button" id="linked-confirm-submit" disabled>Delete OAuth link</button></div></div></div>
-</div>
 </body>
 
 </html>
