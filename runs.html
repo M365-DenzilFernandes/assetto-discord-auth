@@ -5923,13 +5923,13 @@
       }
     }
     async function linkedLoad(){
-      if(linkedState.busy)return;linkedState.busy=true;linkedEl('linked-reload').disabled=true;linkedEl('linked-status').textContent='Loading linked accounts…';
+      if(linkedState.busy)return;linkedState.busy=true;linkedEl('linked-reload').disabled=true;linkedEl('linked-status').classList.remove('linked-error');linkedEl('linked-status').textContent='Loading linked accounts…';
       try{
         await adminAuthLoad();if(!adminAuthState.csrfToken)throw new Error('Administrator sign-in required. Open Administration to sign in.');
         const response=await fetch(apiUrl('/admin/linked-accounts'),{credentials:'include',cache:'no-store',headers:{'X-CSRF-Token':adminAuthState.csrfToken,Accept:'application/json'}});
         const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||'Linked Accounts API unavailable. Deploy the matching server.js first.');
         linkedState.accounts=Array.isArray(payload.accounts)?payload.accounts:[];linkedEl('linked-status').textContent='Loaded '+linkedState.accounts.length+' linked Discord accounts. Individual deletion requires confirmation.';
-      }catch(e){linkedState.accounts=[];linkedEl('linked-status').textContent=e.message||'Unable to load accounts.';linkedEl('linked-status').classList.add('linked-error')}
+      }catch(e){linkedEl('linked-status').textContent=e.message||'Unable to load accounts.';linkedEl('linked-status').classList.add('linked-error')}
       finally{linkedState.busy=false;linkedEl('linked-reload').disabled=false;linkedRender()}
     }
     async function linkedDelete(discordId,digest){
@@ -5937,7 +5937,7 @@
       if(!confirm('Delete ONLY this OAuth link?\n\nDiscord ID: '+discordId+'\nDigest: '+digest+'\n\nThis may require the user to link again. Runs and hybrid identity records are not deleted.'))return;
       if(prompt('Type DELETE to confirm removal of this exact OAuth mapping:')!=='DELETE')return;
       linkedState.busy=true;linkedRender();
-      try{const response=await fetch(apiUrl('/admin/linked-accounts/'+encodeURIComponent(digest)),{method:'DELETE',credentials:'include',headers:{'X-CSRF-Token':adminAuthState.csrfToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({discord_id:discordId})});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||'Delete failed');linkedEl('linked-status').textContent='OAuth mapping removed. Refreshing…'}catch(e){linkedEl('linked-status').textContent='Deletion failed: '+e.message;linkedEl('linked-status').classList.add('linked-error')}finally{linkedState.busy=false;await linkedLoad()}
+      try{const response=await fetch(apiUrl('/admin/linked-accounts/'+encodeURIComponent(digest)),{method:'DELETE',credentials:'include',headers:{'X-CSRF-Token':adminAuthState.csrfToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({discord_id:discordId})});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||'Delete failed');linkedEl('linked-status').textContent='OAuth mapping removed. Refreshing…'}catch(e){linkedEl('linked-status').textContent='Deletion failed: '+e.message;linkedEl('linked-status').classList.add('linked-error')}finally{linkedState.busy=false;if(!linkedEl('linked-status').classList.contains('linked-error'))await linkedLoad()}
     }
     linkedEl('linked-reload').addEventListener('click',linkedLoad);
     linkedEl('linked-search').addEventListener('input',linkedRender);
