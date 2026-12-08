@@ -5381,6 +5381,53 @@ async function permanentlyDeleteStoredRun(runId) {
         : { run_id: runId, status: "not_found", error: "Run not found or already deleted." };
 }
 
+
+// Linked Accounts administration: isolated from run storage and hybrid identity graph.
+app.get("/admin/linked-accounts", requireAdminRunDeletion, async (_req, res) => {
+    try {
+        const keys = [], seen = new Set(); let cursor = "0", pages = 0;
+        do {
+            const result = await upstashCommand("SCAN", cursor, "MATCH", DISCORD_LINK_KEY_PREFIX + "*", "COUNT", 250);
+            if (!Array.isArray(result) || result.length < 2) throw new Error("Invalid OAuth scan response");
+            cursor = String(result[0]);
+            for (const key of result[1] || []) if (!seen.has(key)) { seen.add(key); keys.push(key); }
+            if (++pages > 1000 || keys.length > 100000) throw new Error("OAuth inventory exceeds safe scan limit");
+        } while (cursor !== "0");
+        const grouped = new Map();
+        for (const key of keys) {
+            const digest = key.slice(DISCORD_LINK_KEY_PREFIX.length);
+            const raw = await upstashCommand("GET", key);
+            const record = parseStoredJson(raw, "Discord OAuth link");
+            const discordId = String(record?.discord_id || "");
+            if (!/^\d{5,30}$/.test(discordId)) continue;
+            if (!grouped.has(discordId)) grouped.set(discordId, { discord_id: discordId, links: [], latest_linked_at: null, last_app_opened_at: null });
+            const group = grouped.get(discordId);
+            group.links.push({ digest, linked_at: record.linked_at || null, driver_name: null, nation: null });
+            if (record.linked_at && (!group.latest_linked_at || record.linked_at > group.latest_linked_at)) group.latest_linked_at = record.linked_at;
+        }
+        const accounts = [...grouped.values()].sort((a,b) => (b.latest_linked_at || "").localeCompare(a.latest_linked_at || ""));
+        for (const account of accounts) account.links.sort((a,b) => (b.linked_at || "").localeCompare(a.linked_at || ""));
+        return res.json({ success: true, accounts });
+    } catch (error) { console.error("[LINKED-ACCOUNTS] List failed:", error); return res.status(503).json({ success: false, error: "Unable to enumerate OAuth links." }); }
+});
+app.delete("/admin/linked-accounts/:digest", requireAdminRunDeletion, express.json({ limit: "4kb" }), async (req, res) => {
+    const digest = String(req.params.digest || "");
+    const discordId = String(req.body?.discord_id || "");
+    if (!/^[a-f0-9]{64}$/i.test(digest) || !/^\d{5,30}$/.test(discordId)) return res.status(400).json({ success: false, error: "Invalid digest or Discord ID." });
+    try {
+        const key = DISCORD_LINK_KEY_PREFIX + digest;
+        const existing = parseStoredJson(await upstashCommand("GET", key), "Discord OAuth link");
+        if (!existing) return res.status(404).json({ success: false, error: "OAuth link no longer exists." });
+        if (String(existing.discord_id) !== discordId) return res.status(409).json({ success: false, error: "OAuth link changed. Refresh before deleting." });
+        // Recheck the stored Discord ID before deletion; concurrent writes still require caution.
+        // Do not alter run records or hybrid identity pointers.
+        await upstashCommand("DEL", key);
+        delete authenticatedUsers[digest];
+        console.info("[LINKED-ACCOUNTS] OAuth mapping deleted", { digest, discord_id: discordId });
+        return res.json({ success: true, digest, discord_id: discordId });
+    } catch (error) { console.error("[LINKED-ACCOUNTS] Delete failed:", error); return res.status(503).json({ success: false, error: "Unable to delete OAuth link." }); }
+});
+
 app.delete("/admin/runs/:runId", requireRunStorage, requireAdminRunDeletion, async (req, res) => {
     try {
         const runId = cleanRunId(req.params.runId);
