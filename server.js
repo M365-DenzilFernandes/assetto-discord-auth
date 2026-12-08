@@ -265,6 +265,13 @@ const PRESENCE_KEY_PREFIX =
     "mydragypro:presence:";
 const PRESENCE_INDEX_KEY =
     "mydragypro:presence:index";
+// Durable application-open activity is intentionally separate from transient
+// online presence and completed-run storage. One latest record is retained for
+// each exact driver digest, including unlinked Guest identities.
+const APP_ACTIVITY_KEY_PREFIX =
+    "mydragypro:activity:";
+const APP_ACTIVITY_INDEX_KEY =
+    "mydragypro:activity:index";
 // Beat My Time challenge records are short-lived coordination messages. Run
 // timing remains entirely client-side; only completed, validated result data is
 // submitted here.
@@ -369,6 +376,9 @@ function normalizeAcGuid(value) {
 }
 function redisKeyForAcGuid(acGuid) {
     return `${DISCORD_LINK_KEY_PREFIX}${acGuid}`;
+}
+function appActivityKeyForDigest(digest) {
+    return `${APP_ACTIVITY_KEY_PREFIX}${digest}`;
 }
 function assertUpstashConfigured() {
     if (
@@ -1089,7 +1099,7 @@ function sendAdminAuthPage(res, statusCode, {
 }) {
     const nonce = crypto.randomBytes(18).toString("base64");
     const accent = success ? "#40ff40" : "#ff6767";
-    const icon = success ? "✓" : "!";
+    const icon = success ? "âœ“" : "!";
     res.set("Content-Security-Policy", [
         "default-src 'none'",
         "base-uri 'none'",
@@ -2050,7 +2060,7 @@ app.get("/login", (req, res) => {
 });
 function renderAuthPage({ success, title, message, provider = "Discord" }) {
     const accent = success ? "#55d68b" : "#ff5c70";
-    const icon = success ? "✓" : "!";
+    const icon = success ? "âœ“" : "!";
     const status = success ? `${provider} Connected` : "Connection Failed";
     return `<!DOCTYPE html>
 <html lang="en">
@@ -3940,7 +3950,7 @@ app.post(
             if (type === "live_race") {
                 if (liveRaceType === "roll") {
                     modeKey = "live:roll";
-                    modeLabel = "Live Roll â€¢ 50â€“120 km/h formation â€¢ Finish 200 km/h";
+                    modeLabel = "Live Roll Ã¢â‚¬Â¢ 50Ã¢â‚¬â€œ120 km/h formation Ã¢â‚¬Â¢ Finish 200 km/h";
                     finishType = "speed_kmh";
                     finishValue = 200;
                 } else {
@@ -3952,7 +3962,7 @@ app.post(
                         });
                     }
                     modeKey = dragModeIndex === 2 ? "distance:1320" : "distance:2640";
-                    modeLabel = dragModeIndex === 2 ? "Live Drag â€¢ 1/4 Mile" : "Live Drag â€¢ 1/2 Mile";
+                    modeLabel = dragModeIndex === 2 ? "Live Drag Ã¢â‚¬Â¢ 1/4 Mile" : "Live Drag Ã¢â‚¬Â¢ 1/2 Mile";
                     finishType = "distance_m";
                     finishValue = dragModeIndex === 2 ? 402.336 : 804.672;
                 }
@@ -4731,7 +4741,7 @@ function normalizeTeleportSection(value) {
         end_group: cleanRunObjectText(value.end_group, 80),
         end_point: endPoint,
         end_index: finiteRunNumber(value.end_index, "teleport.end_index", -1000000, 1000000, true),
-        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} â†’ ${endPoint}`,
+        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} Ã¢â€ â€™ ${endPoint}`,
         loop_id: cleanRunObjectText(value.loop_id, 80),
         leg_number: finiteRunNumber(value.leg_number, "teleport.leg_number", 0, 10000, true),
         personal_best: runBoolean(value.personal_best),
@@ -5382,6 +5392,142 @@ async function permanentlyDeleteStoredRun(runId) {
 }
 
 
+// Application-open reporting is best-effort telemetry from the installed CSP
+// app. The server owns the timestamp, validates that the supplied driver label
+// hashes to the exact identity digest, and applies small process-local guards
+// before performing durable writes. No run or presence record is consulted.
+const appOpenedDigestGuard = new Map();
+const appOpenedIpGuard = new Map();
+function allowAppOpenedReport(req, digest) {
+    const now = Date.now();
+    const priorDigest = Number(appOpenedDigestGuard.get(digest)) || 0;
+    const digestWaitMs = 15000 - (now - priorDigest);
+    if (digestWaitMs > 0) {
+        return { allowed: false, retryAfter: Math.max(1, Math.ceil(digestWaitMs / 1000)) };
+    }
+    const ip = cleanText(req.ip || req.socket?.remoteAddress || "unknown", 100) || "unknown";
+    let window = appOpenedIpGuard.get(ip);
+    if (!window || now - window.startedAt >= 60000) window = { startedAt: now, count: 0 };
+    if (window.count >= 60) {
+        return { allowed: false, retryAfter: Math.max(1, Math.ceil((60000 - (now - window.startedAt)) / 1000)) };
+    }
+    window.count += 1;
+    appOpenedIpGuard.set(ip, window);
+    appOpenedDigestGuard.set(digest, now);
+    if (appOpenedDigestGuard.size > 10000) {
+        const staleBefore = now - 60000;
+        for (const [key, timestamp] of appOpenedDigestGuard) {
+            if (Number(timestamp) < staleBefore) appOpenedDigestGuard.delete(key);
+        }
+    }
+    if (appOpenedIpGuard.size > 5000) {
+        const staleBefore = now - 120000;
+        for (const [key, value] of appOpenedIpGuard) {
+            if (Number(value?.startedAt) < staleBefore) appOpenedIpGuard.delete(key);
+        }
+    }
+    return { allowed: true, retryAfter: 0 };
+}
+
+app.post("/app-opened", async (req, res) => {
+    noStore(res);
+    const digest = String(req.body?.ac_guid || "").trim().toLowerCase();
+    const rawDriverName = String(req.body?.driver_name || "").trim().slice(0, 100);
+    const rawNation = String(req.body?.nation || "").trim().slice(0, 12);
+    if (!/^[a-f0-9]{64}$/.test(digest) || !rawDriverName) {
+        return res.status(400).json({ success: false, error: "A valid driver identity and name are required." });
+    }
+    // The Lua client derives this digest from the exact driver name and nation.
+    // Reject inconsistent labels instead of attaching an unrelated name to a
+    // durable identity record.
+    if (!secureEqualText(digest, sha256Text(rawDriverName + rawNation))) {
+        return res.status(422).json({ success: false, error: "Driver identity does not match the supplied name and nation." });
+    }
+    const allowance = allowAppOpenedReport(req, digest);
+    if (!allowance.allowed) {
+        res.set("Retry-After", String(allowance.retryAfter));
+        return res.status(429).json({
+            success: false,
+            retryable: true,
+            retry_after_seconds: allowance.retryAfter,
+            error: "Application-open activity was reported too recently."
+        });
+    }
+    try {
+        const linked = await getDiscordLink(digest);
+        const openedAtMs = Date.now();
+        const record = {
+            version: 1,
+            identity: digest,
+            discord_id: /^\d{5,30}$/.test(String(linked?.discord_id || ""))
+                ? String(linked.discord_id)
+                : null,
+            driver_name: cleanText(rawDriverName, 100) || "Driver",
+            nation: cleanText(rawNation, 12) || null,
+            app_version: cleanText(req.body?.app_version, 40) || null,
+            opened_at: new Date(openedAtMs).toISOString(),
+            opened_at_ms: openedAtMs
+        };
+        await upstashPipeline([
+            ["SET", appActivityKeyForDigest(digest), JSON.stringify(record)],
+            ["ZADD", APP_ACTIVITY_INDEX_KEY, openedAtMs, digest]
+        ]);
+        return res.json({
+            success: true,
+            linked: Boolean(record.discord_id),
+            opened_at: record.opened_at
+        });
+    } catch (error) {
+        console.error("[APP-ACTIVITY] Open report failed:", error.response?.status || error.message);
+        return res.status(503).json({
+            success: false,
+            retryable: true,
+            error: "Application activity storage is temporarily unavailable."
+        });
+    }
+});
+
+async function loadAppActivityRecords() {
+    const keys = [];
+    const seen = new Set();
+    let cursor = "0";
+    let pages = 0;
+    do {
+        const result = await upstashCommand("SCAN", cursor, "MATCH", APP_ACTIVITY_KEY_PREFIX + "*", "COUNT", 250);
+        if (!Array.isArray(result) || result.length < 2) throw new Error("Invalid app activity scan response");
+        cursor = String(result[0]);
+        for (const key of result[1] || []) {
+            if (key === APP_ACTIVITY_INDEX_KEY || seen.has(key)) continue;
+            seen.add(key);
+            keys.push(key);
+        }
+        if (++pages > 1000 || keys.length > 100000) throw new Error("App activity inventory exceeds safe scan limit");
+    } while (cursor !== "0");
+    const records = new Map();
+    for (let offset = 0; offset < keys.length; offset += 100) {
+        const chunk = keys.slice(offset, offset + 100);
+        const values = chunk.length ? await upstashCommand("MGET", ...chunk) : [];
+        for (let index = 0; index < chunk.length; index += 1) {
+            const digest = chunk[index].slice(APP_ACTIVITY_KEY_PREFIX.length).toLowerCase();
+            if (!/^[a-f0-9]{64}$/.test(digest)) continue;
+            try {
+                const record = parseStoredJson(Array.isArray(values) ? values[index] : null, "app activity");
+                if (!record || record.version !== 1 || !record.opened_at) continue;
+                records.set(digest, {
+                    identity: digest,
+                    driver_name: cleanText(record.driver_name, 100) || null,
+                    nation: cleanText(record.nation, 12) || null,
+                    app_version: cleanText(record.app_version, 40) || null,
+                    opened_at: String(record.opened_at)
+                });
+            } catch (error) {
+                console.warn("[APP-ACTIVITY] Invalid record skipped:", digest, error.message);
+            }
+        }
+    }
+    return records;
+}
+
 const linkedDiscordProfileCache = new Map();
 async function linkedDiscordProfile(discordId) {
     const now = Date.now(), cached = linkedDiscordProfileCache.get(discordId);
@@ -5401,6 +5547,8 @@ app.get("/admin/linked-accounts", async (req, res) => {
     try {
         const { session } = await readAdminSession(req);
         if (!session) return res.status(401).json({ success: false, error: "Administrator sign-in required." });
+        const activityByDigest = await loadAppActivityRecords();
+        const linkedDigests = new Set();
         const keys = [], seen = new Set(); let cursor = "0", pages = 0;
         do {
             const result = await upstashCommand("SCAN", cursor, "MATCH", DISCORD_LINK_KEY_PREFIX + "*", "COUNT", 250);
@@ -5416,10 +5564,28 @@ app.get("/admin/linked-accounts", async (req, res) => {
             const record = parseStoredJson(raw, "Discord OAuth link");
             const discordId = String(record?.discord_id || "");
             if (!/^\d{5,30}$/.test(discordId)) continue;
-            if (!grouped.has(discordId)) grouped.set(discordId, { discord_id: discordId, links: [], latest_linked_at: null, last_app_opened_at: null });
+            linkedDigests.add(digest.toLowerCase());
+            if (!grouped.has(discordId)) grouped.set(discordId, {
+                account_key: `discord:${discordId}`,
+                identity_type: "discord",
+                discord_id: discordId,
+                links: [],
+                latest_linked_at: null,
+                last_app_opened_at: null
+            });
             const group = grouped.get(discordId);
-            group.links.push({ digest, linked_at: record.linked_at || null, driver_name: null, nation: null });
+            const activity = activityByDigest.get(digest.toLowerCase()) || null;
+            group.links.push({
+                digest,
+                linked_at: record.linked_at || null,
+                driver_name: activity?.driver_name || null,
+                driver_name_source: activity?.driver_name ? "app_opened" : null,
+                nation: activity?.nation || null,
+                last_app_opened_at: activity?.opened_at || null,
+                app_version: activity?.app_version || null
+            });
             if (record.linked_at && (!group.latest_linked_at || record.linked_at > group.latest_linked_at)) group.latest_linked_at = record.linked_at;
+            if (activity?.opened_at && (!group.last_app_opened_at || activity.opened_at > group.last_app_opened_at)) group.last_app_opened_at = activity.opened_at;
         }
         // Resolve driver labels from exact AC identities in the existing hybrid graph.
         // An OAuth digest is a one-way identifier; never infer a name from a Discord
@@ -5445,21 +5611,57 @@ app.get("/admin/linked-accounts", async (req, res) => {
                         const name = cleanRunObjectText(run.driver?.display_name, 100);
                         if (!name || name === "Driver") continue;
                         link.driver_name = name;
+                        link.driver_name_source = "stored_run";
                         link.nation = cleanRunObjectText(run.driver?.country, 12) || null;
                         break;
                     }
                 } catch (error) { console.warn("[LINKED-ACCOUNTS] Driver lookup unavailable:", error.message); }
             }
         }
+        // Activity from a digest without a current OAuth mapping is still useful,
+        // but it is not a verified person/account relationship. Surface each one
+        // as an independent Guest identity and never merge guests by name.
+        for (const [digest, activity] of activityByDigest) {
+            if (linkedDigests.has(digest)) continue;
+            grouped.set(`guest:${digest}`, {
+                account_key: `guest:${digest}`,
+                identity_type: "guest",
+                discord_id: null,
+                discord_username: null,
+                discord_display_name: null,
+                links: [{
+                    digest,
+                    linked_at: null,
+                    driver_name: activity.driver_name,
+                    driver_name_source: activity.driver_name ? "app_opened" : null,
+                    nation: activity.nation,
+                    last_app_opened_at: activity.opened_at,
+                    app_version: activity.app_version
+                }],
+                latest_linked_at: null,
+                last_app_opened_at: activity.opened_at
+            });
+        }
         const groups = [...grouped.values()];
-        for (let offset = 0; offset < groups.length; offset += 4) await Promise.all(groups.slice(offset, offset + 4).map(async group => {
+        const discordGroups = groups.filter(group => group.identity_type === "discord");
+        for (let offset = 0; offset < discordGroups.length; offset += 4) await Promise.all(discordGroups.slice(offset, offset + 4).map(async group => {
             const profile = await linkedDiscordProfile(group.discord_id);
             group.discord_username = profile?.username || null;
             group.discord_display_name = profile?.display_name || null;
         }));
-        const accounts = [...grouped.values()].sort((a,b) => (b.latest_linked_at || "").localeCompare(a.latest_linked_at || ""));
-        for (const account of accounts) account.links.sort((a,b) => (b.linked_at || "").localeCompare(a.linked_at || ""));
-        return res.json({ success: true, accounts });
+        const accounts = [...grouped.values()].sort((a, b) => {
+            if (a.identity_type !== b.identity_type) return a.identity_type === "discord" ? -1 : 1;
+            const aDate = a.identity_type === "discord" ? a.latest_linked_at : a.last_app_opened_at;
+            const bDate = b.identity_type === "discord" ? b.latest_linked_at : b.last_app_opened_at;
+            return (bDate || "").localeCompare(aDate || "");
+        });
+        for (const account of accounts) account.links.sort((a,b) => ((b.linked_at || b.last_app_opened_at) || "").localeCompare((a.linked_at || a.last_app_opened_at) || ""));
+        return res.json({
+            success: true,
+            accounts,
+            linked_account_count: accounts.filter(account => account.identity_type === "discord").length,
+            unlinked_guest_count: accounts.filter(account => account.identity_type === "guest").length
+        });
     } catch (error) { console.error("[LINKED-ACCOUNTS] List failed:", error); return res.status(503).json({ success: false, error: "Unable to enumerate OAuth links." }); }
 });
 app.delete("/admin/linked-accounts/:digest", requireAdminRunDeletion, express.json({ limit: "4kb" }), async (req, res) => {
@@ -5918,7 +6120,7 @@ app.get("/runs/public/teleport-routes", preparePublicRunResponse, requireRunStor
 
         const routes = [...routesByKey.values()].map((route) => ({
             route_key: route.route_key,
-            route_name: route.route_name || [route.start_point, route.end_point].filter(Boolean).join(" → "),
+            route_name: route.route_name || [route.start_point, route.end_point].filter(Boolean).join(" â†’ "),
             start_point: route.start_point,
             end_point: route.end_point,
             track_name: route.track_name,
@@ -6347,7 +6549,7 @@ app.post(
                 embeds: [
                     {
                         title:
-                            "ðŸ New Sponsored Track Request",
+                            "Ã°Å¸ÂÂ New Sponsored Track Request",
                         color: 5763719,
                         fields: [
                             {
