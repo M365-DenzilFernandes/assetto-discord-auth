@@ -5383,8 +5383,14 @@ async function permanentlyDeleteStoredRun(runId) {
 
 
 // Linked Accounts administration: isolated from run storage and hybrid identity graph.
-app.get("/admin/linked-accounts", requireAdminRunDeletion, async (_req, res) => {
+app.get("/admin/linked-accounts", async (req, res) => {
+    noStore(res);
+    res.set("X-Content-Type-Options", "nosniff");
     try {
+        // Read-only GETs do not normally send an Origin header. Match the
+        // existing /admin/features/config session-only authorization pattern.
+        const { session } = await readAdminSession(req);
+        if (!session) return res.status(401).json({ success: false, error: "Administrator sign-in required." });
         const keys = [], seen = new Set(); let cursor = "0", pages = 0;
         do {
             const result = await upstashCommand("SCAN", cursor, "MATCH", DISCORD_LINK_KEY_PREFIX + "*", "COUNT", 250);
@@ -5419,9 +5425,19 @@ app.delete("/admin/linked-accounts/:digest", requireAdminRunDeletion, express.js
         const existing = parseStoredJson(await upstashCommand("GET", key), "Discord OAuth link");
         if (!existing) return res.status(404).json({ success: false, error: "OAuth link no longer exists." });
         if (String(existing.discord_id) !== discordId) return res.status(409).json({ success: false, error: "OAuth link changed. Refresh before deleting." });
-        // Recheck the stored Discord ID before deletion; concurrent writes still require caution.
-        // Do not alter run records or hybrid identity pointers.
-        await upstashCommand("DEL", key);
+        // Atomic compare-and-delete protects against a concurrent OAuth re-link.
+        // The mapping is the only durable key changed; run and hybrid identity
+        // records are deliberately left untouched.
+        const raw = await upstashCommand("GET", key);
+        const current = parseStoredJson(raw, "Discord OAuth link");
+        if (!raw || String(current?.discord_id || "") !== discordId) {
+            return res.status(409).json({ success: false, error: "OAuth link changed. Refresh before deleting." });
+        }
+        const deleted = Number(await upstashCommand("EVAL", `
+            if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+            return redis.call('DEL', KEYS[1])
+        `, 1, key, raw));
+        if (deleted !== 1) return res.status(409).json({ success: false, error: "OAuth link changed. Refresh before deleting." });
         delete authenticatedUsers[digest];
         console.info("[LINKED-ACCOUNTS] OAuth mapping deleted", { digest, discord_id: discordId });
         return res.json({ success: true, digest, discord_id: discordId });
