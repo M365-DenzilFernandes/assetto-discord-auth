@@ -5382,34 +5382,22 @@ async function permanentlyDeleteStoredRun(runId) {
 }
 
 
-// Optional Discord REST lookup; independent of local bot and existing OAuth routes.
 const linkedDiscordProfileCache = new Map();
 async function linkedDiscordProfile(discordId) {
-    const now = Date.now();
-    const cached = linkedDiscordProfileCache.get(discordId);
+    const now = Date.now(), cached = linkedDiscordProfileCache.get(discordId);
     if (cached && cached.expires > now) return cached.profile;
     const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
     if (!token) return null;
     try {
-        const response = await axios.get(`https://discord.com/api/v10/users/${encodeURIComponent(discordId)}`, {
-            headers: { Authorization: `Bot ${token}` }, timeout: 7000,
-            validateStatus: status => status === 200 || status === 404
-        });
-        const profile = response.status === 200 && String(response.data?.id) === discordId
-            ? { username: String(response.data.username || ""), display_name: String(response.data.global_name || "") }
-            : null;
-        linkedDiscordProfileCache.set(discordId, { profile, expires: now + (profile ? 30 * 60 * 1000 : 5 * 60 * 1000) });
+        const response = await axios.get(`https://discord.com/api/v10/users/${encodeURIComponent(discordId)}`, { headers: { Authorization: `Bot ${token}` }, timeout: 7000 });
+        const profile = String(response.data?.id) === discordId ? { username: String(response.data.username || ""), display_name: String(response.data.global_name || "") } : null;
+        linkedDiscordProfileCache.set(discordId, { profile, expires: now + 1800000 });
         return profile;
-    } catch (error) {
-        console.warn("[LINKED-ACCOUNTS] Discord name lookup unavailable:", discordId, error?.response?.status || error?.message);
-        return cached?.profile || null;
-    }
+    } catch (error) { console.warn("[LINKED-ACCOUNTS] Discord lookup unavailable:", error.message); return cached?.profile || null; }
 }
-
 // Linked Accounts administration: isolated from run storage and hybrid identity graph.
 app.get("/admin/linked-accounts", async (req, res) => {
     noStore(res);
-    res.set("X-Content-Type-Options", "nosniff");
     try {
         const { session } = await readAdminSession(req);
         if (!session) return res.status(401).json({ success: false, error: "Administrator sign-in required." });
@@ -5433,15 +5421,42 @@ app.get("/admin/linked-accounts", async (req, res) => {
             group.links.push({ digest, linked_at: record.linked_at || null, driver_name: null, nation: null });
             if (record.linked_at && (!group.latest_linked_at || record.linked_at > group.latest_linked_at)) group.latest_linked_at = record.linked_at;
         }
-        // Bound concurrent Discord API requests; failure does not block OAuth inventory.
-        const groups = [...grouped.values()];
-        for (let offset = 0; offset < groups.length; offset += 4) {
-            await Promise.all(groups.slice(offset, offset + 4).map(async group => {
-                const profile = await linkedDiscordProfile(group.discord_id);
-                group.discord_username = profile?.username || null;
-                group.discord_display_name = profile?.display_name || null;
-            }));
+        // Resolve driver labels from exact AC identities in the existing hybrid graph.
+        // An OAuth digest is a one-way identifier; never infer a name from a Discord
+        // account's other runs or from another linked digest.
+        const identityGroups = [...grouped.values()];
+        for (const group of identityGroups) {
+            const pointer = cleanAccountId(await upstashCommand("GET", identityDiscordKey(group.discord_id)));
+            if (!pointer) continue;
+            const account = await loadIdentityAccount(pointer);
+            if (!account || !(account.discord_ids || []).includes(group.discord_id)) continue;
+            const guids = boundedUnique(account.ac_guids || [], 64);
+            const digestMap = new Map(group.links.map(link => [link.digest.toLowerCase(), link]));
+            for (const acGuid of guids) {
+                const link = digestMap.get(acGuid.toLowerCase());
+                if (!link) continue;
+                try {
+                    const ids = await upstashCommand("ZREVRANGE", runPlayerIndexKey(runDigest(acGuid)), 0, 9);
+                    if (!Array.isArray(ids) || !ids.length) continue;
+                    const rawRuns = await upstashCommand("MGET", ...ids.map(id => runKey(id)));
+                    for (const rawRun of Array.isArray(rawRuns) ? rawRuns : []) {
+                        const run = parseStoredJson(rawRun, "driver name lookup");
+                        if (!run || run.player_key !== runDigest(acGuid)) continue;
+                        const name = cleanRunObjectText(run.driver?.display_name, 100);
+                        if (!name || name === "Driver") continue;
+                        link.driver_name = name;
+                        link.nation = cleanRunObjectText(run.driver?.country, 12) || null;
+                        break;
+                    }
+                } catch (error) { console.warn("[LINKED-ACCOUNTS] Driver lookup unavailable:", error.message); }
+            }
         }
+        const groups = [...grouped.values()];
+        for (let offset = 0; offset < groups.length; offset += 4) await Promise.all(groups.slice(offset, offset + 4).map(async group => {
+            const profile = await linkedDiscordProfile(group.discord_id);
+            group.discord_username = profile?.username || null;
+            group.discord_display_name = profile?.display_name || null;
+        }));
         const accounts = [...grouped.values()].sort((a,b) => (b.latest_linked_at || "").localeCompare(a.latest_linked_at || ""));
         for (const account of accounts) account.links.sort((a,b) => (b.linked_at || "").localeCompare(a.linked_at || ""));
         return res.json({ success: true, accounts });
