@@ -5981,17 +5981,17 @@
         else if(!account.discord_roles.length)rolesCell.textContent='No assigned roles';
         else {
           const roles=account.discord_roles;
-          for(const role of roles.slice(0,2)){
+          for(const role of roles.slice(0,1)){
             const badge=document.createElement('span');badge.className='linked-role-badge';badge.textContent=role.name;
             const color=Number(role.color);
             if(Number.isInteger(color)&&color>0&&color<=0xffffff)badge.style.setProperty('--linked-role-color','#'+color.toString(16).padStart(6,'0'));
             rolesCell.append(badge);
           }
-          if(roles.length>2){
-            const extra=document.createElement('span');extra.className='linked-role-more';extra.textContent='+'+(roles.length-2);
+          if(roles.length>1){
+            const extra=document.createElement('span');extra.className='linked-role-more';extra.textContent='+'+(roles.length-1);
             extra.setAttribute('role','button');extra.setAttribute('aria-haspopup','dialog');extra.setAttribute('aria-expanded','false');
-            extra.setAttribute('aria-label','Show '+(roles.length-2)+' more Discord roles');extra.tabIndex=0;
-            extra.addEventListener('click',event=>{event.stopPropagation();linkedToggleRolePopup(extra,roles.slice(2))});
+            extra.setAttribute('aria-label','Show '+(roles.length-1)+' more Discord roles');extra.tabIndex=0;
+            extra.addEventListener('click',event=>{event.stopPropagation();linkedToggleRolePopup(extra,roles.slice(1))});
             extra.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();linkedToggleRolePopup(extra,roles.slice(2))}});
             rolesCell.append(extra);
           }
