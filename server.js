@@ -2582,9 +2582,13 @@ app.get("/config", async (_req, res) => {
 // Announcement Center administration is deliberately separate from all other
 // operational configuration. Publishing rewrites only the two announcement
 // fields and leaves every other stored Upstash setting unchanged.
-app.get("/admin/announcements", requireAdminRunDeletion, async (_req, res) => {
+app.get("/admin/announcements", async (req, res) => {
     noStore(res);
     try {
+        // Read-only admin GET: browsers normally omit Origin on same-origin GETs.
+        // Verify the admin session, as /admin/features/config already does.
+        const { session } = await readAdminSession(req);
+        if (!session) return res.status(401).json({ success: false, error: "Administrator sign-in required." });
         const config = await getOnlineConfig(true);
         return res.json({
             success: true,
