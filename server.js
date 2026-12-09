@@ -232,6 +232,9 @@ const DEFAULT_ONLINE_CONFIG = Object.freeze({
         show_offline_banner: true,
         show_update_notice: true
     },
+    // announcements is authoritative for new clients. announcement is retained
+    // as a compatibility mirror for older MyDragyPro builds.
+    announcements: [],
     announcement: {
         enabled: false,
         id: "",
@@ -464,6 +467,80 @@ function versionText(value, fallback = "") {
         ? version
         : String(fallback || "").replace(/^v/i, "");
 }
+
+const ANNOUNCEMENT_MAX_ITEMS = 20;
+const ANNOUNCEMENT_MAX_TITLE = 80;
+const ANNOUNCEMENT_MAX_MESSAGE = 1000;
+const ANNOUNCEMENT_ID_PATTERN = /^[A-Za-z0-9._:-]{1,80}$/;
+
+function generatedAnnouncementId(existingIds = new Set()) {
+    let id = "";
+    do {
+        const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+        id = `ann-${stamp}-${crypto.randomBytes(5).toString("hex")}`;
+    } while (existingIds.has(id));
+    return id;
+}
+function normalizeAnnouncementList(input, { strict = false, generateIds = false, now = nowUnixSeconds() } = {}) {
+    if (!Array.isArray(input)) {
+        if (strict) throw new Error("Announcements must be an array.");
+        return [];
+    }
+    if (input.length > ANNOUNCEMENT_MAX_ITEMS) {
+        if (strict) throw new Error(`A maximum of ${ANNOUNCEMENT_MAX_ITEMS} announcements can be published.`);
+        input = input.slice(0, ANNOUNCEMENT_MAX_ITEMS);
+    }
+    const normalized = [];
+    const ids = new Set();
+    for (let index = 0; index < input.length; index += 1) {
+        const source = input[index];
+        if (!source || typeof source !== "object" || Array.isArray(source)) {
+            if (strict) throw new Error(`Announcement ${index + 1} is invalid.`);
+            continue;
+        }
+        let id = cleanText(source.id, 80);
+        if (!id && generateIds) id = generatedAnnouncementId(ids);
+        if (!ANNOUNCEMENT_ID_PATTERN.test(id)) {
+            if (strict) throw new Error(`Announcement ${index + 1} has an invalid ID.`);
+            continue;
+        }
+        if (ids.has(id)) {
+            if (strict) throw new Error(`Announcement ID ${id} is duplicated.`);
+            continue;
+        }
+        const title = cleanText(source.title, ANNOUNCEMENT_MAX_TITLE);
+        const message = cleanText(source.message, ANNOUNCEMENT_MAX_MESSAGE);
+        if (strict && !title) throw new Error(`Announcement ${index + 1} requires a title.`);
+        if (!message) {
+            if (strict) throw new Error(`Announcement ${index + 1} requires a message.`);
+            continue;
+        }
+        const requestedSeverity = String(source.severity || "info").toLowerCase();
+        const severity = ["info", "warning", "critical"].includes(requestedSeverity)
+            ? requestedSeverity : "info";
+        ids.add(id);
+        normalized.push({
+            id,
+            title: title || "MyDragyPro Announcement",
+            severity,
+            message,
+            enabled: source.enabled !== false,
+            published_at: Math.max(0, Math.floor(Number(source.published_at) || now)),
+            updated_at: strict ? now : Math.max(0, Math.floor(Number(source.updated_at) || Number(source.published_at) || now))
+        });
+    }
+    return normalized;
+}
+function legacyAnnouncementMirror(announcements) {
+    const current = announcements.find((item) => item.enabled) || null;
+    return current ? {
+        enabled: true,
+        id: current.id,
+        severity: current.severity,
+        message: current.message
+    } : { enabled: false, id: "", severity: "info", message: "" };
+}
+
 function validateOnlineConfig(raw) {
     const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const defaults = DEFAULT_ONLINE_CONFIG;
@@ -482,6 +559,7 @@ function validateOnlineConfig(raw) {
     const experience = source.experience && typeof source.experience === "object" ? source.experience : {};
     const announcement = source.announcement && typeof source.announcement === "object"
         ? source.announcement : {};
+    const announcements = normalizeAnnouncementList(source.announcements);
 
     const validated = {
         version: clampNumber(source.version, defaults.version, 1, 1000000, true),
@@ -584,14 +662,31 @@ function validateOnlineConfig(raw) {
             show_offline_banner: configBoolean(experience.show_offline_banner, defaults.experience.show_offline_banner),
             show_update_notice: configBoolean(experience.show_update_notice, defaults.experience.show_update_notice)
         },
+        announcements,
         announcement: {
             enabled: configBoolean(announcement.enabled, defaults.announcement.enabled),
             id: configText(announcement.id, defaults.announcement.id, 80),
             severity: ["info", "warning", "critical"].includes(String(announcement.severity || "").toLowerCase())
                 ? String(announcement.severity).toLowerCase() : defaults.announcement.severity,
-            message: configText(announcement.message, defaults.announcement.message, 500)
+            message: configText(announcement.message, defaults.announcement.message, ANNOUNCEMENT_MAX_MESSAGE)
         }
     };
+    if (!validated.announcements.length && validated.announcement.enabled
+        && ANNOUNCEMENT_ID_PATTERN.test(validated.announcement.id)
+        && validated.announcement.message) {
+        validated.announcements.push({
+            id: validated.announcement.id,
+            title: "MyDragyPro Announcement",
+            severity: validated.announcement.severity,
+            message: validated.announcement.message,
+            enabled: true,
+            published_at: 0,
+            updated_at: 0
+        });
+    }
+    if (validated.announcements.length) {
+        validated.announcement = legacyAnnouncementMirror(validated.announcements);
+    }
 
     for (const key of ["beginner", "intermediate", "pro", "extreme"]) {
         const candidate = rules[key] && typeof rules[key] === "object" ? rules[key] : {};
@@ -2483,6 +2578,69 @@ app.get("/config", async (_req, res) => {
         config: publicOnlineConfig(config)
     });
 });
+
+// Announcement Center administration is deliberately separate from all other
+// operational configuration. Publishing rewrites only the two announcement
+// fields and leaves every other stored Upstash setting unchanged.
+app.get("/admin/announcements", requireAdminRunDeletion, async (_req, res) => {
+    noStore(res);
+    try {
+        const config = await getOnlineConfig(true);
+        return res.json({
+            success: true,
+            announcements: config.announcements,
+            count: config.announcements.length,
+            config_version: config.version,
+            server_time: nowUnixSeconds()
+        });
+    } catch (error) {
+        console.error("[ANNOUNCEMENTS] Admin read failed:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, error: "Announcements are temporarily unavailable." });
+    }
+});
+
+app.put("/admin/announcements", requireAdminRunDeletion, express.json({ limit: "64kb" }), async (req, res) => {
+    noStore(res);
+    try {
+        const now = nowUnixSeconds();
+        const announcements = normalizeAnnouncementList(req.body?.announcements, {
+            strict: true,
+            generateIds: true,
+            now
+        });
+        const stored = await upstashCommand("GET", ONLINE_CONFIG_KEY);
+        const parsed = parseStoredJson(stored, "online configuration");
+        const next = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            ? { ...parsed }
+            : JSON.parse(JSON.stringify(DEFAULT_ONLINE_CONFIG));
+        next.announcements = announcements;
+        next.announcement = legacyAnnouncementMirror(announcements);
+        next.version = Math.max(1, Math.floor(Number(next.version) || DEFAULT_ONLINE_CONFIG.version)) + 1;
+        await upstashCommand("SET", ONLINE_CONFIG_KEY, JSON.stringify(next));
+        const validated = validateOnlineConfig(next);
+        onlineConfigCache = {
+            config: validated,
+            loadedAtMs: Date.now(),
+            source: "upstash_admin_publish",
+            lastError: ""
+        };
+        return res.json({
+            success: true,
+            announcements: validated.announcements,
+            count: validated.announcements.length,
+            config_version: validated.version,
+            server_time: now
+        });
+    } catch (error) {
+        const validation = /announcement|array|title|message|maximum|duplicated|invalid ID/i.test(String(error.message));
+        console.error("[ANNOUNCEMENTS] Publish failed:", error.response?.status || error.message);
+        return res.status(validation ? 400 : 503).json({
+            success: false,
+            error: validation ? error.message : "Announcements could not be published."
+        });
+    }
+});
+
 
 // v3.0.73 feature governance: separate from legacy /config to protect older clients.
 // Daily Trial decisions use a dedicated top-level map so older clients can keep
