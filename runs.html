@@ -3641,6 +3641,11 @@
 .linked-name-sub{color:#93aab4;font-size:11px;margin-top:3px;overflow-wrap:anywhere}
 .linked-accounts-panel{padding:16px;color:var(--text,#e8edf0)}.linked-accounts-panel h3{margin:0 0 8px;font-size:20px}.linked-pill{font-size:11px;color:#8ce7c5;border:1px solid #287b60;border-radius:20px;padding:3px 9px;vertical-align:middle}.linked-help,.linked-status{font-size:12px;line-height:1.6;color:var(--muted,#9eabb4)}.linked-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}.linked-metrics>div{background:#172229;border:1px solid #304149;border-radius:9px;padding:12px}.linked-metrics small{display:block;color:#9fb3bb}.linked-metrics strong{font-size:24px;color:#77e3b7}.linked-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.linked-toolbar input{flex:1;min-width:220px}.linked-toolbar input,.linked-toolbar select{background:#101b20;border:1px solid #3b5159;border-radius:6px;padding:9px;color:#eaf2f5}.linked-roles-cell{min-width:150px;max-width:300px}.linked-role-badge{--linked-role-color:#9aaab3;display:inline-flex;align-items:center;margin:2px 4px 2px 0;padding:3px 7px;border:1px solid var(--linked-role-color);border-radius:12px;color:#e8eef2;background:#152026;font-size:11px;white-space:nowrap}.linked-role-badge:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--linked-role-color);margin-right:6px;flex:none}
 .linked-table-wrap{overflow-x:auto}.linked-table{width:100%;border-collapse:collapse;font-size:12px}.linked-table th,.linked-table td{padding:11px;border-bottom:1px solid #304149;text-align:left;vertical-align:top}.linked-table th{color:#9fb3bb}.linked-table button{background:#17372e;color:#a2f0ce;border:1px solid #39735e;border-radius:6px;padding:6px 10px;cursor:pointer}.linked-table button:disabled{opacity:.45;cursor:not-allowed}.linked-detail{background:#101c22;padding:12px;border-radius:8px}.linked-digest{overflow-wrap:anywhere;font-family:monospace;font-size:11px}.linked-link{border-top:1px solid #34464d;padding:9px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}.linked-link:first-child{border-top:0}.linked-link button{border-color:#985858;color:#ffd1d1;background:#48242b}.linked-link button:disabled{opacity:.45}.linked-error{color:#ffb7b7}@media(max-width:1100px){.linked-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:720px){.linked-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Compact Discord role overflow: two badges and an accessible +N tooltip. */
+.linked-table td.linked-roles-cell{white-space:normal;overflow:visible;text-overflow:clip;min-width:150px;max-width:300px}
+.linked-role-more{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin:2px 0;padding:3px 7px;border:1px solid #4b6472;border-radius:12px;background:#1b2b34;color:#c4e7f6;font-size:11px;font-weight:800;white-space:nowrap;cursor:help}
+.linked-role-more:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 </style>
 </head>
 
@@ -5938,11 +5943,20 @@
         if(guest)rolesCell.textContent='Not linked';
         else if(account.discord_roles===null||!Array.isArray(account.discord_roles))rolesCell.textContent='Unavailable';
         else if(!account.discord_roles.length)rolesCell.textContent='No assigned roles';
-        else for(const role of account.discord_roles){
-          const badge=document.createElement('span');badge.className='linked-role-badge';badge.textContent=role.name;
-          const color=Number(role.color);
-          if(Number.isInteger(color)&&color>0&&color<=0xffffff)badge.style.setProperty('--linked-role-color','#'+color.toString(16).padStart(6,'0'));
-          rolesCell.append(badge);
+        else {
+          const roles=account.discord_roles;
+          for(const role of roles.slice(0,2)){
+            const badge=document.createElement('span');badge.className='linked-role-badge';badge.textContent=role.name;
+            const color=Number(role.color);
+            if(Number.isInteger(color)&&color>0&&color<=0xffffff)badge.style.setProperty('--linked-role-color','#'+color.toString(16).padStart(6,'0'));
+            rolesCell.append(badge);
+          }
+          if(roles.length>2){
+            const extra=document.createElement('span');extra.className='linked-role-more';extra.textContent='+'+(roles.length-2);
+            extra.title=roles.slice(2).map(role=>role.name).join('\n');
+            extra.setAttribute('aria-label',(roles.length-2)+' additional roles: '+roles.slice(2).map(role=>role.name).join(', '));
+            extra.tabIndex=0;rolesCell.append(extra);
+          }
         }
         add(String(account.links.length));add(guest?'Not linked':linkedDate(account.latest_linked_at));add(account.last_app_opened_at?linkedDate(account.last_app_opened_at):'Not recorded');
         const td=document.createElement('td'),toggle=document.createElement('button');toggle.type='button';toggle.textContent=linkedState.expanded.has(accountKey)?'Hide':(guest?'View':'Manage');toggle.addEventListener('click',()=>{if(linkedState.expanded.has(accountKey))linkedState.expanded.delete(accountKey);else linkedState.expanded.add(accountKey);linkedRender()});td.append(toggle);row.append(td);body.append(row);
