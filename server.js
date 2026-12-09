@@ -1099,7 +1099,7 @@ function sendAdminAuthPage(res, statusCode, {
 }) {
     const nonce = crypto.randomBytes(18).toString("base64");
     const accent = success ? "#40ff40" : "#ff6767";
-    const icon = success ? "âœ“" : "!";
+    const icon = success ? "✓" : "!";
     res.set("Content-Security-Policy", [
         "default-src 'none'",
         "base-uri 'none'",
@@ -2060,7 +2060,7 @@ app.get("/login", (req, res) => {
 });
 function renderAuthPage({ success, title, message, provider = "Discord" }) {
     const accent = success ? "#55d68b" : "#ff5c70";
-    const icon = success ? "âœ“" : "!";
+    const icon = success ? "✓" : "!";
     const status = success ? `${provider} Connected` : "Connection Failed";
     return `<!DOCTYPE html>
 <html lang="en">
