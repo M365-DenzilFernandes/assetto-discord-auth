@@ -3646,6 +3646,12 @@
 .linked-table td.linked-roles-cell{white-space:normal;overflow:visible;text-overflow:clip;min-width:150px;max-width:300px}
 .linked-role-more{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin:2px 0;padding:3px 7px;border:1px solid #4b6472;border-radius:12px;background:#1b2b34;color:#c4e7f6;font-size:11px;font-weight:800;white-space:nowrap;cursor:help}
 .linked-role-more:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* Discord-inspired role list popup; separate from the table's scroll area. */
+.linked-role-more{cursor:pointer}.linked-role-more[aria-expanded="true"]{border-color:#8398c6;background:#273447}
+.linked-role-popup{position:fixed;z-index:1700;min-width:190px;max-width:min(320px,calc(100vw - 16px));max-height:50vh;overflow:auto;padding:9px 7px;border:1px solid #39465f;border-radius:9px;background:#101728;box-shadow:0 14px 36px rgba(0,0,0,.65);color:#edf1f7}
+.linked-role-popup[hidden]{display:none!important}.linked-role-popup-item{display:flex;align-items:center;gap:12px;padding:8px 12px;font-size:12px;font-weight:700;white-space:normal;overflow-wrap:anywhere}
+.linked-role-popup-dot{display:block;flex:none;width:15px;height:15px;border-radius:50%;background:#9aaab3}
 </style>
 </head>
 
@@ -4263,6 +4269,7 @@
  <p id="linked-confirm-error" class="linked-error" role="alert" hidden></p><div class="linked-confirm-actions"><button type="button" id="linked-confirm-cancel">Cancel</button><button type="button" id="linked-confirm-submit" disabled>Delete OAuth link</button></div></div></div>
 </div>
 
+  <div id="linked-role-popup" class="linked-role-popup" role="dialog" aria-label="Additional Discord roles" hidden></div>
   <script>
     'use strict';
 
@@ -5920,7 +5927,36 @@
     const linkedEl=id=>document.getElementById(id);
     const linkedDate=v=>v?new Date(v).toLocaleString():'Unknown';
     const linkedAccountKey=account=>account.account_key||(account.discord_id?'discord:'+account.discord_id:'guest:'+(account.links?.[0]?.digest||''));
+      // Discord-style overflow popup is mounted outside the table to avoid clipping.
+      let linkedRolePopupTrigger=null;
+      function linkedCloseRolePopup(){
+        const popup=document.getElementById('linked-role-popup');if(!popup)return;
+        popup.hidden=true;popup.replaceChildren();
+        if(linkedRolePopupTrigger?.isConnected)linkedRolePopupTrigger.setAttribute('aria-expanded','false');
+        linkedRolePopupTrigger=null;
+      }
+      function linkedToggleRolePopup(trigger,roles){
+        const popup=document.getElementById('linked-role-popup');
+        if(linkedRolePopupTrigger===trigger&&!popup.hidden){linkedCloseRolePopup();return}
+        linkedCloseRolePopup();linkedRolePopupTrigger=trigger;trigger.setAttribute('aria-expanded','true');
+        popup.replaceChildren();
+        for(const role of roles){
+          const item=document.createElement('div');item.className='linked-role-popup-item';
+          const dot=document.createElement('i');dot.className='linked-role-popup-dot';dot.setAttribute('aria-hidden','true');
+          const color=Number(role.color);if(Number.isInteger(color)&&color>0&&color<=0xffffff)dot.style.backgroundColor='#'+color.toString(16).padStart(6,'0');
+          const label=document.createElement('span');label.textContent=role.name;item.append(dot,label);popup.append(item);
+        }
+        popup.hidden=false;
+        const rect=trigger.getBoundingClientRect(),width=popup.offsetWidth,height=popup.offsetHeight;
+        popup.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-width-8))+'px';
+        popup.style.top=(rect.bottom+8+height>window.innerHeight?Math.max(8,rect.top-height-8):rect.bottom+8)+'px';
+      }
+      document.addEventListener('pointerdown',event=>{if(!event.target.closest('#linked-role-popup')&&!event.target.closest('.linked-role-more'))linkedCloseRolePopup()});
+      document.addEventListener('keydown',event=>{if(event.key==='Escape'&&linkedRolePopupTrigger){linkedCloseRolePopup();event.stopPropagation()}},true);
+      window.addEventListener('scroll',linkedCloseRolePopup,true);
+      window.addEventListener('resize',linkedCloseRolePopup);
     function linkedRender(){
+        linkedCloseRolePopup();
       const accounts=linkedState.accounts, query=linkedEl('linked-search').value.trim().toLowerCase(), filter=linkedEl('linked-filter').value;
       const linkedAccounts=accounts.filter(a=>a.identity_type!=='guest'),guestAccounts=accounts.filter(a=>a.identity_type==='guest');
       linkedEl('linked-account-count').textContent=linkedAccounts.length;
@@ -5953,9 +5989,11 @@
           }
           if(roles.length>2){
             const extra=document.createElement('span');extra.className='linked-role-more';extra.textContent='+'+(roles.length-2);
-            extra.title=roles.slice(2).map(role=>role.name).join('\n');
-            extra.setAttribute('aria-label',(roles.length-2)+' additional roles: '+roles.slice(2).map(role=>role.name).join(', '));
-            extra.tabIndex=0;rolesCell.append(extra);
+            extra.setAttribute('role','button');extra.setAttribute('aria-haspopup','dialog');extra.setAttribute('aria-expanded','false');
+            extra.setAttribute('aria-label','Show '+(roles.length-2)+' more Discord roles');extra.tabIndex=0;
+            extra.addEventListener('click',event=>{event.stopPropagation();linkedToggleRolePopup(extra,roles.slice(2))});
+            extra.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();linkedToggleRolePopup(extra,roles.slice(2))}});
+            rolesCell.append(extra);
           }
         }
         add(String(account.links.length));add(guest?'Not linked':linkedDate(account.latest_linked_at));add(account.last_app_opened_at?linkedDate(account.last_app_opened_at):'Not recorded');
