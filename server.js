@@ -5541,6 +5541,41 @@ async function linkedDiscordProfile(discordId) {
         return profile;
     } catch (error) { console.warn("[LINKED-ACCOUNTS] Discord lookup unavailable:", error.message); return cached?.profile || null; }
 }
+// Read-only Discord guild role labels for Linked Accounts. Never used for permissions.
+const LINKED_GUILD_ID = "794666568591867905";
+const linkedRoleCache = new Map();
+let linkedRoleDefinitions = { expires: 0, roles: null };
+async function linkedGuildRoleDefinitions() {
+    if (linkedRoleDefinitions.expires > Date.now()) return linkedRoleDefinitions.roles;
+    const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
+    if (!token) return null;
+    try {
+        const response = await axios.get(`https://discord.com/api/v10/guilds/${LINKED_GUILD_ID}/roles`, { headers: { Authorization: `Bot ${token}` }, timeout: 7000 });
+        if (!Array.isArray(response.data)) throw new Error("Invalid Discord role response");
+        const roles = new Map(response.data.map(role => [String(role.id), { id: String(role.id), name: String(role.name || "").slice(0, 100), color: Number(role.color) || 0, position: Number(role.position) || 0 }]));
+        linkedRoleDefinitions = { expires: Date.now() + 300000, roles };
+        return roles;
+    } catch (error) {
+        console.warn("[LINKED-ACCOUNTS] Guild role definitions unavailable:", error.response?.status || error.message);
+        return linkedRoleDefinitions.roles;
+    }
+}
+async function linkedMemberRoles(discordId, definitions) {
+    const cached = linkedRoleCache.get(discordId);
+    if (cached && cached.expires > Date.now()) return cached.roles;
+    const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
+    if (!token || !definitions) return null;
+    try {
+        const response = await axios.get(`https://discord.com/api/v10/guilds/${LINKED_GUILD_ID}/members/${encodeURIComponent(discordId)}`, { headers: { Authorization: `Bot ${token}` }, timeout: 7000, validateStatus: status => status === 200 || status === 404 });
+        if (response.status === 404) { linkedRoleCache.set(discordId, { roles: [], expires: Date.now() + 300000 }); return []; }
+        const roles = (Array.isArray(response.data?.roles) ? response.data.roles : []).map(id => definitions.get(String(id))).filter(Boolean).sort((a,b) => b.position - a.position).map(({id,name,color}) => ({id,name,color}));
+        linkedRoleCache.set(discordId, { roles, expires: Date.now() + 300000 });
+        return roles;
+    } catch (error) {
+        console.warn("[LINKED-ACCOUNTS] Guild member roles unavailable:", discordId, error.response?.status || error.message);
+        return cached?.roles || null;
+    }
+}
 // Linked Accounts administration: isolated from run storage and hybrid identity graph.
 app.get("/admin/linked-accounts", async (req, res) => {
     noStore(res);
@@ -5648,6 +5683,11 @@ app.get("/admin/linked-accounts", async (req, res) => {
             const profile = await linkedDiscordProfile(group.discord_id);
             group.discord_username = profile?.username || null;
             group.discord_display_name = profile?.display_name || null;
+        }));
+        // Optional role enrichment. Failure cannot prevent the account inventory from loading.
+        const roleDefinitions = await linkedGuildRoleDefinitions();
+        for (let offset = 0; offset < discordGroups.length; offset += 4) await Promise.all(discordGroups.slice(offset, offset + 4).map(async group => {
+            group.discord_roles = await linkedMemberRoles(group.discord_id, roleDefinitions);
         }));
         const accounts = [...grouped.values()].sort((a, b) => {
             if (a.identity_type !== b.identity_type) return a.identity_type === "discord" ? -1 : 1;
