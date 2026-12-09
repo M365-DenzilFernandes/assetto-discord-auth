@@ -1448,6 +1448,29 @@
       }
     }
 
+
+
+    /* Announcement Center administration */
+    .announcement-admin-head,.announcement-toolbar,.announcement-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .announcement-admin-head h3{margin:0;color:var(--cyan);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+    .announcement-admin-head p{margin:5px 0 0;color:#91a2ac;font-size:10px;line-height:1.5}
+    .announcement-layout{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(340px,1.25fr);gap:12px;margin-top:12px}
+    .announcement-list,.announcement-editor{min-width:0;padding:12px;border:1px solid var(--line);border-radius:7px;background:rgba(0,0,0,.14)}
+    .announcement-list-items{display:grid;gap:7px;margin-top:10px;max-height:390px;overflow:auto}
+    .announcement-list-item{width:100%;padding:9px;text-align:left;border:1px solid rgba(255,255,255,.09);border-radius:5px;color:#cbd6dc;background:rgba(255,255,255,.025);cursor:pointer}
+    .announcement-list-item.active{border-color:rgba(79,223,255,.55);background:rgba(79,223,255,.075)}
+    .announcement-list-item strong,.announcement-list-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .announcement-list-item small{margin-top:4px;color:#84949e;font-size:9px;text-transform:uppercase}
+    .announcement-form{display:grid;gap:10px}.announcement-form label{display:grid;gap:5px;color:#9fb0ba;font-size:10px;font-weight:750}
+    .announcement-form input,.announcement-form select,.announcement-form textarea{width:100%;padding:9px;border:1px solid rgba(255,255,255,.14);border-radius:4px;color:#e7edf1;background:#0a0d0f;font:inherit}
+    .announcement-form textarea{min-height:130px;resize:vertical;line-height:1.5}
+    .announcement-check{display:flex!important;align-items:center;grid-template-columns:none!important}.announcement-check input{width:auto}
+    .announcement-preview{margin-top:12px;padding:14px;border:1px solid rgba(79,223,255,.35);border-left-width:4px;border-radius:6px;background:rgba(5,9,12,.88)}
+    .announcement-preview.warning{border-color:rgba(255,200,87,.72)}.announcement-preview.critical{border-color:rgba(255,103,103,.8)}
+    .announcement-preview small{color:#8fa0aa;font-weight:850;text-transform:uppercase}.announcement-preview h4{margin:7px 0;color:#f3f7f9}.announcement-preview p{margin:0;color:#c3cdd3;white-space:pre-wrap;line-height:1.55}
+    .announcement-status{min-height:18px;margin-top:10px;color:#95a6b0;font-size:10px}.announcement-status.error{color:#ff7c7c}.announcement-status.ok{color:#63e89b}
+    @media(max-width:800px){.announcement-layout{grid-template-columns:1fr}}
+
     /* Live Run Analytics */
     .analytics {
       position: relative;
@@ -3707,6 +3730,8 @@
             id="service-config-tab" role="tab" type="button">Service Configuration</button><button
             aria-controls="service-versions-view" aria-selected="false" class="service-tab" data-service-tab="versions"
               id="service-versions-tab" role="tab" type="button">Client Versions</button><button
+              aria-controls="service-announcements-view" aria-selected="false" class="service-tab" data-service-tab="announcements"
+              id="service-announcements-tab" role="tab" type="button">Announcements</button><button
               aria-controls="service-admin-view" aria-selected="false" class="service-tab" data-service-tab="admin"
               id="service-admin-tab" role="tab" type="button">Administration</button><button aria-controls="service-features-view" aria-selected="false" class="service-tab" data-service-tab="features" id="service-features-tab" role="tab" type="button">Feature Access</button><button aria-controls="service-linked-view" aria-selected="false" class="service-tab" data-service-tab="linked" id="service-linked-tab" role="tab" type="button">Linked Accounts</button><button class="service-refresh"
             id="service-refresh" type="button">Refresh status</button></div>
@@ -3743,7 +3768,31 @@
             </div>
             <div class="service-foot" id="service-versions-foot"></div>
           </div>
-                      <div aria-labelledby="service-features-tab" class="service-view" hidden id="service-features-view" role="tabpanel">
+
+          <div aria-labelledby="service-announcements-tab" class="service-view" hidden id="service-announcements-view" role="tabpanel">
+            <div class="announcement-admin-head">
+              <div><h3>Announcement Center</h3><p>Publish multiple in-app notices without changing service, feature, version, or network configuration. Users acknowledge each notice locally.</p></div>
+              <div class="announcement-toolbar"><button class="action" id="announcement-new" type="button">New announcement</button><button class="action" id="announcement-reload" type="button">Reload</button></div>
+            </div>
+            <div class="announcement-layout">
+              <section class="announcement-list" aria-label="Announcements">
+                <strong>Published and draft announcements</strong>
+                <div class="announcement-list-items" id="announcement-list"><div class="muted">Sign in as an administrator to load announcements.</div></div>
+              </section>
+              <section class="announcement-editor" aria-label="Announcement editor">
+                <div class="announcement-form">
+                  <label>Title <input id="announcement-title" maxlength="80" placeholder="Short announcement title"></label>
+                  <label>Severity <select id="announcement-severity"><option value="info">Information</option><option value="warning">Warning</option><option value="critical">Critical</option></select></label>
+                  <label>Message <textarea id="announcement-message" maxlength="1000" placeholder="What users need to know"></textarea></label>
+                  <label class="announcement-check"><input id="announcement-enabled" type="checkbox" checked> Enabled for in-app delivery</label>
+                </div>
+                <div class="announcement-actions"><button class="action" id="announcement-delete" type="button">Remove from list</button><span></span><button class="action" id="announcement-preview-button" type="button">Preview</button><button class="action primary" id="announcement-publish" disabled type="button">Publish announcements</button></div>
+                <article class="announcement-preview" hidden id="announcement-preview"><small id="announcement-preview-severity"></small><h4 id="announcement-preview-title"></h4><p id="announcement-preview-message"></p></article>
+                <div class="announcement-status" id="announcement-status" role="status">Preview is required before publishing.</div>
+              </section>
+            </div>
+          </div>
+          <div aria-labelledby="service-features-tab" class="service-view" hidden id="service-features-view" role="tabpanel">
               <div class="feature-admin-head">
                 <div><h3>Feature Access Governance</h3><p>Guest Free, Daily Trial, sponsored tiers, and Pro are publishable online. Default follows the frozen client fallback; Developer remains protected locally.</p></div>
                 <span class="view-chip" id="feature-admin-status">Read only</span>
@@ -5745,6 +5794,7 @@
     // The backend still re-authorizes every individual and bulk deletion request.
     const serviceState = { health: null, config: null, history: [], healthAt: 0, configAt: 0, historyAt: 0, healthLatency: null, configLatency: null, historyLatency: null, healthError: '', configError: '', historyError: '', category: 'network', busy: false };
     const adminAuthState = { session: null, error: '', busy: false, csrfToken: '', popup: null, pollTimer: null, pollStartedAt: 0 };
+    const announcementState = { items: [], selectedKey: '', loaded: false, busy: false, previewFingerprint: '', configVersion: null };
     function adminAuthRender() {
       const line = $('#admin-auth-line'), detail = $('#admin-auth-detail');
       const signIn = $('#admin-sign-in'), signOut = $('#admin-sign-out'), refresh = $('#admin-auth-refresh');
@@ -5781,6 +5831,7 @@
       refresh.disabled = adminAuthState.busy;
       renderHistory();
       setTimeout(featureRender, 0);
+      setTimeout(announcementRender, 0);
     }
     async function adminAuthLoad() {
       if (adminAuthState.busy) return adminAuthState.session;
@@ -5848,6 +5899,64 @@
     $('#admin-sign-out').addEventListener('click', adminAuthSignOut);
     $('#admin-auth-refresh').addEventListener('click', adminAuthLoad);
     adminAuthRender();
+
+    // Announcement Center: isolated from run deletion and feature governance.
+    const announcementEl = id => document.getElementById(id);
+    const announcementAdmin = () => Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin && adminAuthState.csrfToken);
+    const announcementKey = item => item._key || item.id;
+    const announcementFingerprint = () => JSON.stringify(announcementState.items.map(item => ({ id:item.id || "", title:item.title.trim(), severity:item.severity, message:item.message.trim(), enabled:item.enabled !== false, published_at:item.published_at || 0 })));
+    function announcementSelected(){return announcementState.items.find(item=>announcementKey(item)===announcementState.selectedKey)||null}
+    function announcementSetStatus(message,tone='') { const el=announcementEl('announcement-status'); if(!el)return; el.textContent=message; el.className=`announcement-status ${tone}`.trim() }
+    function announcementInvalidatePreview(message='Changes made. Preview again before publishing.') { announcementState.previewFingerprint=''; announcementEl('announcement-publish').disabled=true; announcementEl('announcement-preview').hidden=true; announcementSetStatus(message) }
+    function announcementCommitForm(){
+      const item=announcementSelected(); if(!item)return;
+      item.title=announcementEl('announcement-title').value; item.severity=announcementEl('announcement-severity').value;
+      item.message=announcementEl('announcement-message').value; item.enabled=announcementEl('announcement-enabled').checked;
+    }
+    function announcementFillForm(){
+      const item=announcementSelected(), disabled=!item || !announcementAdmin() || announcementState.busy;
+      for(const id of ['announcement-title','announcement-severity','announcement-message','announcement-enabled','announcement-delete','announcement-preview-button']) announcementEl(id).disabled=disabled;
+      announcementEl('announcement-title').value=item?.title||''; announcementEl('announcement-severity').value=item?.severity||'info'; announcementEl('announcement-message').value=item?.message||''; announcementEl('announcement-enabled').checked=item?.enabled!==false;
+    }
+    function announcementRender(){
+      const list=announcementEl('announcement-list'); if(!list)return;
+      const admin=announcementAdmin(); announcementEl('announcement-new').disabled=!admin||announcementState.busy; announcementEl('announcement-reload').disabled=!admin||announcementState.busy;
+      if(!admin){list.innerHTML='<div class="muted">Open Administration and sign in with the configured Discord administrator account.</div>';announcementFillForm();announcementEl('announcement-publish').disabled=true;return}
+      if(!announcementState.loaded){list.innerHTML='<div class="muted">Load announcements to begin.</div>';announcementFillForm();return}
+      list.innerHTML=announcementState.items.length?announcementState.items.map(item=>`<button class="announcement-list-item ${announcementKey(item)===announcementState.selectedKey?'active':''}" data-announcement-key="${esc(announcementKey(item))}" type="button"><strong>${esc(item.title||'Untitled announcement')}</strong><small>${esc(item.severity)} · ${item.enabled!==false?'enabled':'disabled'} · ${item.id?esc(item.id):'new draft'}</small></button>`).join(''):'<div class="muted">No announcements. Create one to begin.</div>';
+      list.querySelectorAll('[data-announcement-key]').forEach(button=>button.addEventListener('click',()=>{announcementCommitForm();announcementState.selectedKey=button.dataset.announcementKey;announcementInvalidatePreview('Selection changed. Preview before publishing.');announcementRender()}));
+      announcementFillForm();
+      announcementEl('announcement-publish').disabled=announcementState.busy||!announcementState.previewFingerprint||announcementState.previewFingerprint!==announcementFingerprint();
+    }
+    async function announcementLoad(){
+      if(announcementState.busy)return; if(!announcementAdmin()){await adminAuthLoad();if(!announcementAdmin()){announcementRender();return}}
+      announcementState.busy=true;announcementSetStatus('Loading announcements…');announcementRender();
+      try{const response=await fetch(apiUrl('/admin/announcements'),{credentials:'include',cache:'no-store',headers:{Accept:'application/json','X-CSRF-Token':adminAuthState.csrfToken}});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
+        announcementState.items=(Array.isArray(payload.announcements)?payload.announcements:[]).map((item,index)=>({...item,_key:item.id||`loaded-${index}`}));announcementState.loaded=true;announcementState.configVersion=payload.config_version;announcementState.selectedKey=announcementState.items[0]?announcementKey(announcementState.items[0]):'';announcementState.previewFingerprint='';announcementSetStatus(`Loaded ${announcementState.items.length} announcement${announcementState.items.length===1?'':'s'}. Preview is required before publishing.`,'ok');
+      }catch(error){announcementSetStatus(error.message||'Announcements could not be loaded.','error')}finally{announcementState.busy=false;announcementRender()}
+    }
+    function announcementNew(){
+      if(!announcementAdmin())return;announcementCommitForm();const key=`draft-${Date.now()}-${Math.random().toString(16).slice(2)}`;announcementState.items.unshift({_key:key,id:'',title:'',severity:'info',message:'',enabled:true,published_at:0});announcementState.selectedKey=key;announcementInvalidatePreview('New draft created. Complete it, then preview before publishing.');announcementRender();announcementEl('announcement-title').focus();
+    }
+    function announcementRemove(){
+      const item=announcementSelected();if(!item)return;announcementState.items=announcementState.items.filter(candidate=>candidate!==item);announcementState.selectedKey=announcementState.items[0]?announcementKey(announcementState.items[0]):'';announcementInvalidatePreview('Announcement removed from the draft list. Preview the resulting list before publishing.');announcementRender();
+    }
+    function announcementPreview(){
+      announcementCommitForm();const item=announcementSelected();const preview=announcementEl('announcement-preview');
+      if(!item&&announcementState.items.length===0){preview.className='announcement-preview warning';announcementEl('announcement-preview-severity').textContent='delivery preview';announcementEl('announcement-preview-title').textContent='No announcements will be delivered';announcementEl('announcement-preview-message').textContent='Publishing this empty list disables the compatibility announcement and clears all active announcements.';preview.hidden=false;announcementState.previewFingerprint=announcementFingerprint();announcementEl('announcement-publish').disabled=false;announcementSetStatus('Empty-list preview confirmed. Publish will clear only the announcement section.','ok');announcementRender();return}
+      if(!item){announcementSetStatus('Select or create an announcement first.','error');return}if(!item.title.trim()||!item.message.trim()){announcementSetStatus('Title and message are required before preview.','error');return}
+      preview.className=`announcement-preview ${item.severity}`;announcementEl('announcement-preview-severity').textContent=`${item.severity} announcement${item.enabled===false?' · disabled':''}`;announcementEl('announcement-preview-title').textContent=item.title.trim();announcementEl('announcement-preview-message').textContent=item.message.trim();preview.hidden=false;announcementState.previewFingerprint=announcementFingerprint();announcementEl('announcement-publish').disabled=false;announcementSetStatus('Preview confirmed. Publish will update only the announcement section of the online configuration.','ok');announcementRender();
+    }
+    async function announcementPublish(){
+      announcementCommitForm();if(announcementState.previewFingerprint!==announcementFingerprint()){announcementInvalidatePreview();return}if(!announcementAdmin()){announcementSetStatus('Administrator sign-in is required.','error');return}
+      announcementState.busy=true;announcementRender();announcementSetStatus('Publishing announcements…');
+      try{const announcements=announcementState.items.map(item=>({id:item.id||'',title:item.title.trim(),severity:item.severity,message:item.message.trim(),enabled:item.enabled!==false,published_at:item.published_at||0}));const response=await fetch(apiUrl('/admin/announcements'),{method:'PUT',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-Token':adminAuthState.csrfToken},body:JSON.stringify({announcements})});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
+        announcementState.items=payload.announcements.map(item=>({...item,_key:item.id}));announcementState.loaded=true;announcementState.configVersion=payload.config_version;announcementState.selectedKey=announcementState.items[0]?.id||'';announcementState.previewFingerprint='';announcementEl('announcement-preview').hidden=true;announcementSetStatus(`Published ${payload.count} announcement${payload.count===1?'':'s'} in configuration v${payload.config_version}.`,'ok');serviceLoadConfig();
+      }catch(error){announcementSetStatus(error.message||'Announcements could not be published.','error')}finally{announcementState.busy=false;announcementRender()}
+    }
+    for(const id of ['announcement-title','announcement-severity','announcement-message','announcement-enabled']) announcementEl(id).addEventListener('input',()=>{announcementCommitForm();announcementInvalidatePreview();announcementRender()});
+    announcementEl('announcement-new').addEventListener('click',announcementNew);announcementEl('announcement-reload').addEventListener('click',announcementLoad);announcementEl('announcement-delete').addEventListener('click',announcementRemove);announcementEl('announcement-preview-button').addEventListener('click',announcementPreview);announcementEl('announcement-publish').addEventListener('click',announcementPublish);
+
     const serviceFields = [['Service', 'service'], ['Render', 'render'], ['Upstash', 'upstash'], ['Run storage', 'run_storage'], ['Discord delivery', 'run_discord_mode'], ['Online presence', 'online_enabled'], ['Beat My Time', 'beat_my_time'], ['Touge synchronized start', 'touge_synchronized_start'], ['Maintenance', 'maintenance'], ['Presence TTL', 'presence_ttl_seconds'], ['Heartbeat', 'heartbeat_seconds'], ['Challenge TTL', 'challenge_ttl_seconds'], ['Run schema', 'run_schema_version'], ['Graph retention', 'run_graph_ttl_seconds'], ['Pending run retention', 'run_pending_retention_days'], ['Configuration source', 'config_source']];
     function serviceDisplay(value, key = '') {
       if (value === undefined || value === null) return '—';
@@ -6060,7 +6169,7 @@
 linkedEl('linked-reload').addEventListener('click',linkedLoad);
     linkedEl('linked-search').addEventListener('input',linkedRender);
     linkedEl('linked-filter').addEventListener('change',linkedRender);
-    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad(); if (button.dataset.serviceTab === 'features') featureLoad(); if (button.dataset.serviceTab === 'linked') linkedLoad() }));
+    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad(); if (button.dataset.serviceTab === 'announcements') adminAuthLoad().then(announcementLoad); if (button.dataset.serviceTab === 'features') featureLoad(); if (button.dataset.serviceTab === 'linked') linkedLoad() }));
     $('#service-categories').addEventListener('click', event => { const button = event.target.closest('[data-service-category]'); if (button) { serviceState.category = button.dataset.serviceCategory; serviceRenderConfig() } });
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
