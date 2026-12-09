@@ -1099,7 +1099,7 @@ function sendAdminAuthPage(res, statusCode, {
 }) {
     const nonce = crypto.randomBytes(18).toString("base64");
     const accent = success ? "#40ff40" : "#ff6767";
-    const icon = success ? "✓" : "!";
+    const icon = success ? "\u2713" : "!";
     res.set("Content-Security-Policy", [
         "default-src 'none'",
         "base-uri 'none'",
@@ -2060,7 +2060,7 @@ app.get("/login", (req, res) => {
 });
 function renderAuthPage({ success, title, message, provider = "Discord" }) {
     const accent = success ? "#55d68b" : "#ff5c70";
-    const icon = success ? "✓" : "!";
+    const icon = success ? "\u2713" : "!";
     const status = success ? `${provider} Connected` : "Connection Failed";
     return `<!DOCTYPE html>
 <html lang="en">
@@ -3950,7 +3950,7 @@ app.post(
             if (type === "live_race") {
                 if (liveRaceType === "roll") {
                     modeKey = "live:roll";
-                    modeLabel = "Live Roll Ã¢â‚¬Â¢ 50Ã¢â‚¬â€œ120 km/h formation Ã¢â‚¬Â¢ Finish 200 km/h";
+                    modeLabel = "Live Roll ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ 50ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“120 km/h formation ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ Finish 200 km/h";
                     finishType = "speed_kmh";
                     finishValue = 200;
                 } else {
@@ -3962,7 +3962,7 @@ app.post(
                         });
                     }
                     modeKey = dragModeIndex === 2 ? "distance:1320" : "distance:2640";
-                    modeLabel = dragModeIndex === 2 ? "Live Drag Ã¢â‚¬Â¢ 1/4 Mile" : "Live Drag Ã¢â‚¬Â¢ 1/2 Mile";
+                    modeLabel = dragModeIndex === 2 ? "Live Drag ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ 1/4 Mile" : "Live Drag ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ 1/2 Mile";
                     finishType = "distance_m";
                     finishValue = dragModeIndex === 2 ? 402.336 : 804.672;
                 }
@@ -4654,6 +4654,11 @@ const RUN_PENDING_INDEX_KEY = "mydragypro:discord:pending";
 const RUN_PROCESSING_INDEX_KEY = "mydragypro:discord:processing";
 const RUN_FAILED_INDEX_KEY = "mydragypro:discord:failed";
 const RUN_RATE_KEY_PREFIX = "mydragypro:runs:rate:";
+// Linked Accounts totals are derived from the existing per-player sorted-set
+// indexes. The short process cache avoids repeating the same ZCARD commands on
+// every dashboard refresh without adding another Redis structure.
+const LINKED_RUN_TOTAL_CACHE_MS = 5 * 60 * 1000;
+const linkedRunTotalCache = new Map();
 
 const RUN_STORAGE_ENABLED = /^(1|true|yes|on)$/i.test(String(process.env.RUN_STORAGE_ENABLED || "false"));
 const RUN_SCHEMA_VERSION = Math.max(1, Math.min(10, Number(process.env.RUN_SCHEMA_VERSION) || 1));
@@ -4741,7 +4746,7 @@ function normalizeTeleportSection(value) {
         end_group: cleanRunObjectText(value.end_group, 80),
         end_point: endPoint,
         end_index: finiteRunNumber(value.end_index, "teleport.end_index", -1000000, 1000000, true),
-        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} Ã¢â€ â€™ ${endPoint}`,
+        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} ÃƒÂ¢Ã¢â‚¬ Ã¢â‚¬â„¢ ${endPoint}`,
         loop_id: cleanRunObjectText(value.loop_id, 80),
         leg_number: finiteRunNumber(value.leg_number, "teleport.leg_number", 0, 10000, true),
         personal_best: runBoolean(value.personal_best),
@@ -5386,9 +5391,11 @@ async function permanentlyDeleteStoredRun(runId) {
         ...keys,
         runId
     )) === 1;
-    return deleted
-        ? { run_id: runId, status: "deleted" }
-        : { run_id: runId, status: "not_found", error: "Run not found or already deleted." };
+    if (deleted) {
+        linkedRunTotalCache.clear();
+        return { run_id: runId, status: "deleted" };
+    }
+    return { run_id: runId, status: "not_found", error: "Run not found or already deleted." };
 }
 
 
@@ -5528,6 +5535,66 @@ async function loadAppActivityRecords() {
     return records;
 }
 
+async function populateLinkedRunTotals(groups) {
+    const now = Date.now();
+    const pendingGroups = [];
+    const commands = [];
+
+    for (const group of Array.isArray(groups) ? groups : []) {
+        // A run is written to exactly one per-player index. Deduplicating these
+        // keys prevents an identity repeated in OAuth and hybrid-account data
+        // from being counted twice.
+        const playerKeys = [...new Set(
+            (Array.isArray(group._run_player_keys) ? group._run_player_keys : [])
+                .map((value) => String(value || "").trim())
+                .filter((value) => /^[a-f0-9]{64}$/.test(value))
+        )].sort();
+        const fingerprint = runDigest(playerKeys.join("\n"));
+        const cacheKey = `${group.account_key}:${fingerprint}`;
+        const cached = linkedRunTotalCache.get(cacheKey);
+        if (cached && cached.expires_at > now) {
+            group.total_runs = cached.total_runs;
+            continue;
+        }
+
+        const pending = { group, cacheKey, total: 0 };
+        pendingGroups.push(pending);
+        for (const playerKey of playerKeys) {
+            commands.push({ pending, command: ["ZCARD", runPlayerIndexKey(playerKey)] });
+        }
+    }
+
+    // Keep pipeline payloads bounded while still reducing the Redis operation to
+    // a small number of HTTP round trips. ZCARD covers every member in each
+    // historical index; no 200-run display limit or run-record scan is involved.
+    for (let offset = 0; offset < commands.length; offset += 200) {
+        const chunk = commands.slice(offset, offset + 200);
+        const results = await upstashPipeline(chunk.map((item) => item.command));
+        chunk.forEach((item, index) => {
+            const count = Number(results[index]);
+            if (!Number.isSafeInteger(count) || count < 0) {
+                throw new Error("Invalid run index count");
+            }
+            item.pending.total += count;
+        });
+    }
+
+    for (const pending of pendingGroups) {
+        pending.group.total_runs = pending.total;
+        linkedRunTotalCache.set(pending.cacheKey, {
+            total_runs: pending.total,
+            expires_at: now + LINKED_RUN_TOTAL_CACHE_MS
+        });
+    }
+
+    // Opportunistic cleanup bounds process memory if identities change often.
+    if (linkedRunTotalCache.size > 1000) {
+        for (const [key, value] of linkedRunTotalCache) {
+            if (!value || value.expires_at <= now) linkedRunTotalCache.delete(key);
+        }
+    }
+}
+
 const linkedDiscordProfileCache = new Map();
 async function linkedDiscordProfile(discordId) {
     const now = Date.now(), cached = linkedDiscordProfileCache.get(discordId);
@@ -5605,10 +5672,14 @@ app.get("/admin/linked-accounts", async (req, res) => {
                 identity_type: "discord",
                 discord_id: discordId,
                 links: [],
+                _run_player_keys: [],
                 latest_linked_at: null,
                 last_app_opened_at: null
             });
             const group = grouped.get(discordId);
+            // The OAuth digest is the exact AC identity used by run submission,
+            // so its existing per-player index is a reliable ownership source.
+            group._run_player_keys.push(runDigest(digest));
             const activity = activityByDigest.get(digest.toLowerCase()) || null;
             group.links.push({
                 digest,
@@ -5627,11 +5698,16 @@ app.get("/admin/linked-accounts", async (req, res) => {
         // account's other runs or from another linked digest.
         const identityGroups = [...grouped.values()];
         for (const group of identityGroups) {
+            const playerKeys = new Set(group._run_player_keys || []);
             const pointer = cleanAccountId(await upstashCommand("GET", identityDiscordKey(group.discord_id)));
             if (!pointer) continue;
             const account = await loadIdentityAccount(pointer);
             if (!account || !(account.discord_ids || []).includes(group.discord_id)) continue;
             const guids = boundedUnique(account.ac_guids || [], 64);
+            // Verified hybrid-account AC identities include pre-link runs because
+            // those runs use the same immutable per-player index key.
+            for (const acGuid of guids) playerKeys.add(runDigest(acGuid));
+            group._run_player_keys = [...playerKeys];
             const digestMap = new Map(group.links.map(link => [link.digest.toLowerCase(), link]));
             for (const acGuid of guids) {
                 const link = digestMap.get(acGuid.toLowerCase());
@@ -5673,11 +5749,22 @@ app.get("/admin/linked-accounts", async (req, res) => {
                     last_app_opened_at: activity.opened_at,
                     app_version: activity.app_version
                 }],
+                _run_player_keys: [runDigest(digest)],
                 latest_linked_at: null,
                 last_app_opened_at: activity.opened_at
             });
         }
         const groups = [...grouped.values()];
+        try {
+            await populateLinkedRunTotals(groups);
+        } catch (error) {
+            // Run totals are useful administration data, but a temporary count
+            // failure must not take down OAuth management or app activity.
+            console.warn("[LINKED-ACCOUNTS] Run totals unavailable:", error.response?.status || error.message);
+            for (const group of groups) group.total_runs = null;
+        } finally {
+            for (const group of groups) delete group._run_player_keys;
+        }
         const discordGroups = groups.filter(group => group.identity_type === "discord");
         for (let offset = 0; offset < discordGroups.length; offset += 4) await Promise.all(discordGroups.slice(offset, offset + 4).map(async group => {
             const profile = await linkedDiscordProfile(group.discord_id);
@@ -5841,6 +5928,7 @@ app.post("/runs", requireRunStorage, resolveRunIdentity, async (req, res) => {
             JSON.stringify(record), record.created_at_server, record.run_id,
             record.leaderboard_eligible ? "1" : "", record.elapsed_time_s,
             JSON.stringify(outbox), queueEnabled ? "1" : "0", dueAt)) === 1;
+        if (created) linkedRunTotalCache.clear();
         if (created && (record.leaderboard_eligible === true || record.run_type === "teleport")) {
             runRecordResponseCache.clear();
             try {
@@ -6160,7 +6248,7 @@ app.get("/runs/public/teleport-routes", preparePublicRunResponse, requireRunStor
 
         const routes = [...routesByKey.values()].map((route) => ({
             route_key: route.route_key,
-            route_name: route.route_name || [route.start_point, route.end_point].filter(Boolean).join(" â†’ "),
+            route_name: route.route_name || [route.start_point, route.end_point].filter(Boolean).join(" Ã¢â€ â€™ "),
             start_point: route.start_point,
             end_point: route.end_point,
             track_name: route.track_name,
@@ -6589,7 +6677,7 @@ app.post(
                 embeds: [
                     {
                         title:
-                            "Ã°Å¸ÂÂ New Sponsored Track Request",
+                            "ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â New Sponsored Track Request",
                         color: 5763719,
                         fields: [
                             {
