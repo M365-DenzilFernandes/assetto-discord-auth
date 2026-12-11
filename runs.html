@@ -3730,6 +3730,51 @@
 @media(max-width:800px){.brand{align-items:flex-start;flex-direction:column}.brand-tools{width:100%;justify-content:space-between}.dashboard-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-nav-shell{position:relative;top:auto}.status-hero{grid-template-columns:1fr}.status-hero-side{display:none}.status-bottom-grid{grid-template-columns:1fr}.admin-workspace{grid-template-columns:1fr}.admin-sidebar{border-right:0;border-bottom:1px solid rgba(180,139,221,.17)}#admin-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-sidebar-bottom{margin-top:15px}.admin-welcome{grid-template-columns:1fr}.admin-shortcuts{border-left:0;border-top:1px solid rgba(173,122,228,.21);padding:15px 0 0}.diagnostics .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.utility-links{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.utility-link{padding:9px 7px;font-size:11px}.public-service-cards{grid-template-columns:1fr}.public-service-card summary{min-height:108px}.status-hero-main{padding:25px 19px}.status-emblem{gap:16px;margin:32px 0 26px;align-items:flex-start}.hero-orb{width:57px;height:57px;flex-basis:57px}.hero-orb-core{width:20px;height:20px}.status-hero h2{font-size:27px}.status-section-title{align-items:flex-start;flex-direction:column}.quiet-tag{display:none}.status-surface{padding:20px 14px}.admin-titleband{padding:22px 15px;align-items:flex-start;flex-direction:column}.admin-main{padding:20px 14px}.admin-welcome{padding:20px 14px}.diagnostics>summary{align-items:flex-start;flex-direction:column}.diagnostics .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-side-item{padding:10px 7px;gap:7px;font-size:11px}.admin-side-item small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.public-service-card,.utility-link{transition:none}}
+
+/* Racing remains the only primary tab strip. Platform destinations live in the header. */
+.dashboard-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shell[data-workspace="status"] .brand h1 span{color:var(--cyan)}
+.shell[data-workspace="admin"] .brand h1 span{color:#c78aff}
+.shell[data-workspace="status"] .utility-status,.shell[data-workspace="admin"] .utility-admin{background:rgba(71,192,205,.12);border-color:var(--cyan)}
+.shell[data-workspace="admin"] .utility-admin{background:rgba(151,87,207,.17);border-color:#b785ff}
+.utility-return{border-color:rgba(255,255,255,.2);background:#131b20;color:#f3f5f7}
+.utility-link.is-current{box-shadow:inset 0 -2px 0 currentColor}
+.utility-link:focus-visible,.admin-shortcut:focus-visible,.admin-side-item:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.admin-utility-state{border-color:rgba(181,129,251,.32);color:#b9a1d2}
+.admin-utility-state.ok{color:#91f6b5}
+.admin-workspace-return{margin:0 0 25px;border-color:rgba(185,135,255,.4);background:rgba(176,102,240,.1);color:#efd7ff;text-align:left;font:800 12px 'Oxanium',sans-serif;padding:13px 15px}
+.admin-workspace-return:hover{background:rgba(176,102,240,.2)}
+.admin-sidebar-title{margin-top:0}
+.admin-side-item{position:relative;transition:background .18s,border-color .18s,transform .18s}
+.admin-side-item:not(:disabled):hover{border-color:rgba(186,116,255,.25);transform:translateX(2px)}
+.admin-side-item.active{box-shadow:inset 3px 0 #be85ff}
+.admin-side-item:disabled{opacity:.5}
+.sidebar-dirty{flex-shrink:0;width:8px;height:8px;margin-left:auto;border-radius:50%;background:var(--amber);box-shadow:0 0 12px rgba(255,200,87,.55)}
+.admin-welcome{align-items:start}
+.admin-shortcuts{gap:8px}
+.admin-shortcuts strong{margin-bottom:7px}
+.admin-shortcut{display:flex;align-items:center;text-align:left;width:100%;gap:12px;border:1px solid rgba(181,129,251,.21);border-radius:10px;background:rgba(182,112,248,.06);color:#f1e5fb;padding:12px;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.admin-shortcut .shortcut-icon{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:8px;background:rgba(165,91,239,.12);font-size:20px;color:#c78aff}
+.admin-shortcut span:nth-child(2){flex:1;min-width:0}
+.admin-shortcut b{display:block;font:800 12px 'Oxanium',sans-serif}
+.admin-shortcut small{display:block;margin-top:4px;font-size:10px;line-height:1.4;color:#99a6bb}
+.admin-shortcut:not(:disabled):hover{border-color:#b983ff;background:rgba(182,112,248,.17);transform:translateX(2px)}
+.admin-shortcut:disabled{opacity:.52;cursor:not-allowed}
+.admin-session-summary{display:flex;flex-direction:column;gap:6px;margin-top:19px;padding:13px 15px;border:1px solid rgba(83,245,138,.25);border-radius:10px;background:rgba(83,245,138,.04);font-size:11px;color:#a7b8c1;overflow-wrap:anywhere}
+.session-check{font:800 10px 'Oxanium',sans-serif;color:#91f6b5;letter-spacing:.09em;text-transform:uppercase}
+.admin-session-summary strong{font:800 14px 'Oxanium',sans-serif;color:#fff}
+.signal-kind{display:block;margin-bottom:5px;font:800 9px 'Oxanium',sans-serif;letter-spacing:.12em;color:#88c6d6}
+.public-service-card.info .signal-kind{color:#cca9ff}
+.public-service-card.info{border-color:rgba(166,125,234,.22)}
+.public-service-card .card-state{display:flex;align-items:center;gap:5px}
+.notice-entry.info{background:linear-gradient(120deg,rgba(43,135,158,.13),rgba(10,23,27,.9))}
+.notice-entry.warning{background:linear-gradient(120deg,rgba(167,121,31,.11),rgba(24,21,17,.9));border-color:rgba(255,200,87,.25);border-left-color:var(--amber)}
+.notice-entry.critical{background:linear-gradient(120deg,rgba(192,61,75,.11),rgba(25,17,20,.9));border-color:rgba(255,103,103,.24);border-left-color:var(--red)}
+.notice-severity{display:inline-block;padding:5px 8px;border-radius:5px;border:1px solid currentColor;letter-spacing:.08em}
+.notice-entry.info .notice-severity{color:#65e3fd}.notice-entry.warning .notice-severity{color:var(--amber)}.notice-entry.critical .notice-severity{color:var(--red)}
+@media(max-width:800px){.dashboard-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.admin-workspace-return{margin-bottom:18px}}
+@media(max-width:600px){.utility-links{grid-template-columns:repeat(2,minmax(0,1fr))}.utility-return:not([hidden]){grid-column:1/-1}.dashboard-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-shortcuts{padding-left:0}}
+@media(prefers-reduced-motion:reduce){.admin-shortcut,.admin-side-item{transition:none}}
 </style>
 </head>
 <body>
@@ -3737,23 +3782,23 @@
 <header class="brand">
 <div>
 <h1>MyDragyPro <span>Dashboard</span></h1>
-<div class="brand-copy">Live racing intelligence · Performance analytics · Service status</div>
+<div class="brand-copy" id="brand-context">Live racing intelligence · Performance analytics · Service status</div>
 <a class="brand-url" href="https://runs.mydragypro.com" rel="noopener noreferrer" target="_blank">runs.mydragypro.com</a>
 </div>
 <div class="brand-tools">
-<div class="connection">
+<div class="connection" id="racing-connection">
 <div><span class="live-state" id="live-state">Connecting</span></div>
 <div id="updated">Waiting for first update…</div>
 </div>
-<div class="utility-links"><button class="utility-link utility-status" data-go-view="status" type="button">● Service Status<span class="mini-status" id="header-status-indicator">Checking</span></button><button class="utility-link utility-admin" data-go-view="admin" type="button">♧ Administration</button></div></div>
+<div class="utility-links"><button class="utility-link utility-return" id="header-return" data-go-view="racing" type="button" hidden>← <span id="header-return-label">Back to Racing</span></button><button class="utility-link utility-status" data-go-view="status" type="button">● Service Status<span class="mini-status" id="header-status-indicator">Checking</span></button><button class="utility-link utility-admin" data-go-view="admin" type="button">♧ Administration <span class="mini-status admin-utility-state" id="header-admin-indicator">Sign in</span></button></div></div>
 </header>
-<nav aria-label="Dashboard views" class="dashboard-nav-shell">
-<div aria-label="MyDragyPro dashboard views" class="dashboard-tabs" id="dashboard-tabs" role="tablist">
+<nav aria-label="Racing dashboard sections" class="dashboard-nav-shell">
+<div aria-label="Racing sections" class="dashboard-tabs" id="dashboard-tabs" role="tablist">
 <button aria-controls="view-live" aria-selected="true" class="dashboard-tab" data-dashboard-tab="live" id="tab-live" role="tab" type="button">🏁 <span class="nav-label-full">Live Runs</span><span class="nav-label-compact">Live</span></button>
 <button aria-controls="view-analytics" aria-selected="false" class="dashboard-tab" data-dashboard-tab="analytics" id="tab-analytics" role="tab" tabindex="-1" type="button">📊 <span class="nav-label-full">Analytics</span><span class="nav-label-compact">Stats</span></button>
 <button aria-controls="view-bests" aria-selected="false" class="dashboard-tab" data-dashboard-tab="bests" id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Records</span><span class="nav-label-compact">Records</span></button>
 <button aria-controls="view-history" aria-selected="false" class="dashboard-tab" data-dashboard-tab="history" id="tab-history" role="tab" tabindex="-1" type="button">🔎 <span class="nav-label-full">History</span><span class="nav-label-compact">History</span></button>
-<button aria-controls="view-status" aria-selected="false" class="dashboard-tab" data-dashboard-tab="status" id="tab-status" role="tab" tabindex="-1" type="button">◉ <span class="nav-label-full">Service Status</span><span class="nav-label-compact">Status</span></button><button aria-controls="view-admin" aria-selected="false" class="dashboard-tab" data-dashboard-tab="admin" id="tab-admin" role="tab" tabindex="-1" type="button">⚙ <span class="nav-label-full">Administration</span><span class="nav-label-compact">Admin</span></button></div>
+</div>
 </nav>
 <section aria-label="MyDragyPro public service status" class="dashboard-view public-status" hidden="" id="view-status">
 <div class="status-hero">
@@ -3784,7 +3829,7 @@
 </div>
 <div class="service-foot" id="service-versions-foot"></div>
 </div></section>
-<section class="status-surface status-notices"><div class="surface-heading"><div><span class="eyebrow">COMMUNICATIONS</span><h2>Service notices</h2></div><span class="surface-icon">✉</span></div><p class="surface-lead">Published in-app announcements, when available in public configuration.</p><div aria-live="polite" class="public-notices" id="public-notices">Checking for service notices…</div></section>
+<section class="status-surface status-notices"><div class="surface-heading"><div><span class="eyebrow">COMMUNICATIONS</span><h2>Announcements &amp; notices</h2></div><span class="surface-icon">✉</span></div><p class="surface-lead">Application updates and service notices published by MyDragyPro. A notice does not necessarily indicate an outage.</p><div aria-live="polite" class="public-notices" id="public-notices">Checking for service notices…</div></section>
 </div>
 <details class="diagnostics"><summary><span>⌁   Technical diagnostics</span><span>Health data &amp; response details <b>＋</b></span></summary><div class="diagnostic-inner"><p>These fields are direct API values and configuration flags. They are not independent uptime tests.</p><div id="service-health-view">
 <div class="service-grid" id="service-health-grid">
@@ -3794,8 +3839,8 @@
 </div><div class="status-legacy-summary" hidden=""><span id="service-overall"></span><span id="service-render"></span><span id="service-upstash"></span><span id="service-config-version"></span></div></div></details>
 </section><section aria-label="MyDragyPro Administration" class="dashboard-view admin-dashboard" hidden="" id="view-admin">
 <div class="admin-titleband"><div><span class="eyebrow">MYDRAGYPRO / RESTRICTED WORKSPACE</span><h2>Administration <span>Center</span></h2><p>One place for access governance, announcements, identities and configuration.</p></div><span class="admin-workspace-state" id="admin-workspace-state">Checking access…</span></div>
-<div class="admin-workspace"><aside class="admin-sidebar"><div class="admin-sidebar-title">WORKSPACE</div><nav aria-label="Administration sections" id="admin-nav"><button aria-current="page" class="admin-side-item active" data-service-tab="admin" type="button"><span>▦</span><span>Overview<small>Session &amp; shortcuts</small></span></button><button class="admin-side-item" data-service-tab="features" disabled="" type="button"><span>◈</span><span>Feature Access<small>Governance &amp; roles</small></span></button><button class="admin-side-item" data-service-tab="announcements" disabled="" type="button"><span>✦</span><span>Announcements<small>In-app messages</small></span></button><button class="admin-side-item" data-service-tab="linked" disabled="" type="button"><span>⌁</span><span>Linked Accounts<small>Discord &amp; OAuth</small></span></button><button class="admin-side-item" data-service-tab="config" disabled="" type="button"><span>⚙</span><span>Configuration<small>Read-only inspection</small></span></button></nav><div class="admin-sidebar-bottom"><div class="admin-side-lock">♧   Backend verified</div><p>Permissions and destructive actions remain enforced by the server.</p><button class="admin-back" data-go-view="status" type="button">← Public service status</button></div></aside>
-<div class="admin-main"><div class="admin-panel-intro"><span class="eyebrow" id="admin-section-kicker">ADMIN OVERVIEW</span><h3 id="admin-section-heading">Welcome to your workspace</h3><p id="admin-section-description">Verify your Discord administrator identity to unlock the management sections.</p></div><div id="admin-panels"><div class="admin-pane" id="service-admin-view"><div class="admin-welcome"><div><span class="admin-welcome-mark">✦</span><span class="eyebrow">SECURE ACCESS</span><h4>Your control room starts here.</h4><p>Sign in with Discord to manage the connected services. Your existing identity, authorization and deletion safeguards are unchanged.</p></div><div class="admin-shortcuts"><strong>After sign-in</strong><span>◈ Feature governance</span><span>✦ Announcement publishing</span><span>⌁ Linked identities</span><span>⚙ Service configuration</span></div></div>
+<div class="admin-workspace"><aside class="admin-sidebar"><button class="admin-back admin-workspace-return" data-go-view="racing" type="button">← Back to Racing Dashboard</button><div class="admin-sidebar-title">WORKSPACE</div><nav aria-label="Administration sections" id="admin-nav"><button aria-current="page" class="admin-side-item active" data-service-tab="admin" type="button"><span>▦</span><span>Overview<small>Session &amp; shortcuts</small></span></button><button class="admin-side-item" data-service-tab="features" disabled="" type="button"><span>◈</span><span>Feature Access<small>Governance &amp; roles</small></span><i class="sidebar-dirty" id="feature-dirty-dot" hidden aria-label="Unpublished changes" title="Unpublished changes"></i></button><button class="admin-side-item" data-service-tab="announcements" disabled="" type="button"><span>✦</span><span>Announcements<small>In-app messages</small></span><i class="sidebar-dirty" id="announcement-dirty-dot" hidden aria-label="Unpublished changes" title="Unpublished changes"></i></button><button class="admin-side-item" data-service-tab="linked" disabled="" type="button"><span>⌁</span><span>Linked Accounts<small>Discord &amp; OAuth</small></span></button><button class="admin-side-item" data-service-tab="config" disabled="" type="button"><span>⚙</span><span>Configuration<small>Read-only inspection</small></span></button></nav><div class="admin-sidebar-bottom"><div class="admin-side-lock">♧   Server-enforced security</div><p>Permissions and destructive actions remain enforced by the server.</p><button class="admin-back admin-status-link" data-go-view="status" type="button">◉ Public service status</button></div></aside>
+<div class="admin-main"><div class="admin-panel-intro"><span class="eyebrow" id="admin-section-kicker">ADMIN OVERVIEW</span><h3 id="admin-section-heading">Welcome to your workspace</h3><p id="admin-section-description">Verify your Discord administrator identity to unlock the management sections.</p></div><div id="admin-panels"><div class="admin-pane" id="service-admin-view"><div class="admin-welcome"><div><span class="admin-welcome-mark">✦</span><span class="eyebrow" id="admin-welcome-eyebrow">SECURE ACCESS</span><h4 id="admin-welcome-title">Your control room starts here.</h4><p id="admin-welcome-description">Sign in with Discord to manage the connected services. Your existing identity, authorization and deletion safeguards are unchanged.</p><div class="admin-session-summary" id="admin-session-summary" hidden aria-live="polite"><span class="session-check">● Session active</span><strong id="admin-session-user">Discord administrator</strong><span id="admin-session-countdown">Expiry information pending</span></div></div><div class="admin-shortcuts" id="admin-shortcuts"><strong id="admin-shortcuts-title">Management shortcuts · Sign in to unlock</strong><button class="admin-shortcut" data-admin-shortcut="features" type="button" disabled><span class="shortcut-icon">◈</span><span><b>Feature Governance</b><small>Review access policies &amp; roles</small></span><span aria-hidden="true">↗</span></button><button class="admin-shortcut" data-admin-shortcut="announcements" type="button" disabled><span class="shortcut-icon">✦</span><span><b>Announcements</b><small>Preview &amp; publish user updates</small></span><span aria-hidden="true">↗</span></button><button class="admin-shortcut" data-admin-shortcut="linked" type="button" disabled><span class="shortcut-icon">⌁</span><span><b>Linked Accounts</b><small>Inspect Discord &amp; OAuth identities</small></span><span aria-hidden="true">↗</span></button><button class="admin-shortcut" data-admin-shortcut="config" type="button" disabled><span class="shortcut-icon">⚙</span><span><b>Service Configuration</b><small>Explore published service settings</small></span><span aria-hidden="true">↗</span></button></div></div>
 <div class="admin-auth-card">
 <div class="admin-auth-copy">
 <h3>Discord administrator authentication</h3>
@@ -5382,7 +5427,7 @@
     }
 
     function adminDeletionEnabled() {
-      return Boolean(adminAuthState?.session?.authenticated && adminAuthState?.session?.is_admin && adminAuthState?.session?.deletion_enabled && adminAuthState?.csrfToken);
+      return Boolean(adminAuthenticated() && adminAuthState?.session?.deletion_enabled && adminAuthState?.csrfToken);
     }
 
     function deleteSummaryFields(run) {
@@ -5742,19 +5787,39 @@
     $('#delete-modal').addEventListener('click', event => { if (event.target === $('#delete-modal')) closeDeleteModal() });
 
 
+    const RACING_VIEWS = ['live', 'analytics', 'bests', 'history'];
+    const RACING_LABELS = { live:'Live Runs', analytics:'Analytics', bests:'Records', history:'History' };
     const dashboardState = {
-      current: 'live',
+      current: 'live', lastRacing: 'live',
       scrollPositions: { live: 0, analytics: 0, bests: 0, history: 0, status: 0, admin: 0 }
     };
 
-    function switchDashboardView(next, { focusTab = false } = {}) {
-      if (!['live', 'analytics', 'bests', 'history', 'status', 'admin'].includes(next) || next === dashboardState.current) {
+    function switchDashboardView(destination, { focusTab = false } = {}) {
+      const next = destination === 'racing' ? dashboardState.lastRacing : destination;
+      if (![...RACING_VIEWS, 'status', 'admin'].includes(next)) return;
+      if (next === dashboardState.current) {
         if (focusTab) $(`[data-dashboard-tab="${next}"]`)?.focus();
         return;
       }
       dashboardState.scrollPositions[dashboardState.current] = window.scrollY;
       dashboardState.current = next;
+      if (RACING_VIEWS.includes(next)) dashboardState.lastRacing = next;
+      const racing = RACING_VIEWS.includes(next);
       $$('.dashboard-view').forEach(view => { view.hidden = view.id !== `view-${next}` });
+      $('.dashboard-nav-shell').hidden = !racing;
+      $('#racing-connection').hidden = !racing;
+      $('#header-return').hidden = racing;
+      $('#header-return-label').textContent = `Back to ${RACING_LABELS[dashboardState.lastRacing]}`;
+      $('#brand-context').textContent = racing
+        ? 'Live racing intelligence · Performance analytics · Service status'
+        : next === 'status' ? 'Public service information · Live checks & announcements'
+        : 'Administration Center · Secure management workspace';
+      $('.shell').dataset.workspace = racing ? 'racing' : next;
+      $$('[data-go-view="status"], [data-go-view="admin"]').forEach(button => {
+        const active = button.dataset.goView === next;
+        button.classList.toggle('is-current', active);
+        if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+      });
       $$('[data-dashboard-tab]').forEach(tab => {
         const active = tab.dataset.dashboardTab === next;
         tab.setAttribute('aria-selected', String(active));
@@ -5785,7 +5850,58 @@
     // The backend still re-authorizes every individual and bulk deletion request.
     const serviceState = { health: null, config: null, history: [], healthAt: 0, configAt: 0, historyAt: 0, healthLatency: null, configLatency: null, historyLatency: null, healthError: '', configError: '', historyError: '', category: 'network', busy: false };
     const adminAuthState = { session: null, error: '', busy: false, csrfToken: '', popup: null, pollTimer: null, pollStartedAt: 0 };
-    const announcementState = { items: [], selectedKey: '', loaded: false, busy: false, previewFingerprint: '', configVersion: null };
+    const announcementState = { items: [], selectedKey: '', loaded: false, busy: false, previewFingerprint: '', configVersion: null, savedFingerprint: null };
+    function adminSessionExpiry() {
+      const value = adminAuthState.session?.expires_at;
+      if (value == null || value === '') return null;
+      const numeric = Number(value);
+      const timestamp = Number.isFinite(numeric) && String(value).trim() !== ''
+        ? (numeric < 1e11 ? numeric * 1000 : numeric) : Date.parse(value);
+      return Number.isFinite(timestamp) ? timestamp : null;
+    }
+    function adminAuthenticated() {
+      return Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin &&
+        (adminSessionExpiry() === null || adminSessionExpiry() > Date.now()) && !adminAuthState.error);
+    }
+    function adminSessionCountdown() {
+      const expiry = adminSessionExpiry();
+      if (expiry === null) return 'Session expiration time not provided';
+      const left = Math.max(0, Math.ceil((expiry - Date.now()) / 60000));
+      return left ? `Expires in ${Math.floor(left / 60)}h ${String(left % 60).padStart(2,'0')}m · ${new Date(expiry).toLocaleString()}` : 'Session expired';
+    }
+    function renderAdminWelcome(authenticated) {
+      const user = adminAuthState.session?.discord_user || {};
+      const name = String(user.display_name || user.username || 'Discord administrator').trim();
+      const overview = !$('#service-admin-view').hidden;
+      $('#admin-welcome-eyebrow').textContent = authenticated ? 'ADMINISTRATOR SESSION ACTIVE' : 'SECURE ACCESS';
+      $('#admin-welcome-title').textContent = authenticated ? 'Your control room is ready.' : 'Your control room starts here.';
+      $('#admin-welcome-description').textContent = authenticated ? `Welcome back, ${name}. Manage services and publishing from the shortcuts on the right.` : 'Sign in with Discord to manage the connected services. Existing authorization and deletion safeguards remain unchanged.';
+      $('#admin-session-summary').hidden = !authenticated;
+      $('#admin-session-user').textContent = name;
+      $('#admin-session-countdown').textContent = adminSessionCountdown();
+      $('#admin-shortcuts-title').textContent = authenticated ? 'Jump into your workspace' : 'Management shortcuts · Sign in to unlock';
+      $$('#admin-shortcuts [data-admin-shortcut]').forEach(button => { button.disabled = !authenticated });
+      if (overview) {
+        $('#admin-section-heading').textContent = authenticated ? `Welcome back, ${name}` : 'Welcome to your workspace';
+        $('#admin-section-description').textContent = authenticated ? 'Your administrator session is active. Choose a section to get started.' : 'Verify your Discord administrator identity to manage MyDragyPro services.';
+      }
+      const badge = $('#header-admin-indicator');
+      badge.textContent = authenticated ? 'Verified' : 'Sign in';
+      badge.className = 'mini-status admin-utility-state ' + (authenticated ? 'ok' : '');
+    }
+    function adminSessionTick() {
+      if (adminAuthState.session?.authenticated && adminSessionExpiry() !== null && adminSessionExpiry() <= Date.now()) {
+        // Do not alter the server session: stop using locally expired credentials until refreshed.
+        adminAuthState.session = null;
+        adminAuthState.csrfToken = '';
+        adminAuthRender();
+      } else if (adminAuthenticated()) {
+        $('#admin-session-countdown').textContent = adminSessionCountdown();
+      }
+    }
+    setInterval(adminSessionTick, 15000);
+    setInterval(() => { if (!document.hidden && dashboardState.current === 'admin') adminAuthLoad() }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) adminSessionTick() });
     function adminAuthRender() {
       const line = $('#admin-auth-line'), detail = $('#admin-auth-detail');
       const signIn = $('#admin-sign-in'), signOut = $('#admin-sign-out'), refresh = $('#admin-auth-refresh');
@@ -5801,20 +5917,20 @@
       } else if (adminAuthState.error) {
         dot.classList.add('bad'); label.textContent = 'Authentication status unavailable';
         detail.textContent = adminAuthState.error;
-      } else if (adminAuthState.session?.authenticated && adminAuthState.session?.is_admin) {
+      } else if (adminAuthenticated()) {
         dot.classList.add('ok'); label.textContent = 'Administrator verified';
         const user = adminAuthState.session.discord_user || {};
         const name = user.display_name || user.username || 'Discord administrator';
-        const expiry = adminAuthState.session.expires_at ? new Date(adminAuthState.session.expires_at).toLocaleString() : 'the configured session timeout';
+        const expiry = adminSessionCountdown();
         detail.textContent = adminAuthState.session.deletion_enabled
-          ? `Signed in as ${name}. Session expires ${expiry}. Individual and bulk permanent deletion are enabled in History.`
-          : `Signed in as ${name}. Session expires ${expiry}. Permanent deletion is not enabled by the server.`;
+          ? `Signed in as ${name}. ${expiry}. Individual and bulk permanent deletion are enabled in History.`
+          : `Signed in as ${name}. ${expiry}. Permanent deletion is not enabled by the server.`;
       } else {
         dot.classList.add('warn'); label.textContent = 'Not signed in';
         detail.textContent = 'Sign in with the configured Discord administrator account to verify access.';
       }
       line.append(dot, label);
-      const authenticated = Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin);
+      const authenticated = adminAuthenticated();
       signIn.hidden = authenticated || adminAuthState.session?.configured === false;
       signOut.hidden = !authenticated;
       signIn.disabled = adminAuthState.busy;
@@ -5824,6 +5940,7 @@
       if (stateBadge) {
         stateBadge.textContent = authenticated ? '● Administrator verified' : adminAuthState.error ? '● Session unavailable' : '○ Sign-in required';
         stateBadge.classList.toggle('verified', authenticated);
+        renderAdminWelcome(authenticated);
         $$('#admin-nav [data-service-tab]').forEach(button => { if (button.dataset.serviceTab !== 'admin') button.disabled = !authenticated });
         if (!authenticated && $$('#admin-panels .admin-pane').some(view => view.id !== 'service-admin-view' && !view.hidden)) {
           $$('#admin-panels .admin-pane').forEach(view => view.hidden = view.id !== 'service-admin-view');
@@ -5834,6 +5951,9 @@
           $('#admin-section-description').textContent='Verify your Discord administrator identity to manage MyDragyPro services.';
         }
       }
+      clearTimeout(adminAuthState.expiryTimer);
+      const expires = adminSessionExpiry();
+      if (expires !== null && expires > Date.now()) adminAuthState.expiryTimer = setTimeout(adminSessionTick, Math.min(expires - Date.now() + 20, 86400000));
       renderHistory();
       setTimeout(featureRender, 0);
       setTimeout(announcementRender, 0);
@@ -5848,6 +5968,7 @@
         adminAuthState.session = payload;
         adminAuthState.csrfToken = payload.authenticated && payload.is_admin ? String(payload.csrf_token || '') : '';
         if (!response.ok) adminAuthState.error = payload.error || `Administrator session returned HTTP ${response.status}.`;
+        adminSessionTick();
       } catch (error) {
         adminAuthState.error = error.message || 'Administrator session request failed.';
       } finally {
@@ -5907,7 +6028,7 @@
 
     // Announcement Center: isolated from run deletion and feature governance.
     const announcementEl = id => document.getElementById(id);
-    const announcementAdmin = () => Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin && adminAuthState.csrfToken);
+    const announcementAdmin = () => Boolean(adminAuthenticated() && adminAuthState.csrfToken);
     const announcementKey = item => item._key || item.id;
     const announcementFingerprint = () => JSON.stringify(announcementState.items.map(item => ({ id:item.id || "", title:item.title.trim(), severity:item.severity, message:item.message.trim(), enabled:item.enabled !== false, published_at:item.published_at || 0 })));
     function announcementSelected(){return announcementState.items.find(item=>announcementKey(item)===announcementState.selectedKey)||null}
@@ -5925,6 +6046,7 @@
     }
     function announcementRender(){
       const list=announcementEl('announcement-list'); if(!list)return;
+      updateAdminDraftIndicators();
       const admin=announcementAdmin(); announcementEl('announcement-new').disabled=!admin||announcementState.busy; announcementEl('announcement-reload').disabled=!admin||announcementState.busy;
       if(!admin){list.innerHTML='<div class="muted">Open Administration and sign in with the configured Discord administrator account.</div>';announcementFillForm();announcementEl('announcement-publish').disabled=true;return}
       if(!announcementState.loaded){list.innerHTML='<div class="muted">Load announcements to begin.</div>';announcementFillForm();return}
@@ -5937,7 +6059,7 @@
       if(announcementState.busy)return; if(!announcementAdmin()){await adminAuthLoad();if(!announcementAdmin()){announcementRender();return}}
       announcementState.busy=true;announcementSetStatus('Loading announcements…');announcementRender();
       try{const response=await fetch(apiUrl('/admin/announcements'),{credentials:'include',cache:'no-store',headers:{Accept:'application/json','X-CSRF-Token':adminAuthState.csrfToken}});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
-        announcementState.items=(Array.isArray(payload.announcements)?payload.announcements:[]).map((item,index)=>({...item,_key:item.id||`loaded-${index}`}));announcementState.loaded=true;announcementState.configVersion=payload.config_version;announcementState.selectedKey=announcementState.items[0]?announcementKey(announcementState.items[0]):'';announcementState.previewFingerprint='';announcementSetStatus(`Loaded ${announcementState.items.length} announcement${announcementState.items.length===1?'':'s'}. Preview is required before publishing.`,'ok');
+        announcementState.items=(Array.isArray(payload.announcements)?payload.announcements:[]).map((item,index)=>({...item,_key:item.id||`loaded-${index}`}));announcementState.loaded=true;announcementState.savedFingerprint=announcementFingerprint();announcementState.configVersion=payload.config_version;announcementState.selectedKey=announcementState.items[0]?announcementKey(announcementState.items[0]):'';announcementState.previewFingerprint='';announcementSetStatus(`Loaded ${announcementState.items.length} announcement${announcementState.items.length===1?'':'s'}. Preview is required before publishing.`,'ok');
       }catch(error){announcementSetStatus(error.message||'Announcements could not be loaded.','error')}finally{announcementState.busy=false;announcementRender()}
     }
     function announcementNew(){
@@ -5956,11 +6078,11 @@
       announcementCommitForm();if(announcementState.previewFingerprint!==announcementFingerprint()){announcementInvalidatePreview();return}if(!announcementAdmin()){announcementSetStatus('Administrator sign-in is required.','error');return}
       announcementState.busy=true;announcementRender();announcementSetStatus('Publishing announcements…');
       try{const announcements=announcementState.items.map(item=>({id:item.id||'',title:item.title.trim(),severity:item.severity,message:item.message.trim(),enabled:item.enabled!==false,published_at:item.published_at||0}));const response=await fetch(apiUrl('/admin/announcements'),{method:'PUT',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-Token':adminAuthState.csrfToken},body:JSON.stringify({announcements})});const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||`HTTP ${response.status}`);
-        announcementState.items=payload.announcements.map(item=>({...item,_key:item.id}));announcementState.loaded=true;announcementState.configVersion=payload.config_version;announcementState.selectedKey=announcementState.items[0]?.id||'';announcementState.previewFingerprint='';announcementEl('announcement-preview').hidden=true;announcementSetStatus(`Published ${payload.count} announcement${payload.count===1?'':'s'} in configuration v${payload.config_version}.`,'ok');serviceLoadConfig();
+        announcementState.items=payload.announcements.map(item=>({...item,_key:item.id}));announcementState.loaded=true;announcementState.savedFingerprint=announcementFingerprint();announcementState.configVersion=payload.config_version;announcementState.selectedKey=announcementState.items[0]?.id||'';announcementState.previewFingerprint='';announcementEl('announcement-preview').hidden=true;announcementSetStatus(`Published ${payload.count} announcement${payload.count===1?'':'s'} in configuration v${payload.config_version}.`,'ok');serviceLoadConfig();
       }catch(error){announcementSetStatus(error.message||'Announcements could not be published.','error')}finally{announcementState.busy=false;announcementRender()}
     }
     for(const id of ['announcement-title','announcement-severity','announcement-message','announcement-enabled']) announcementEl(id).addEventListener('input',()=>{announcementCommitForm();announcementInvalidatePreview();announcementRender()});
-    announcementEl('announcement-new').addEventListener('click',announcementNew);announcementEl('announcement-reload').addEventListener('click',announcementLoad);announcementEl('announcement-delete').addEventListener('click',announcementRemove);announcementEl('announcement-preview-button').addEventListener('click',announcementPreview);announcementEl('announcement-publish').addEventListener('click',announcementPublish);
+    announcementEl('announcement-new').addEventListener('click',announcementNew);announcementEl('announcement-reload').addEventListener('click',()=>{announcementCommitForm();if (announcementDirty() && !confirm('Discard unpublished announcement edits and reload?')) return;announcementLoad()});announcementEl('announcement-delete').addEventListener('click',announcementRemove);announcementEl('announcement-preview-button').addEventListener('click',announcementPreview);announcementEl('announcement-publish').addEventListener('click',announcementPublish);
 
 
     const publicStatusDefinitions = [
@@ -5974,6 +6096,7 @@
     function publicHealthSignal(key,h) {
       if (!h || serviceState.healthError) return {tone:'unknown',label:'Status unknown',detail:'Health data is not available.'};
       const value=h[key];
+      if (h.success !== true) return {tone:'unknown',label:'Status unknown',detail:'Health request did not confirm success.'};
       if (key === 'render' || key === 'upstash') {
         return value==='ok' ? {tone:'ok',label:'Operational',detail:'Health check: OK'} : value==='error' ? {tone:'bad',label:'Unavailable',detail:'Health check: error'} : {tone:'unknown',label:'Status unknown',detail:'Health check: '+serviceDisplay(value,key)};
       }
@@ -5992,10 +6115,10 @@
       const h=serviceState.healthError ? null : serviceState.health;
       const good=Boolean(h?.success && h.render==='ok' && h.upstash==='ok');
       const maintenance=h?.maintenance === true;
-      const broken=Boolean(h && (h.render==='error' || h.upstash==='error'));
-      const tone = !h ? 'unknown' : maintenance ? 'warn' : good ? 'ok' : broken ? 'bad' : 'warn';
-      const headline = !h ? 'Current status unknown' : maintenance ? 'Maintenance mode active' : good ? 'Core services operational' : broken ? 'Service disruption detected' : 'Some checks need attention';
-      const description = !h ? 'A current health check could not be completed. This does not establish that all services are offline.' : maintenance ? 'The service reports maintenance mode. Some features may be temporarily limited.' : good ? 'The application host and data service reported healthy in the latest check. Other cards show configuration, not independent uptime checks.' : 'One or more health signals are unavailable or have not reported an OK state. Review the service cards below.';
+      const broken=Boolean(h?.success && (h.render==='error' || h.upstash==='error'));
+      const tone = !h || h.success !== true ? 'unknown' : maintenance ? 'warn' : broken ? 'bad' : good ? 'ok' : 'warn';
+      const headline = tone==='unknown' ? 'Current status unknown' : maintenance ? 'Maintenance mode active' : good ? 'Core services operational' : broken ? 'Service disruption detected' : 'Some checks need attention';
+      const description = tone==='unknown' ? 'A current health check could not be confirmed. This does not establish that all services are offline.' : maintenance ? 'The service reports maintenance mode. Some features may be temporarily limited.' : good ? 'The application host and data service reported healthy in the latest check. Other cards show configuration, not independent uptime checks.' : 'One or more health signals are unavailable or have not reported an OK state. Review the service cards below.';
       $('#status-headline').textContent=headline;
       $('#status-explanation').textContent=description;
       $('#status-kicker').textContent=tone==='ok'?'SERVICE HEALTH / CONNECTED':tone==='warn'?'SERVICE HEALTH / ATTENTION':tone==='bad'?'SERVICE HEALTH / DISRUPTION':'SERVICE HEALTH / UNVERIFIED';
@@ -6006,7 +6129,8 @@
       $('#status-last-check').textContent=h && serviceState.healthAt ? `Last successful check ${new Date(serviceState.healthAt).toLocaleString()}${serviceState.healthLatency!=null?' · '+serviceState.healthLatency+' ms':''}` : 'No current successful health check';
       $('#public-service-cards').innerHTML=publicStatusDefinitions.map(item=>{
         const signal=publicHealthSignal(item.key,h);
-        return `<details class="public-service-card ${signal.tone}"><summary><span class="card-icon">${item.icon}</span><span class="card-copy"><strong>${item.name}</strong><small>${item.subtitle}</small></span><span class="card-state"><i class="service-dot ${signal.tone==='info'?'':signal.tone}"></i>${esc(signal.label)}</span><span class="card-expand" aria-hidden="true">＋</span></summary><div class="card-more"><p>${item.desc}</p><span class="card-signal">${esc(signal.detail)}</span></div></details>`;
+        const kind = ['render','upstash'].includes(item.key) ? 'LIVE CHECK' : 'CONFIGURATION';
+        return `<details class="public-service-card ${signal.tone}"><summary><span class="card-icon">${item.icon}</span><span class="card-copy"><span class="signal-kind">${kind}</span><strong>${item.name}</strong><small>${item.subtitle}</small></span><span class="card-state"><i class="service-dot ${signal.tone==='info'?'':signal.tone}"></i>${esc(signal.label)}</span><span class="card-expand" aria-hidden="true">＋</span></summary><div class="card-more"><p>${item.desc}</p><span class="card-signal">${esc(signal.detail)}</span></div></details>`;
       }).join('');
     }
     function publicRenderNotices() {
@@ -6018,7 +6142,8 @@
       const raw = Array.isArray(collection) ? collection : (collection && typeof collection==='object' ? [collection] : legacy && typeof legacy==='object' ? [legacy] : []);
       const notices=raw.filter(item=>item && typeof item==='object' && item.enabled!==false && (item.title || item.message)).slice(0,5);
       if (!notices.length) { target.innerHTML='<div class="notice-empty"><span>✓</span><strong>No published notices to display</strong><small>This view only shows notices supplied in public configuration.</small></div>';return }
-      target.innerHTML=notices.map(item=>`<article class="notice-entry ${['info','warning','critical'].includes(item.severity)?item.severity:'info'}"><span>${esc(item.severity||'information')}</span><h3>${esc(item.title||'Service notice')}</h3><p>${esc(item.message||'')}</p></article>`).join('');
+      const severityLabels={info:'INFORMATION',warning:'ATTENTION / MAINTENANCE',critical:'IMPORTANT NOTICE'};
+      target.innerHTML=notices.map(item=>{const severity=['info','warning','critical'].includes(item.severity)?item.severity:'info';return `<article class="notice-entry ${severity}"><span class="notice-severity">${esc(severityLabels[severity])}</span><h3>${esc(item.title||'MyDragyPro announcement')}</h3><p>${esc(item.message||'')}</p></article>`}).join('');
     }
 
     const serviceFields = [['Service', 'service'], ['Render', 'render'], ['Upstash', 'upstash'], ['Run storage', 'run_storage'], ['Discord delivery', 'run_discord_mode'], ['Online presence', 'online_enabled'], ['Beat My Time', 'beat_my_time'], ['Touge synchronized start', 'touge_synchronized_start'], ['Maintenance', 'maintenance'], ['Presence TTL', 'presence_ttl_seconds'], ['Heartbeat', 'heartbeat_seconds'], ['Challenge TTL', 'challenge_ttl_seconds'], ['Run schema', 'run_schema_version'], ['Graph retention', 'run_graph_ttl_seconds'], ['Pending run retention', 'run_pending_retention_days'], ['Configuration source', 'config_source']];
@@ -6247,12 +6372,23 @@ linkedEl('linked-reload').addEventListener('click',linkedLoad);
       const [kicker,title,description] = adminSections[section];
       $('#admin-section-kicker').textContent=kicker;$('#admin-section-heading').textContent=title;$('#admin-section-description').textContent=description;
       if (section === 'admin') adminAuthLoad();
-      if (section === 'announcements') adminAuthLoad().then(announcementLoad);
-      if (section === 'features') featureLoad();
+      if (section === 'announcements') { if (!announcementState.loaded) adminAuthLoad().then(announcementLoad); else announcementRender(); }
+      if (section === 'features') { if (!featureState.draft) featureLoad(); else featureRender(); }
       if (section === 'linked') linkedLoad();
       if (section === 'config') serviceLoadConfig();
     }
     $('#admin-nav').addEventListener('click', event => { const item=event.target.closest('[data-service-tab]'); if (item) showAdminSection(item.dataset.serviceTab) });
+    $('#admin-shortcuts').addEventListener('click', event => { const item=event.target.closest('[data-admin-shortcut]'); if (item && !item.disabled) showAdminSection(item.dataset.adminShortcut) });
+    function announcementDirty() { return Boolean(announcementState.loaded && announcementState.savedFingerprint !== null && announcementFingerprint() !== announcementState.savedFingerprint); }
+    function featureDirty() { return Boolean(featureState.draft && featureState.saved && JSON.stringify(featureState.draft) !== JSON.stringify(featureState.saved)); }
+    function updateAdminDraftIndicators() {
+      const changes = featureDirty();
+      $('#feature-dirty-dot').hidden = !changes;
+      const indicator = $('#feature-nav-unsaved');
+      if (indicator) indicator.hidden = !changes;
+      const notice = $('#announcement-dirty-dot');
+      if (notice) notice.hidden = !announcementDirty();
+    }
 
     $('#service-categories').addEventListener('click', event => { const button = event.target.closest('[data-service-category]'); if (button) { serviceState.category = button.dataset.serviceCategory; serviceRenderConfig() } });
     $('#service-refresh').addEventListener('click', serviceRefresh);
@@ -6302,7 +6438,7 @@ linkedEl('linked-reload').addEventListener('click',linkedLoad);
       const FEATURE_TIER_LABELS = {guest:'Guest Free',trial:'Daily Trial',pro:'Pro',basic:'Sponsor Basic',plus:'Sponsor Plus',dev:'Developer'};
       const FEATURE_GLOBAL_DECISION_COUNT = FEATURE_NAMES.length * FEATURE_GLOBAL_TIERS.length;
       const featureState = { saved:null, draft:null, baseline:null, registry:{servers:[]}, registryError:'', busy:false };
-      const featureAdmin = () => Boolean(adminAuthState.session?.authenticated && adminAuthState.session?.is_admin && adminAuthState.csrfToken);
+      const featureAdmin = () => Boolean(adminAuthenticated() && adminAuthState.csrfToken);
       const featureClone = value => JSON.parse(JSON.stringify(value));
       const featureScope = () => $('#feature-scope').value;
       const featureTiers = () => featureScope()==='global' ? FEATURE_GLOBAL_TIERS : FEATURE_SERVER_TIERS;
@@ -6407,8 +6543,9 @@ linkedEl('linked-reload').addEventListener('click',linkedLoad);
       }
       function featureRender() {
         const ready=Boolean(featureState.draft&&featureState.baseline),editable=featureAdmin()&&!featureState.busy&&ready;
-        const scope=featureScope(),hasUnpublishedEdits=Boolean(featureState.draft&&featureState.saved&&JSON.stringify(featureState.draft)!==JSON.stringify(featureState.saved));
-        $('#feature-admin-status').textContent=featureAdmin()?'Administrator verified':'Read only';
+        const scope=featureScope(),hasUnpublishedEdits=featureDirty();
+        updateAdminDraftIndicators();
+        $('#feature-admin-status').textContent=hasUnpublishedEdits?'● Unpublished edits':featureAdmin()?'Administrator verified':'Read only';
         $('#feature-publish').disabled=!editable||!hasUnpublishedEdits;
         const reaffirm=$('#feature-reaffirm'),showReaffirm=featureAdmin()&&featureBaselineDrift()&&featureSavedGlobalMatchesBaseline()&&scope==='global';
         reaffirm.hidden=!showReaffirm;reaffirm.disabled=!showReaffirm||featureState.busy||hasUnpublishedEdits;
