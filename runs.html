@@ -1,21 +1,18 @@
 <!DOCTYPE html>
 
 <html lang="en">
-
 <head>
-  <meta charset="utf-8" />
-  <meta content="width=device-width,initial-scale=1" name="viewport" />
-  <meta content="dark" name="color-scheme" />
-  <meta content="#07090b" name="theme-color" />
-  <!-- MyDragyPro public read-only API host. -->
-  <meta content="" name="mydragypro-api-base" />
-  <link href="https://fonts.googleapis.com" rel="preconnect" />
-  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap"
-    rel="stylesheet" />
-  <title>MyDragyPro Dashboard</title>
-  <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="dark" name="color-scheme"/>
+<meta content="#07090b" name="theme-color"/>
+<!-- MyDragyPro public read-only API host. -->
+<meta content="" name="mydragypro-api-base"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<title>MyDragyPro | Live Runs &amp; Service Status</title>
+<style>
     :root {
       --bg: #07090b;
       --panel: #0c0f12;
@@ -3676,651 +3673,644 @@
 .linked-role-popup{position:fixed;z-index:1700;min-width:190px;max-width:min(320px,calc(100vw - 16px));max-height:50vh;overflow:auto;padding:9px 7px;border:1px solid #39465f;border-radius:9px;background:#101728;box-shadow:0 14px 36px rgba(0,0,0,.65);color:#edf1f7}
 .linked-role-popup[hidden]{display:none!important}.linked-role-popup-item{display:flex;align-items:center;gap:12px;padding:8px 12px;font-size:12px;font-weight:700;white-space:normal;overflow-wrap:anywhere}
 .linked-role-popup-dot{display:block;flex:none;width:15px;height:15px;border-radius:50%;background:#9aaab3}
+
+
+/* Public status and dedicated administrator workspace redesign. */
+/* Shared MyDragyPro identity, expanded into a clean status / control-room system. */
+:root {--status-edge:rgba(112,149,161,.22);--status-ink:#f2f8f8;--status-green:#53f58a;--status-muted:#90a5ab}
+.brand {align-items:center; margin-bottom:22px}
+.brand-tools {flex-wrap:wrap;gap:15px}
+.utility-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.utility-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:43px;border:1px solid rgba(80,224,255,.24);border-radius:9px;padding:10px 15px;background:linear-gradient(120deg,#131e23,#0f161c);color:#d5e3e7;font:700 12px 'Oxanium',sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
+.utility-link:hover{background:#1a2d32;border-color:var(--cyan)}
+.utility-admin{border-color:rgba(188,137,251,.3);color:#e9d5ff}.utility-admin:hover{border-color:#b785ff;background:#2a1d36}
+.mini-status{font:800 10px 'Oxanium',sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:4px 7px;color:#a7b8c1}.mini-status.ok{color:var(--status-green);border-color:rgba(83,245,138,.4)}.mini-status.bad{color:var(--red);border-color:rgba(255,103,103,.4)}.mini-status.warn{color:var(--amber);border-color:rgba(255,200,87,.4)}
+.dashboard-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dashboard-tab[data-dashboard-tab="status"]{--tab-accent:var(--cyan)}
+.dashboard-tab[data-dashboard-tab="admin"]{--tab-accent:#c995ff}
+.public-status,.admin-dashboard{min-width:0;margin-bottom:25px;color:var(--status-ink)}
+.public-status h2,.admin-dashboard h2,.admin-dashboard h3{font-family:'Oxanium',sans-serif;letter-spacing:.012em}
+.eyebrow{color:#81b6c0;font:800 11px 'Oxanium',sans-serif;letter-spacing:.15em;text-transform:uppercase}
+.eyebrow-line{display:inline-block;width:25px;height:1px;background:var(--cyan);vertical-align:middle;margin-right:6px}.public-chip{display:inline-flex;align-items:center;border:1px solid rgba(83,245,138,.32);color:#8cf5b0;border-radius:16px;padding:6px 9px;font-size:9px;letter-spacing:.1em;margin-left:8px}
+.status-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,.55fr);overflow:hidden;min-height:290px;border:1px solid rgba(82,255,138,.23);border-radius:17px;background:radial-gradient(ellipse at 80% 40%,rgba(35,109,103,.18),transparent 50%),linear-gradient(115deg,#101c21 0%,#10191c 45%,#0b1116 100%);box-shadow:0 20px 60px rgba(0,0,0,.32)}
+.status-hero:before{content:'';position:absolute;top:0;left:7%;width:43%;height:1px;background:linear-gradient(90deg,transparent,#53f58a,transparent);opacity:.6}
+.status-hero-main{position:relative;z-index:1;padding:33px clamp(22px,4vw,55px) 34px}
+.status-emblem{display:flex;align-items:center;gap:24px;margin:38px 0 26px}
+.hero-orb{position:relative;flex:0 0 80px;display:grid;place-items:center;width:80px;height:80px;border:1px solid #4b6470;background:radial-gradient(circle,rgba(174,197,209,.14),transparent 70%);border-radius:50%;box-shadow:0 0 0 9px rgba(113,158,177,.06),0 0 38px rgba(113,158,177,.08)}
+.hero-orb:before{content:'';position:absolute;inset:12px;border:1px dashed currentColor;border-radius:50%;opacity:.45}.hero-orb-core{width:28px;height:28px;border-radius:50%;background:currentColor;box-shadow:0 0 22px currentColor}
+.hero-orb.ok{color:var(--status-green);border-color:rgba(83,245,138,.42);box-shadow:0 0 0 9px rgba(83,245,138,.05),0 0 40px rgba(83,245,138,.13)}
+.hero-orb.warn{color:var(--amber);border-color:rgba(255,200,87,.5)}.hero-orb.bad{color:var(--red);border-color:rgba(255,103,103,.48)}.hero-orb.unknown,.hero-orb.checking{color:#98a9b0}
+.status-kicker{font:800 11px 'Oxanium',sans-serif;letter-spacing:.18em;color:var(--status-green);margin:0 0 9px}.status-hero h2{font-size:clamp(25px,3.15vw,44px);line-height:1.07;max-width:600px;margin:0 0 12px;color:#f3fffa}
+#status-explanation{color:#a5babe;line-height:1.7;font-size:13px;max-width:630px;margin:0}
+.status-hero-actions{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
+.status-primary{border:1px solid rgba(83,245,138,.6);border-radius:7px;background:linear-gradient(120deg,#90ff9e,#3bed87);color:#0c2618;padding:12px 21px;font:900 12px 'Oxanium',sans-serif;cursor:pointer;box-shadow:0 8px 25px rgba(64,255,64,.13)}.status-primary:hover{filter:brightness(1.08)}.status-primary:disabled{opacity:.5;cursor:wait}
+#status-last-check{color:#7d9a9f;font-size:11px}
+.status-hero-side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:25px;overflow:hidden;border-left:1px solid rgba(88,169,160,.08);background:radial-gradient(circle at center,rgba(78,206,151,.09),transparent 64%)}
+.signal-graphic{position:relative;width:min(18vw,220px);height:min(18vw,220px);min-width:180px;min-height:180px;display:grid;place-items:center}
+.signal-ring{position:absolute;border:1px solid rgba(83,245,138,.13);border-radius:50%}.ring-a{inset:0}.ring-b{inset:19px;border-style:dashed;border-color:rgba(83,245,138,.2)}.ring-c{inset:42px;border-color:rgba(83,245,138,.23);box-shadow:0 0 35px rgba(83,245,138,.07)}
+.signal-graphic:after{content:'';position:absolute;inset:18px;border-radius:50%;border-top:1px solid rgba(83,245,138,.6);transform:rotate(-28deg)}
+.signal-center{font:900 59px 'Oxanium',sans-serif;letter-spacing:-.12em;color:#e6fff1;text-shadow:0 0 35px rgba(83,245,138,.34)}.signal-center span{font-size:24px;color:var(--cyan);vertical-align:top;margin-left:4px}.signal-caption{font:800 10px 'Oxanium',sans-serif;letter-spacing:.12em;color:#97afb0}.signal-caption #status-signal-label{color:#e1f6f0;margin-left:12px}.pulse-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--status-green);box-shadow:0 0 8px var(--status-green);margin-right:9px}
+.status-section-title{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:32px 2px 17px}.status-section-title h2{font-size:24px;margin:6px 0 8px}.status-section-title p{font-size:12px;color:var(--status-muted);margin:0}.quiet-tag{border:1px solid var(--status-edge);padding:8px 11px;color:#829da5;font-size:11px;border-radius:8px;white-space:nowrap}
+.public-service-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.public-service-card{min-width:0;border:1px solid var(--status-edge);border-radius:13px;background:linear-gradient(145deg,rgba(27,39,45,.88),rgba(11,18,22,.95));transition:border-color .18s,transform .18s;overflow:hidden}.public-service-card:hover{border-color:rgba(83,245,138,.35);transform:translateY(-1px)}.public-service-card.ok{border-color:rgba(83,245,138,.25)}.public-service-card.bad{border-color:rgba(255,103,103,.38)}
+.public-service-card summary{cursor:pointer;display:grid;grid-template-columns:45px minmax(0,1fr) auto;align-items:center;column-gap:13px;position:relative;min-height:137px;padding:20px;list-style:none}.public-service-card summary::-webkit-details-marker{display:none}.public-service-card summary:focus-visible{outline:2px solid var(--cyan);outline-offset:-3px}
+.card-icon{grid-row:span 2;display:grid;place-items:center;width:45px;height:45px;border-radius:10px;color:#9bdedc;background:rgba(69,166,157,.09);border:1px solid rgba(69,166,157,.15);font-size:23px}.card-copy{align-self:end}.card-copy strong{display:block;font:900 16px 'Oxanium',sans-serif;color:#eaf2f0}.card-copy small{display:block;margin-top:7px;font-size:11px;line-height:1.4;color:#819ba3}.card-state{grid-column:2;align-self:start;margin-top:11px;color:#dce9e9;font-size:11px;font-weight:700}.card-expand{grid-column:3;grid-row:1 / span 2;align-self:end;color:#7d969d;font-size:17px}.public-service-card[open] .card-expand{transform:rotate(45deg)}.card-more{border-top:1px solid var(--status-edge);padding:15px 20px 20px;background:rgba(0,0,0,.17)}.card-more p{font-size:12px;line-height:1.6;color:#a5bdc0;margin:0 0 10px}.card-signal{display:block;color:#d7e9e3;font:700 11px 'Oxanium',sans-serif}.public-loading{padding:25px;color:#8ea6a9}
+.status-bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:25px}.status-surface{min-width:0;border:1px solid var(--status-edge);border-radius:14px;background:linear-gradient(140deg,rgba(22,31,38,.94),rgba(9,15,19,.97));padding:25px}.surface-heading{display:flex;align-items:center;justify-content:space-between;gap:15px}.surface-heading h2{margin:7px 0 0;font-size:23px}.surface-icon{font-size:25px;color:#85dacc}.surface-lead{font-size:12px;color:#96acb2;line-height:1.6;margin:12px 0 20px}
+.status-surface .version-layout{display:block}.status-surface .version-section{padding:0;margin:0 0 16px;border:0;background:none}.status-surface .version-section h3{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#a8c3c5;margin:0 0 12px}.status-surface .service-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.status-surface .service-item{padding:15px 13px;background:#101b21;border:1px solid rgba(112,159,166,.22);border-radius:8px}.status-surface .service-value{font:900 18px 'Oxanium',sans-serif;color:#c4ffe0;margin-top:10px}.status-surface .version-section:nth-child(2){margin-top:24px}.status-surface .version-table{font-size:12px}.status-surface .version-note,.status-surface .service-foot{font-size:11px;line-height:1.5;color:#8ca6ab}
+.notice-empty{min-height:235px;display:flex;justify-content:center;align-items:center;flex-direction:column;text-align:center;gap:10px;border:1px dashed rgba(123,166,165,.25);border-radius:10px;background:radial-gradient(circle at center,rgba(83,245,138,.05),transparent 65%);padding:20px}.notice-empty span{display:grid;place-items:center;border:1px solid rgba(83,245,138,.3);border-radius:50%;height:50px;width:50px;color:var(--status-green);font-size:22px}.notice-empty strong{font:800 15px 'Oxanium',sans-serif;color:#d8ede5}.notice-empty small{font-size:11px;color:#849eaa;line-height:1.5}.notice-entry{border:1px solid rgba(79,223,255,.22);border-left:3px solid var(--cyan);border-radius:9px;padding:17px;margin-bottom:11px;background:#102027}.notice-entry.warning{border-left-color:var(--amber)}.notice-entry.critical{border-left-color:var(--red)}.notice-entry span{color:#9ab8c2;font:800 10px 'Oxanium',sans-serif;text-transform:uppercase}.notice-entry h3{margin:7px 0;color:white;font:800 15px 'Oxanium',sans-serif}.notice-entry p{color:#aec4c9;font-size:12px;line-height:1.55;white-space:pre-wrap}
+.diagnostics{margin-top:21px;border:1px solid var(--status-edge);border-radius:10px;background:#0d151a;overflow:hidden}.diagnostics>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:19px 22px;cursor:pointer;color:#b2d7d5;font:800 13px 'Oxanium',sans-serif}.diagnostics>summary::-webkit-details-marker{display:none}.diagnostics>summary span+span{color:#7899a3;font:600 11px 'Segoe UI',sans-serif}.diagnostics>summary b{color:var(--cyan);font-size:17px;margin-left:12px}.diagnostics[open]>summary b{display:inline-block;transform:rotate(45deg)}.diagnostic-inner{border-top:1px solid var(--status-edge);padding:24px}.diagnostic-inner>p{font-size:12px;color:#93aab1;margin:0 0 18px}.diagnostics .service-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.admin-titleband{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:155px;background:radial-gradient(circle at 90% 20%,rgba(131,76,185,.17),transparent 36%),linear-gradient(115deg,#171a26,#10171e);border:1px solid rgba(183,126,255,.26);border-radius:14px 14px 0 0;padding:26px 31px}.admin-titleband h2{font-size:clamp(27px,3.2vw,39px);margin:8px 0 9px;color:#f4edff}.admin-titleband h2 span{color:#c78aff}.admin-titleband p{font-size:12px;line-height:1.6;color:#a3a9c0;margin:0}.admin-titleband .eyebrow{color:#b58ade}.admin-workspace-state{font:800 11px 'Oxanium',sans-serif;color:#f2dba8;background:rgba(255,200,87,.08);border:1px solid rgba(255,200,87,.3);border-radius:18px;padding:9px 12px;white-space:nowrap}.admin-workspace-state.verified{color:#91f6b5;border-color:rgba(83,245,138,.3);background:rgba(83,245,138,.06)}
+.admin-workspace{display:grid;grid-template-columns:245px minmax(0,1fr);align-items:stretch;min-height:590px;border:1px solid rgba(183,126,255,.24);border-top:0;border-radius:0 0 14px 14px;background:#0e151b;overflow:hidden}.admin-sidebar{display:flex;flex-direction:column;background:linear-gradient(180deg,#141b26,#10161c);padding:27px 13px 22px;border-right:1px solid rgba(180,139,221,.17)}.admin-sidebar-title{margin:0 13px 15px;color:#8c97b1;letter-spacing:.16em;font:800 10px 'Oxanium',sans-serif}#admin-nav{display:flex;flex-direction:column;gap:7px}.admin-side-item{display:flex;text-align:left;gap:12px;align-items:center;width:100%;padding:13px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#9da9b9;cursor:pointer;font:800 13px 'Oxanium',sans-serif}.admin-side-item>span:first-child{font-size:19px;min-width:21px;text-align:center;color:#aa8acd}.admin-side-item small{display:block;margin-top:5px;color:#798695;font:500 11px 'Segoe UI',sans-serif}.admin-side-item.active{background:linear-gradient(90deg,rgba(186,116,255,.17),rgba(186,116,255,.04));border-color:rgba(186,116,255,.24);color:#edddff}.admin-side-item:not(:disabled):hover{background:rgba(186,116,255,.1);color:#f1e5fb}.admin-side-item:disabled{opacity:.44;cursor:not-allowed}.admin-sidebar-bottom{margin-top:auto;border-top:1px solid rgba(255,255,255,.07);padding:18px 10px 0}.admin-side-lock{font:800 11px 'Oxanium',sans-serif;color:#b9accb}.admin-sidebar-bottom p{font-size:11px;line-height:1.6;color:#808ba0}.admin-back{border:1px solid rgba(79,223,255,.2);background:rgba(79,223,255,.04);padding:9px 10px;margin-top:8px;border-radius:7px;color:#99d5db;font-size:11px;cursor:pointer;width:100%}
+.admin-main{min-width:0;padding:28px clamp(16px,3vw,37px) 40px}.admin-panel-intro{margin-bottom:26px;padding-bottom:18px;border-bottom:1px solid rgba(193,158,225,.14)}.admin-panel-intro .eyebrow{color:#b68fda}.admin-panel-intro h3{font-size:24px;margin:10px 0 8px}.admin-panel-intro p{color:#94a4b3;font-size:12px;line-height:1.6;margin:0}.admin-pane[hidden]{display:none!important}
+.admin-welcome{display:grid;grid-template-columns:1.3fr 1fr;gap:30px;padding:30px;border:1px solid rgba(181,129,251,.24);border-radius:12px;background:radial-gradient(circle at 15% 15%,rgba(153,82,199,.12),transparent 50%),#151b26;margin-bottom:18px}.admin-welcome-mark{font-size:29px;color:#ba84ff;display:block;margin-bottom:12px}.admin-welcome h4{font:900 clamp(20px,2.5vw,29px) 'Oxanium',sans-serif;margin:10px 0;color:#f0e8ff}.admin-welcome p{color:#9db0bc;font-size:12px;line-height:1.7;margin:0}.admin-shortcuts{display:flex;flex-direction:column;gap:10px;border-left:1px solid rgba(173,122,228,.21);padding:10px 0 8px 25px}.admin-shortcuts strong{color:#cab6e6;font:800 12px 'Oxanium',sans-serif;margin-bottom:3px}.admin-shortcuts span{font-size:12px;color:#abb2c7}
+.admin-pane .admin-auth-card{border-radius:12px;border-color:rgba(161,106,229,.3)}.admin-pane .admin-auth-copy h3{font-size:18px}.admin-pane .admin-auth-button{min-height:40px}.admin-pane .service-categories{padding-top:8px}
+/* Retain the feature table, linked identities, and announcement forms as full-width screens. */
+#admin-panels .feature-table-wrap,#admin-panels .linked-table-wrap{max-width:100%;overflow-x:auto}
+@media(max-width:1100px){.public-service-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.diagnostics .service-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.status-hero{grid-template-columns:minmax(0,1.5fr) 250px}.dashboard-tab{padding:9px 5px;font-size:11px}}
+@media(max-width:800px){.brand{align-items:flex-start;flex-direction:column}.brand-tools{width:100%;justify-content:space-between}.dashboard-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-nav-shell{position:relative;top:auto}.status-hero{grid-template-columns:1fr}.status-hero-side{display:none}.status-bottom-grid{grid-template-columns:1fr}.admin-workspace{grid-template-columns:1fr}.admin-sidebar{border-right:0;border-bottom:1px solid rgba(180,139,221,.17)}#admin-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-sidebar-bottom{margin-top:15px}.admin-welcome{grid-template-columns:1fr}.admin-shortcuts{border-left:0;border-top:1px solid rgba(173,122,228,.21);padding:15px 0 0}.diagnostics .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.utility-links{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.utility-link{padding:9px 7px;font-size:11px}.public-service-cards{grid-template-columns:1fr}.public-service-card summary{min-height:108px}.status-hero-main{padding:25px 19px}.status-emblem{gap:16px;margin:32px 0 26px;align-items:flex-start}.hero-orb{width:57px;height:57px;flex-basis:57px}.hero-orb-core{width:20px;height:20px}.status-hero h2{font-size:27px}.status-section-title{align-items:flex-start;flex-direction:column}.quiet-tag{display:none}.status-surface{padding:20px 14px}.admin-titleband{padding:22px 15px;align-items:flex-start;flex-direction:column}.admin-main{padding:20px 14px}.admin-welcome{padding:20px 14px}.diagnostics>summary{align-items:flex-start;flex-direction:column}.diagnostics .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-side-item{padding:10px 7px;gap:7px;font-size:11px}.admin-side-item small{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.public-service-card,.utility-link{transition:none}}
 </style>
 </head>
-
 <body>
-  <main class="shell">
-    <header class="brand">
-      <div>
-        <h1>MyDragyPro <span>Dashboard</span></h1>
-        <div class="brand-copy">Live Racing Activity &bull; Performance Analytics &bull; Records &amp; History</div>
-          <a class="brand-url" href="https://runs.mydragypro.com" target="_blank" rel="noopener noreferrer">runs.mydragypro.com</a>
-      </div>
-
-      <div class="brand-tools">
-        <div class="connection">
-          <div><span class="live-state" id="live-state">Connecting</span></div>
-          <div id="updated">Waiting for first update…</div>
-        </div><button aria-controls="service-center" aria-expanded="false" aria-label="Open Service Control Center"
-          class="header-gear" id="service-toggle" title="Open Service Control Center" type="button">⚙</button>
-      </div>
-    </header>
-    <nav aria-label="Dashboard views" class="dashboard-nav-shell">
-      <div aria-label="MyDragyPro dashboard views" class="dashboard-tabs" id="dashboard-tabs" role="tablist">
-        <button aria-controls="view-live" aria-selected="true" class="dashboard-tab" data-dashboard-tab="live"
-          id="tab-live" role="tab" type="button">🏁 <span class="nav-label-full">Live Runs</span><span
-            class="nav-label-compact">Live</span></button>
-        <button aria-controls="view-analytics" aria-selected="false" class="dashboard-tab"
-          data-dashboard-tab="analytics" id="tab-analytics" role="tab" tabindex="-1" type="button">📊 <span
-            class="nav-label-full">Analytics</span><span class="nav-label-compact">Stats</span></button>
-        <button aria-controls="view-bests" aria-selected="false" class="dashboard-tab" data-dashboard-tab="bests"
-          id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Records</span><span class="nav-label-compact">Records</span></button>
-        <button aria-controls="view-history" aria-selected="false" class="dashboard-tab" data-dashboard-tab="history"
-          id="tab-history" role="tab" tabindex="-1" type="button">🔎 <span class="nav-label-full">History</span><span
-            class="nav-label-compact">History</span></button>
-      </div>
-    </nav>
-    <section aria-label="Service Control Center" class="service-center" hidden="" id="service-center">
-      <div class="service-panel-head">
-        <div class="service-panel-copy"><span class="service-title">⚙ Service Control Center</span><span
-            class="service-summary"><span id="service-overall"><i class="service-dot"></i>Checking</span><span
-              id="service-render"><i class="service-dot"></i>Render</span><span id="service-upstash"><i
-                class="service-dot"></i>Upstash</span><span id="service-config-version">Config —</span><span
-              class="service-chevron" id="service-chevron">▾</span></span></div>
-        <button aria-label="Close Service Control Center" class="service-close" id="service-close"
-          type="button">×</button>
-      </div>
-
-      <div class="service-body" id="service-body">
-        <div aria-label="Service information" class="service-tabs" role="tablist"><button
-            aria-controls="service-health-view" aria-selected="true" class="service-tab active"
-            data-service-tab="health" id="service-health-tab" role="tab" type="button">Service Health</button><button
-            aria-controls="service-config-view" aria-selected="false" class="service-tab" data-service-tab="config"
-            id="service-config-tab" role="tab" type="button">Service Configuration</button><button
-            aria-controls="service-versions-view" aria-selected="false" class="service-tab" data-service-tab="versions"
-              id="service-versions-tab" role="tab" type="button">Client Versions</button><button
-              aria-controls="service-announcements-view" aria-selected="false" class="service-tab" data-service-tab="announcements"
-              id="service-announcements-tab" role="tab" type="button">Announcements</button><button
-              aria-controls="service-admin-view" aria-selected="false" class="service-tab" data-service-tab="admin"
-              id="service-admin-tab" role="tab" type="button">Administration</button><button aria-controls="service-features-view" aria-selected="false" class="service-tab" data-service-tab="features" id="service-features-tab" role="tab" type="button">Feature Access</button><button aria-controls="service-linked-view" aria-selected="false" class="service-tab" data-service-tab="linked" id="service-linked-tab" role="tab" type="button">Linked Accounts</button><button class="service-refresh"
-            id="service-refresh" type="button">Refresh status</button></div>
-        <div class="service-content">
-          <div aria-labelledby="service-health-tab" class="service-view" id="service-health-view" role="tabpanel">
-            <div class="service-grid" id="service-health-grid">
-              <div class="service-item">Checking service health…</div>
-            </div>
-            <div class="service-foot" id="service-health-foot"></div>
-          </div>
-          <div aria-labelledby="service-config-tab" class="service-view" hidden="" id="service-config-view"
-            role="tabpanel">
-            <div class="service-categories" id="service-categories"></div>
-            <div class="service-config-grid" id="service-config-grid">Loading configuration…</div>
-            <div class="service-foot" id="service-config-foot"></div>
-          </div>
-          <div aria-labelledby="service-versions-tab" class="service-view" hidden="" id="service-versions-view"
-            role="tabpanel">
-            <div class="version-layout">
-              <section class="version-section">
-                <h3>Release information</h3>
-                <div class="service-grid" id="version-release-grid">
-                  <div class="service-item">Loading release information…</div>
-                </div>
-                <div class="version-note" id="version-release-note"></div>
-              </section>
-              <section class="version-section">
-                <h3>Run version distribution</h3>
-                <div id="version-distribution">
-                  <div class="version-empty">Waiting for run data…</div>
-                </div>
-                <div class="version-note" id="version-distribution-note"></div>
-              </section>
-            </div>
-            <div class="service-foot" id="service-versions-foot"></div>
-          </div>
-
-          <div aria-labelledby="service-announcements-tab" class="service-view" hidden id="service-announcements-view" role="tabpanel">
-            <div class="announcement-admin-head">
-              <div><h3>Announcement Center</h3><p>Publish multiple in-app notices without changing service, feature, version, or network configuration. Users acknowledge each notice locally.</p></div>
-              <div class="announcement-toolbar"><button class="action" id="announcement-new" type="button">New announcement</button><button class="action" id="announcement-reload" type="button">Reload</button></div>
-            </div>
-            <div class="announcement-layout">
-              <section class="announcement-list" aria-label="Announcements">
-                <strong>Published and draft announcements</strong>
-                <div class="announcement-list-items" id="announcement-list"><div class="muted">Sign in as an administrator to load announcements.</div></div>
-              </section>
-              <section class="announcement-editor" aria-label="Announcement editor">
-                <div class="announcement-form">
-                  <label>Title <input id="announcement-title" maxlength="80" placeholder="Short announcement title"></label>
-                  <label>Severity <select id="announcement-severity"><option value="info">Information</option><option value="warning">Warning</option><option value="critical">Critical</option></select></label>
-                  <label>Message <textarea id="announcement-message" maxlength="1000" placeholder="What users need to know"></textarea></label>
-                  <label class="announcement-check"><input id="announcement-enabled" type="checkbox" checked> Enabled for in-app delivery</label>
-                </div>
-                <div class="announcement-actions"><button class="action" id="announcement-delete" type="button">Remove from list</button><span></span><button class="action" id="announcement-preview-button" type="button">Preview</button><button class="action primary" id="announcement-publish" disabled type="button">Publish announcements</button></div>
-                <article class="announcement-preview" hidden id="announcement-preview"><small id="announcement-preview-severity"></small><h4 id="announcement-preview-title"></h4><p id="announcement-preview-message"></p></article>
-                <div class="announcement-status" id="announcement-status" role="status">Preview is required before publishing.</div>
-              </section>
-            </div>
-          </div>
-          <div aria-labelledby="service-features-tab" class="service-view" hidden id="service-features-view" role="tabpanel">
-              <div class="feature-admin-head">
-                <div><h3>Feature Access Governance</h3><p>Guest Free, Daily Trial, sponsored tiers, and Pro are publishable online. Default follows the frozen client fallback; Developer remains protected locally.</p></div>
-                <span class="view-chip" id="feature-admin-status">Read only</span>
-              </div>
-              <div class="feature-governance-meta" aria-label="Feature policy metadata">
-                <span class="feature-meta-chip" id="feature-baseline-id">Baseline: loading…</span>
-                <span class="feature-meta-chip" id="feature-baseline-sha">Fingerprint: loading…</span>
-                <span class="feature-meta-chip" id="feature-policy-revision">Revision: —</span>
-                <span class="feature-meta-chip" id="feature-policy-published">Published: —</span>
-              </div>
-              <div class="feature-baseline-warning" hidden id="feature-baseline-warning" role="alert"></div>
-              <div class="feature-governance-summary" aria-label="Governance summary">
-                <div class="feature-summary-card reviewed"><strong id="feature-reviewed-count">0</strong><span>Reviewed</span></div>
-                <div class="feature-summary-card unreviewed"><strong id="feature-unreviewed-count">0</strong><span>Unreviewed</span></div>
-                <div class="feature-summary-card matches"><strong id="feature-match-count">0</strong><span>Explicit matches</span></div>
-                <div class="feature-summary-card overrides"><strong id="feature-override-count">0</strong><span>Overrides</span></div>
-              </div>
-                <div class="feature-overall-progress" aria-label="Overall feature governance progress">
-                  <div class="feature-overall-progress-label"><span>Governance progress</span><strong id="feature-progress-label">0 / 185 roles reviewed (0%)</strong></div>
-                  <div class="feature-overall-progress-track" id="feature-progress-track" role="progressbar" aria-label="Reviewed role permissions" aria-valuemin="0" aria-valuemax="185" aria-valuenow="0"><div class="feature-overall-progress-fill" id="feature-progress-fill"></div></div>
-                </div>
-              <div class="feature-admin-toolbar">
-                <label>Scope <select id="feature-scope"><option value="global">Global defaults</option></select></label>
-                <label>Show <select id="feature-filter"><option value="all">All features</option><option value="review">Needs review</option><option value="overrides">Has overrides</option><option value="governed">Fully reviewed</option></select></label>
-                <button class="action" id="feature-reload" type="button">Reload</button>
-                <button class="action" id="feature-discard" type="button">Discard edits</button>
-                <button class="action" hidden id="feature-reaffirm" type="button">Reaffirm Baseline</button>
-                <button class="action primary" id="feature-publish" disabled type="button">Publish configuration</button>
-              </div>
-              <div class="feature-scope-detail" id="feature-scope-detail">Global policy. Sponsored-server scopes inherit Basic and Plus decisions from here.</div>
-              <div class="feature-admin-note" id="feature-message" role="status">Loading feature policy and baseline…</div>
-              <div class="feature-table-wrap"><table class="feature-table"><thead id="feature-table-head"></thead><tbody id="feature-rows"></tbody></table></div>
-              <div class="feature-compatibility-note" id="feature-compatibility-note">Legacy compatibility entries are loading…</div>
-              <div class="feature-admin-foot">Changes require verified Discord administrator authentication. Daily Trial controls feature eligibility only; the local 15-minute, once-per-day activation and expiry policy remains authoritative. Developer permissions remain local and read-only. Sponsored-server scopes govern only Basic and Plus. Existing online decisions, hidden legacy entries, and the replaced governance revision are preserved when publishing.</div>
-            </div>
-<div aria-labelledby="service-linked-tab" class="service-view" hidden id="service-linked-view" role="tabpanel">
-  <div class="linked-accounts-panel">
-    <h3>Linked Accounts <span class="linked-pill">OAuth &amp; app activity</span></h3>
-    <p class="linked-help">Discord ID groups linked identities. Driver digests can change when a driver name or nation changes. Unlinked Guest activity is kept as separate identities because names and digests do not prove that two Guest records are the same person.</p>
-    <div class="linked-metrics"><div><small>Linked Discord accounts</small><strong id="linked-account-count">—</strong></div><div><small>OAuth links</small><strong id="linked-link-count">—</strong></div><div><small>Multiple links</small><strong id="linked-multi-count">—</strong></div><div><small>Unlinked guests</small><strong id="linked-guest-count">—</strong></div><div><small>Driver names unresolved</small><strong id="linked-unresolved-count">—</strong></div></div>
-    <div class="linked-toolbar"><input id="linked-search" type="search" placeholder="Search Discord name, ID, role, driver name or digest" aria-label="Search linked accounts and Guest activity"><select id="linked-filter" aria-label="Filter linked accounts"><option value="linked">Linked Discord accounts</option><option value="multiple">Multiple links</option><option value="single">Single link</option><option value="unlinked">Unlinked guests</option><option value="all">All app activity</option></select><button class="action" id="linked-reload" type="button">Refresh</button></div>
-    <p class="linked-status" id="linked-status" role="status">Sign in as a Discord administrator to load OAuth links.</p>
-    <div class="linked-table-wrap"><table class="linked-table"><thead><tr><th>Discord Name</th><th>Discord ID</th><th>Discord Roles</th><th>Identities</th><th>Total Runs</th><th>Latest linked</th><th>Last app opened</th><th>Details</th></tr></thead><tbody id="linked-rows"></tbody></table></div>
-    <p class="linked-help">Total Runs counts all entries in the existing per-identity run indexes, including runs recorded before Discord linking when the verified identity graph associates them with the current account. Last app opened comes only from the app-start event; OAuth linking time, completed runs and online presence are not substituted. Guest names are client-reported and digest-validated, but remain unlinked identities. Deleting a link removes only that OAuth mapping, not activity, historical runs or hybrid identity records. Re-linking can recreate it.</p>
-  </div>
+<main class="shell">
+<header class="brand">
+<div>
+<h1>MyDragyPro <span>Dashboard</span></h1>
+<div class="brand-copy">Live racing intelligence · Performance analytics · Service status</div>
+<a class="brand-url" href="https://runs.mydragypro.com" rel="noopener noreferrer" target="_blank">runs.mydragypro.com</a>
 </div>
-<div aria-labelledby="service-admin-tab" class="service-view" hidden="" id="service-admin-view"
-            role="tabpanel">
-            <div class="admin-auth-card">
-              <div class="admin-auth-copy">
-                <h3>Discord administrator authentication</h3>
-                <p>Sign in with Discord to verify the configured MyDragyPro administrator identity. Authentication is
+<div class="brand-tools">
+<div class="connection">
+<div><span class="live-state" id="live-state">Connecting</span></div>
+<div id="updated">Waiting for first update…</div>
+</div>
+<div class="utility-links"><button class="utility-link utility-status" data-go-view="status" type="button">● Service Status<span class="mini-status" id="header-status-indicator">Checking</span></button><button class="utility-link utility-admin" data-go-view="admin" type="button">♧ Administration</button></div></div>
+</header>
+<nav aria-label="Dashboard views" class="dashboard-nav-shell">
+<div aria-label="MyDragyPro dashboard views" class="dashboard-tabs" id="dashboard-tabs" role="tablist">
+<button aria-controls="view-live" aria-selected="true" class="dashboard-tab" data-dashboard-tab="live" id="tab-live" role="tab" type="button">🏁 <span class="nav-label-full">Live Runs</span><span class="nav-label-compact">Live</span></button>
+<button aria-controls="view-analytics" aria-selected="false" class="dashboard-tab" data-dashboard-tab="analytics" id="tab-analytics" role="tab" tabindex="-1" type="button">📊 <span class="nav-label-full">Analytics</span><span class="nav-label-compact">Stats</span></button>
+<button aria-controls="view-bests" aria-selected="false" class="dashboard-tab" data-dashboard-tab="bests" id="tab-bests" role="tab" tabindex="-1" type="button">🏆 <span class="nav-label-full">Records</span><span class="nav-label-compact">Records</span></button>
+<button aria-controls="view-history" aria-selected="false" class="dashboard-tab" data-dashboard-tab="history" id="tab-history" role="tab" tabindex="-1" type="button">🔎 <span class="nav-label-full">History</span><span class="nav-label-compact">History</span></button>
+<button aria-controls="view-status" aria-selected="false" class="dashboard-tab" data-dashboard-tab="status" id="tab-status" role="tab" tabindex="-1" type="button">◉ <span class="nav-label-full">Service Status</span><span class="nav-label-compact">Status</span></button><button aria-controls="view-admin" aria-selected="false" class="dashboard-tab" data-dashboard-tab="admin" id="tab-admin" role="tab" tabindex="-1" type="button">⚙ <span class="nav-label-full">Administration</span><span class="nav-label-compact">Admin</span></button></div>
+</nav>
+<section aria-label="MyDragyPro public service status" class="dashboard-view public-status" hidden="" id="view-status">
+<div class="status-hero">
+<div class="status-hero-main"><div class="eyebrow"><span class="eyebrow-line"></span> MYDRAGYPRO / SERVICE STATUS <span class="public-chip">PUBLIC DASHBOARD</span></div>
+<div class="status-emblem"><span class="hero-orb checking" id="status-hero-orb"><span class="hero-orb-core"></span></span><div><p class="status-kicker" id="status-kicker">MONITORING OUR SERVICES</p><h2 id="status-headline">Checking service availability…</h2><p id="status-explanation">We're connecting to the service health endpoint. This page distinguishes live checks from configured features.</p></div></div>
+<div class="status-hero-actions"><button class="status-primary" id="service-refresh" type="button">↻   Refresh status</button><span id="status-last-check">Waiting for first successful check</span></div></div>
+<div class="status-hero-side"><div aria-hidden="true" class="signal-graphic"><span class="signal-ring ring-a"></span><span class="signal-ring ring-b"></span><span class="signal-ring ring-c"></span><span class="signal-center">M<span>✦</span></span></div><div class="signal-caption"><span class="pulse-dot"></span> LIVE SERVICE SIGNAL <span id="status-signal-label">PENDING</span></div></div>
+</div>
+<div class="status-section-title"><div><span class="eyebrow">SYSTEM OVERVIEW</span><h2>How are things running?</h2><p>Simple service information, backed by the signals currently available.</p></div><span class="quiet-tag">Select a card for details</span></div>
+<div aria-live="polite" class="public-service-cards" id="public-service-cards"><div class="public-loading">Loading service details…</div></div>
+<div class="status-bottom-grid">
+<section class="status-surface"><div class="surface-heading"><div><span class="eyebrow">SOFTWARE RELEASES</span><h2>Stay up to date</h2></div><span class="surface-icon">↗</span></div><p class="surface-lead">Recommended and minimum online versions are from service configuration; release history is provided separately.</p><div id="service-versions-view">
+<div class="version-layout">
+<section class="version-section">
+<h3>Release information</h3>
+<div class="service-grid" id="version-release-grid">
+<div class="service-item">Loading release information…</div>
+</div>
+<div class="version-note" id="version-release-note"></div>
+</section>
+<section class="version-section">
+<h3>Run version distribution</h3>
+<div id="version-distribution">
+<div class="version-empty">Waiting for run data…</div>
+</div>
+<div class="version-note" id="version-distribution-note"></div>
+</section>
+</div>
+<div class="service-foot" id="service-versions-foot"></div>
+</div></section>
+<section class="status-surface status-notices"><div class="surface-heading"><div><span class="eyebrow">COMMUNICATIONS</span><h2>Service notices</h2></div><span class="surface-icon">✉</span></div><p class="surface-lead">Published in-app announcements, when available in public configuration.</p><div aria-live="polite" class="public-notices" id="public-notices">Checking for service notices…</div></section>
+</div>
+<details class="diagnostics"><summary><span>⌁   Technical diagnostics</span><span>Health data &amp; response details <b>＋</b></span></summary><div class="diagnostic-inner"><p>These fields are direct API values and configuration flags. They are not independent uptime tests.</p><div id="service-health-view">
+<div class="service-grid" id="service-health-grid">
+<div class="service-item">Checking service health…</div>
+</div>
+<div class="service-foot" id="service-health-foot"></div>
+</div><div class="status-legacy-summary" hidden=""><span id="service-overall"></span><span id="service-render"></span><span id="service-upstash"></span><span id="service-config-version"></span></div></div></details>
+</section><section aria-label="MyDragyPro Administration" class="dashboard-view admin-dashboard" hidden="" id="view-admin">
+<div class="admin-titleband"><div><span class="eyebrow">MYDRAGYPRO / RESTRICTED WORKSPACE</span><h2>Administration <span>Center</span></h2><p>One place for access governance, announcements, identities and configuration.</p></div><span class="admin-workspace-state" id="admin-workspace-state">Checking access…</span></div>
+<div class="admin-workspace"><aside class="admin-sidebar"><div class="admin-sidebar-title">WORKSPACE</div><nav aria-label="Administration sections" id="admin-nav"><button aria-current="page" class="admin-side-item active" data-service-tab="admin" type="button"><span>▦</span><span>Overview<small>Session &amp; shortcuts</small></span></button><button class="admin-side-item" data-service-tab="features" disabled="" type="button"><span>◈</span><span>Feature Access<small>Governance &amp; roles</small></span></button><button class="admin-side-item" data-service-tab="announcements" disabled="" type="button"><span>✦</span><span>Announcements<small>In-app messages</small></span></button><button class="admin-side-item" data-service-tab="linked" disabled="" type="button"><span>⌁</span><span>Linked Accounts<small>Discord &amp; OAuth</small></span></button><button class="admin-side-item" data-service-tab="config" disabled="" type="button"><span>⚙</span><span>Configuration<small>Read-only inspection</small></span></button></nav><div class="admin-sidebar-bottom"><div class="admin-side-lock">♧   Backend verified</div><p>Permissions and destructive actions remain enforced by the server.</p><button class="admin-back" data-go-view="status" type="button">← Public service status</button></div></aside>
+<div class="admin-main"><div class="admin-panel-intro"><span class="eyebrow" id="admin-section-kicker">ADMIN OVERVIEW</span><h3 id="admin-section-heading">Welcome to your workspace</h3><p id="admin-section-description">Verify your Discord administrator identity to unlock the management sections.</p></div><div id="admin-panels"><div class="admin-pane" id="service-admin-view"><div class="admin-welcome"><div><span class="admin-welcome-mark">✦</span><span class="eyebrow">SECURE ACCESS</span><h4>Your control room starts here.</h4><p>Sign in with Discord to manage the connected services. Your existing identity, authorization and deletion safeguards are unchanged.</p></div><div class="admin-shortcuts"><strong>After sign-in</strong><span>◈ Feature governance</span><span>✦ Announcement publishing</span><span>⌁ Linked identities</span><span>⚙ Service configuration</span></div></div>
+<div class="admin-auth-card">
+<div class="admin-auth-copy">
+<h3>Discord administrator authentication</h3>
+<p>Sign in with Discord to verify the configured MyDragyPro administrator identity. Authentication is
                   performed by the Render backend; Discord credentials and OAuth tokens are never stored in this page.</p>
-                <div class="admin-stage-note"><strong>Administration:</strong> a verified administrator can permanently delete
+<div class="admin-stage-note"><strong>Administration:</strong> a verified administrator can permanently delete
                   one run from its expanded details or select and delete multiple loaded History results. Every deletion is
                   re-authorized by the server and cannot be undone.</div>
-              </div>
-              <div aria-live="polite" class="admin-auth-state">
-                <div class="admin-auth-line" id="admin-auth-line"><i class="service-dot"></i><span>Checking sign-in
+</div>
+<div aria-live="polite" class="admin-auth-state">
+<div class="admin-auth-line" id="admin-auth-line"><i class="service-dot"></i><span>Checking sign-in
                     status…</span></div>
-                <div class="admin-auth-detail" id="admin-auth-detail">Contacting the secure administrator session
+<div class="admin-auth-detail" id="admin-auth-detail">Contacting the secure administrator session
                   endpoint.</div>
-                <div class="admin-auth-actions"><button class="admin-auth-button" hidden="" id="admin-sign-in"
-                    type="button">Sign in with Discord</button><button class="admin-auth-button secondary" hidden=""
-                    id="admin-sign-out" type="button">Sign out</button><button class="admin-auth-button secondary"
-                    id="admin-auth-refresh" type="button">Refresh status</button></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section aria-labelledby="tab-live" class="dashboard-view" id="view-live" role="tabpanel" tabindex="0">
-      <header class="view-header view-header-live">
-        <div class="view-heading-copy">
-          <p class="view-eyebrow">Live telemetry</p>
-          <h2 class="view-title">🏁 Live Run Database</h2>
-          <p class="view-subtitle">Real-time racing activity from the latest 200 recorded runs, refreshed every five
+<div class="admin-auth-actions"><button class="admin-auth-button" hidden="" id="admin-sign-in" type="button">Sign in with Discord</button><button class="admin-auth-button secondary" hidden="" id="admin-sign-out" type="button">Sign out</button><button class="admin-auth-button secondary" id="admin-auth-refresh" type="button">Refresh status</button></div>
+</div>
+</div>
+</div><div class="admin-pane" hidden="" id="service-features-view">
+<div class="feature-admin-head">
+<div><h3>Feature Access Governance</h3><p>Guest Free, Daily Trial, sponsored tiers, and Pro are publishable online. Default follows the frozen client fallback; Developer remains protected locally.</p></div>
+<span class="view-chip" id="feature-admin-status">Read only</span>
+</div>
+<div aria-label="Feature policy metadata" class="feature-governance-meta">
+<span class="feature-meta-chip" id="feature-baseline-id">Baseline: loading…</span>
+<span class="feature-meta-chip" id="feature-baseline-sha">Fingerprint: loading…</span>
+<span class="feature-meta-chip" id="feature-policy-revision">Revision: —</span>
+<span class="feature-meta-chip" id="feature-policy-published">Published: —</span>
+</div>
+<div class="feature-baseline-warning" hidden="" id="feature-baseline-warning" role="alert"></div>
+<div aria-label="Governance summary" class="feature-governance-summary">
+<div class="feature-summary-card reviewed"><strong id="feature-reviewed-count">0</strong><span>Reviewed</span></div>
+<div class="feature-summary-card unreviewed"><strong id="feature-unreviewed-count">0</strong><span>Unreviewed</span></div>
+<div class="feature-summary-card matches"><strong id="feature-match-count">0</strong><span>Explicit matches</span></div>
+<div class="feature-summary-card overrides"><strong id="feature-override-count">0</strong><span>Overrides</span></div>
+</div>
+<div aria-label="Overall feature governance progress" class="feature-overall-progress">
+<div class="feature-overall-progress-label"><span>Governance progress</span><strong id="feature-progress-label">0 / 185 roles reviewed (0%)</strong></div>
+<div aria-label="Reviewed role permissions" aria-valuemax="185" aria-valuemin="0" aria-valuenow="0" class="feature-overall-progress-track" id="feature-progress-track" role="progressbar"><div class="feature-overall-progress-fill" id="feature-progress-fill"></div></div>
+</div>
+<div class="feature-admin-toolbar">
+<label>Scope <select id="feature-scope"><option value="global">Global defaults</option></select></label>
+<label>Show <select id="feature-filter"><option value="all">All features</option><option value="review">Needs review</option><option value="overrides">Has overrides</option><option value="governed">Fully reviewed</option></select></label>
+<button class="action" id="feature-reload" type="button">Reload</button>
+<button class="action" id="feature-discard" type="button">Discard edits</button>
+<button class="action" hidden="" id="feature-reaffirm" type="button">Reaffirm Baseline</button>
+<button class="action primary" disabled="" id="feature-publish" type="button">Publish configuration</button>
+</div>
+<div class="feature-scope-detail" id="feature-scope-detail">Global policy. Sponsored-server scopes inherit Basic and Plus decisions from here.</div>
+<div class="feature-admin-note" id="feature-message" role="status">Loading feature policy and baseline…</div>
+<div class="feature-table-wrap"><table class="feature-table"><thead id="feature-table-head"></thead><tbody id="feature-rows"></tbody></table></div>
+<div class="feature-compatibility-note" id="feature-compatibility-note">Legacy compatibility entries are loading…</div>
+<div class="feature-admin-foot">Changes require verified Discord administrator authentication. Daily Trial controls feature eligibility only; the local 15-minute, once-per-day activation and expiry policy remains authoritative. Developer permissions remain local and read-only. Sponsored-server scopes govern only Basic and Plus. Existing online decisions, hidden legacy entries, and the replaced governance revision are preserved when publishing.</div>
+</div><div class="admin-pane" hidden="" id="service-announcements-view">
+<div class="announcement-admin-head">
+<div><h3>Announcement Center</h3><p>Publish multiple in-app notices without changing service, feature, version, or network configuration. Users acknowledge each notice locally.</p></div>
+<div class="announcement-toolbar"><button class="action" id="announcement-new" type="button">New announcement</button><button class="action" id="announcement-reload" type="button">Reload</button></div>
+</div>
+<div class="announcement-layout">
+<section aria-label="Announcements" class="announcement-list">
+<strong>Published and draft announcements</strong>
+<div class="announcement-list-items" id="announcement-list"><div class="muted">Sign in as an administrator to load announcements.</div></div>
+</section>
+<section aria-label="Announcement editor" class="announcement-editor">
+<div class="announcement-form">
+<label>Title <input id="announcement-title" maxlength="80" placeholder="Short announcement title"/></label>
+<label>Severity <select id="announcement-severity"><option value="info">Information</option><option value="warning">Warning</option><option value="critical">Critical</option></select></label>
+<label>Message <textarea id="announcement-message" maxlength="1000" placeholder="What users need to know"></textarea></label>
+<label class="announcement-check"><input checked="" id="announcement-enabled" type="checkbox"/> Enabled for in-app delivery</label>
+</div>
+<div class="announcement-actions"><button class="action" id="announcement-delete" type="button">Remove from list</button><span></span><button class="action" id="announcement-preview-button" type="button">Preview</button><button class="action primary" disabled="" id="announcement-publish" type="button">Publish announcements</button></div>
+<article class="announcement-preview" hidden="" id="announcement-preview"><small id="announcement-preview-severity"></small><h4 id="announcement-preview-title"></h4><p id="announcement-preview-message"></p></article>
+<div class="announcement-status" id="announcement-status" role="status">Preview is required before publishing.</div>
+</section>
+</div>
+</div><div class="admin-pane" hidden="" id="service-linked-view">
+<div class="linked-accounts-panel">
+<h3>Linked Accounts <span class="linked-pill">OAuth &amp; app activity</span></h3>
+<p class="linked-help">Discord ID groups linked identities. Driver digests can change when a driver name or nation changes. Unlinked Guest activity is kept as separate identities because names and digests do not prove that two Guest records are the same person.</p>
+<div class="linked-metrics"><div><small>Linked Discord accounts</small><strong id="linked-account-count">—</strong></div><div><small>OAuth links</small><strong id="linked-link-count">—</strong></div><div><small>Multiple links</small><strong id="linked-multi-count">—</strong></div><div><small>Unlinked guests</small><strong id="linked-guest-count">—</strong></div><div><small>Driver names unresolved</small><strong id="linked-unresolved-count">—</strong></div></div>
+<div class="linked-toolbar"><input aria-label="Search linked accounts and Guest activity" id="linked-search" placeholder="Search Discord name, ID, role, driver name or digest" type="search"/><select aria-label="Filter linked accounts" id="linked-filter"><option value="linked">Linked Discord accounts</option><option value="multiple">Multiple links</option><option value="single">Single link</option><option value="unlinked">Unlinked guests</option><option value="all">All app activity</option></select><button class="action" id="linked-reload" type="button">Refresh</button></div>
+<p class="linked-status" id="linked-status" role="status">Sign in as a Discord administrator to load OAuth links.</p>
+<div class="linked-table-wrap"><table class="linked-table"><thead><tr><th>Discord Name</th><th>Discord ID</th><th>Discord Roles</th><th>Identities</th><th>Total Runs</th><th>Latest linked</th><th>Last app opened</th><th>Details</th></tr></thead><tbody id="linked-rows"></tbody></table></div>
+<p class="linked-help">Total Runs counts all entries in the existing per-identity run indexes, including runs recorded before Discord linking when the verified identity graph associates them with the current account. Last app opened comes only from the app-start event; OAuth linking time, completed runs and online presence are not substituted. Guest names are client-reported and digest-validated, but remain unlinked identities. Deleting a link removes only that OAuth mapping, not activity, historical runs or hybrid identity records. Re-linking can recreate it.</p>
+</div>
+</div><div class="admin-pane" hidden="" id="service-config-view">
+<div class="service-categories" id="service-categories"></div>
+<div class="service-config-grid" id="service-config-grid">Loading configuration…</div>
+<div class="service-foot" id="service-config-foot"></div>
+</div></div></div></div>
+</section>
+<section aria-labelledby="tab-live" class="dashboard-view" id="view-live" role="tabpanel" tabindex="0">
+<header class="view-header view-header-live">
+<div class="view-heading-copy">
+<p class="view-eyebrow">Live telemetry</p>
+<h2 class="view-title">🏁 Live Run Database</h2>
+<p class="view-subtitle">Real-time racing activity from the latest 200 recorded runs, refreshed every five
             seconds.</p>
-        </div>
-        <span class="view-chip">Latest 200</span>
-      </header>
-      <section aria-label="Loaded run statistics" class="meta">
-        <div class="card">
-          <div class="k">Runs loaded</div>
-          <div class="v" id="stat-runs">—</div>
-          <div class="sub">Current API window</div>
-        </div>
-        <div class="card">
-          <div class="k">Drivers loaded</div>
-          <div class="v" id="stat-drivers">—</div>
-          <div class="sub">Distinct display names</div>
-        </div>
-        <div class="card">
-          <div class="k">Valid loaded</div>
-          <div class="v" id="stat-valid">—</div>
-          <div class="sub" id="stat-valid-sub">Current API window</div>
-        </div>
-        <div class="card">
-          <div class="k">Latest run</div>
-          <div class="v" id="stat-latest">—</div>
-          <div class="sub" id="stat-latest-sub">No data yet</div>
-        </div>
-      </section>
-      <section aria-label="Live run highlights" class="live-visual-grid">
-        <article class="live-visual live-visual-activity">
-          <div class="live-visual-head"><span class="live-visual-title">Recent Activity</span><span
-              class="live-visual-kicker" id="live-activity-window">Waiting</span></div>
-          <div class="live-visual-value" id="live-activity-total">—</div>
-          <div class="live-visual-copy">Loaded runs across the current activity window</div>
-          <div id="live-sparkline">
-            <div class="live-sparkline-empty">Waiting for run activity…</div>
-          </div>
-        </article>
-        <article class="live-visual live-visual-validity">
-          <div class="live-visual-head"><span class="live-visual-title">Validity</span><span
-              class="live-visual-kicker">Current window</span></div>
-          <div class="validity-layout">
-            <div aria-label="No validity data" class="validity-ring-compact" id="live-validity-ring" role="img"><span
-                class="validity-ring-value" id="live-validity-pct">—</span></div>
-            <div class="validity-metrics"><strong id="live-validity-count">— valid</strong><span
-                id="live-validity-copy">Waiting for run data</span></div>
-          </div>
-        </article>
-        <article class="live-visual live-visual-latest">
-          <div class="live-visual-head"><span class="live-visual-title">Latest Run</span><span
-              class="live-visual-kicker" id="live-latest-age">Waiting</span></div>
-          <div class="latest-run-layout">
-            <div>
-              <div class="latest-run-driver" id="live-latest-driver">No run loaded yet</div>
-              <div class="latest-run-time" id="live-latest-time">—</div>
-              <div class="latest-run-meta" id="live-latest-meta">Run type and driver details will appear here.</div>
-            </div>
-            <div aria-hidden="true" class="latest-run-flag">🏁</div>
-          </div>
-        </article>
-      </section>
-      <section aria-label="MyDragyPro live run database" class="panel">
-        <div class="panel-head">
-          <div class="title">🏁 Run Database</div>
-          <div class="controls">
-            <button class="action export-button" id="export-csv" type="button">Export CSV</button>
-            <button class="action primary" id="refresh" type="button">Refresh now</button>
-            <button aria-pressed="false" class="action" id="pause" type="button">Pause live</button>
-          </div>
-        </div>
-        <div class="filter-bar">
-          <div class="field search"><label for="search">Search driver, car, track, server, or route</label><input
-              autocomplete="off" id="search" placeholder="Search driver, car, track, server, or route…" type="search" />
-          </div>
-          <div class="field"><label for="track-filter">Track</label><select id="track-filter">
-              <option value="">All tracks</option>
-            </select></div>
-          <div class="field"><label for="car-filter">Car</label><select id="car-filter">
-              <option value="">All cars</option>
-            </select></div>
-          <div class="field validity"><label for="valid-filter">Validity</label><select id="valid-filter">
-              <option value="all">Valid and invalid</option>
-              <option value="valid">Valid only</option>
-              <option value="invalid">Invalid only</option>
-            </select></div>
-          <button class="clear-button" id="clear-filters" type="button">Clear</button>
-        </div>
-        <div aria-label="Run type" class="type-tabs" id="type-tabs" role="group">
-          <button aria-pressed="true" class="type-button active" data-type="all" type="button">All runs</button>
-          <button aria-pressed="false" class="type-button" data-type="60-130" type="button">60–130</button>
-          <button aria-pressed="false" class="type-button" data-type="100-150" type="button">100–150</button>
-          <button aria-pressed="false" class="type-button" data-type="100-200" type="button">100–200</button>
-          <button aria-pressed="false" class="type-button" data-type="200-250" type="button">200–250</button>
-          <button aria-pressed="false" class="type-button" data-type="1320" type="button">1/4 mile</button>
-          <button aria-pressed="false" class="type-button" data-type="2640" type="button">1/2 mile</button>
-          <button aria-pressed="false" class="type-button" data-type="teleport" type="button">Teleport</button>
-        </div>
-        <div class="message info" hidden="" id="message"></div>
-        <div class="table-wrap">
-          <table id="runs-table">
-            <colgroup>
-              <col class="expand" />
-              <col class="driver" />
-              <col class="kind" />
-              <col class="car" />
-              <col class="track" />
-              <col class="time" />
-              <col class="slope" />
-              <col class="status" />
-              <col class="date" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th><span class="sr-status">Details</span></th>
-                <th>Driver</th>
-                <th>Run</th>
-                <th class="hide-small">Car</th>
-                <th class="hide-medium">Track</th>
-                <th class="num">ET</th>
-                <th class="num hide-medium">Slope</th>
-                <th>Status</th>
-                <th class="hide-phone">Date</th>
-              </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-          </table>
-          <div class="empty" hidden="" id="empty">
-            <div><strong>No runs match the current view.</strong>New runs will appear here automatically.</div>
-          </div>
-        </div>
-        <footer class="footer"><span id="result-count">0 results</span><span id="poll-status">5-second live
+</div>
+<span class="view-chip">Latest 200</span>
+</header>
+<section aria-label="Loaded run statistics" class="meta">
+<div class="card">
+<div class="k">Runs loaded</div>
+<div class="v" id="stat-runs">—</div>
+<div class="sub">Current API window</div>
+</div>
+<div class="card">
+<div class="k">Drivers loaded</div>
+<div class="v" id="stat-drivers">—</div>
+<div class="sub">Distinct display names</div>
+</div>
+<div class="card">
+<div class="k">Valid loaded</div>
+<div class="v" id="stat-valid">—</div>
+<div class="sub" id="stat-valid-sub">Current API window</div>
+</div>
+<div class="card">
+<div class="k">Latest run</div>
+<div class="v" id="stat-latest">—</div>
+<div class="sub" id="stat-latest-sub">No data yet</div>
+</div>
+</section>
+<section aria-label="Live run highlights" class="live-visual-grid">
+<article class="live-visual live-visual-activity">
+<div class="live-visual-head"><span class="live-visual-title">Recent Activity</span><span class="live-visual-kicker" id="live-activity-window">Waiting</span></div>
+<div class="live-visual-value" id="live-activity-total">—</div>
+<div class="live-visual-copy">Loaded runs across the current activity window</div>
+<div id="live-sparkline">
+<div class="live-sparkline-empty">Waiting for run activity…</div>
+</div>
+</article>
+<article class="live-visual live-visual-validity">
+<div class="live-visual-head"><span class="live-visual-title">Validity</span><span class="live-visual-kicker">Current window</span></div>
+<div class="validity-layout">
+<div aria-label="No validity data" class="validity-ring-compact" id="live-validity-ring" role="img"><span class="validity-ring-value" id="live-validity-pct">—</span></div>
+<div class="validity-metrics"><strong id="live-validity-count">— valid</strong><span id="live-validity-copy">Waiting for run data</span></div>
+</div>
+</article>
+<article class="live-visual live-visual-latest">
+<div class="live-visual-head"><span class="live-visual-title">Latest Run</span><span class="live-visual-kicker" id="live-latest-age">Waiting</span></div>
+<div class="latest-run-layout">
+<div>
+<div class="latest-run-driver" id="live-latest-driver">No run loaded yet</div>
+<div class="latest-run-time" id="live-latest-time">—</div>
+<div class="latest-run-meta" id="live-latest-meta">Run type and driver details will appear here.</div>
+</div>
+<div aria-hidden="true" class="latest-run-flag">🏁</div>
+</div>
+</article>
+</section>
+<section aria-label="MyDragyPro live run database" class="panel">
+<div class="panel-head">
+<div class="title">🏁 Run Database</div>
+<div class="controls">
+<button class="action export-button" id="export-csv" type="button">Export CSV</button>
+<button class="action primary" id="refresh" type="button">Refresh now</button>
+<button aria-pressed="false" class="action" id="pause" type="button">Pause live</button>
+</div>
+</div>
+<div class="filter-bar">
+<div class="field search"><label for="search">Search driver, car, track, server, or route</label><input autocomplete="off" id="search" placeholder="Search driver, car, track, server, or route…" type="search">
+</input></div>
+<div class="field"><label for="track-filter">Track</label><select id="track-filter">
+<option value="">All tracks</option>
+</select></div>
+<div class="field"><label for="car-filter">Car</label><select id="car-filter">
+<option value="">All cars</option>
+</select></div>
+<div class="field validity"><label for="valid-filter">Validity</label><select id="valid-filter">
+<option value="all">Valid and invalid</option>
+<option value="valid">Valid only</option>
+<option value="invalid">Invalid only</option>
+</select></div>
+<button class="clear-button" id="clear-filters" type="button">Clear</button>
+</div>
+<div aria-label="Run type" class="type-tabs" id="type-tabs" role="group">
+<button aria-pressed="true" class="type-button active" data-type="all" type="button">All runs</button>
+<button aria-pressed="false" class="type-button" data-type="60-130" type="button">60–130</button>
+<button aria-pressed="false" class="type-button" data-type="100-150" type="button">100–150</button>
+<button aria-pressed="false" class="type-button" data-type="100-200" type="button">100–200</button>
+<button aria-pressed="false" class="type-button" data-type="200-250" type="button">200–250</button>
+<button aria-pressed="false" class="type-button" data-type="1320" type="button">1/4 mile</button>
+<button aria-pressed="false" class="type-button" data-type="2640" type="button">1/2 mile</button>
+<button aria-pressed="false" class="type-button" data-type="teleport" type="button">Teleport</button>
+</div>
+<div class="message info" hidden="" id="message"></div>
+<div class="table-wrap">
+<table id="runs-table">
+<colgroup>
+<col class="expand"/>
+<col class="driver"/>
+<col class="kind"/>
+<col class="car"/>
+<col class="track"/>
+<col class="time"/>
+<col class="slope"/>
+<col class="status"/>
+<col class="date"/>
+</colgroup>
+<thead>
+<tr>
+<th><span class="sr-status">Details</span></th>
+<th>Driver</th>
+<th>Run</th>
+<th class="hide-small">Car</th>
+<th class="hide-medium">Track</th>
+<th class="num">ET</th>
+<th class="num hide-medium">Slope</th>
+<th>Status</th>
+<th class="hide-phone">Date</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+<div class="empty" hidden="" id="empty">
+<div><strong>No runs match the current view.</strong>New runs will appear here automatically.</div>
+</div>
+</div>
+<footer class="footer"><span id="result-count">0 results</span><span id="poll-status">5-second live
             refresh</span>
-        </footer>
-      </section>
-    </section>
-    <section aria-labelledby="tab-analytics" class="dashboard-view" hidden="" id="view-analytics" role="tabpanel"
-      tabindex="0">
-      <header class="view-header view-header-analytics">
-        <div class="view-heading-copy">
-          <p class="view-eyebrow">Performance intelligence</p>
-          <h2 class="view-title">📊 Live Run Analytics</h2>
-          <p class="view-subtitle">Explore racing trends across the latest 100 recorded runs. Analytics continue
+</footer>
+</section>
+</section>
+<section aria-labelledby="tab-analytics" class="dashboard-view" hidden="" id="view-analytics" role="tabpanel" tabindex="0">
+<header class="view-header view-header-analytics">
+<div class="view-heading-copy">
+<p class="view-eyebrow">Performance intelligence</p>
+<h2 class="view-title">📊 Live Run Analytics</h2>
+<p class="view-subtitle">Explore racing trends across the latest 100 recorded runs. Analytics continue
             refreshing with the live feed.</p>
-        </div>
-        <span class="view-chip" id="analytics-run-count">Waiting for run data…</span>
-      </header>
-      <section aria-label="Live Run Analytics" class="analytics">
-
-        <div class="analytics-body" id="analytics-body">
-          <div class="analytics-grid">
-            <section aria-labelledby="run-types-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="run-types-title">Run Type Distribution</h3><span class="analytics-kicker">All loaded runs</span>
-              </div>
-              <div class="analytics-stage" id="run-types-chart"></div>
-            </section>
-            <section aria-labelledby="run-activity-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="run-activity-title">Run Activity Over Time</h3><span class="analytics-kicker"
-                  id="activity-granularity">By time</span>
-              </div>
-              <div class="analytics-stage" id="run-activity-chart"></div>
-            </section>
-            <section aria-labelledby="run-validity-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="run-validity-title">Valid vs. Invalid Runs</h3><span class="analytics-kicker">Current API
+</div>
+<span class="view-chip" id="analytics-run-count">Waiting for run data…</span>
+</header>
+<section aria-label="Live Run Analytics" class="analytics">
+<div class="analytics-body" id="analytics-body">
+<div class="analytics-grid">
+<section aria-labelledby="run-types-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="run-types-title">Run Type Distribution</h3><span class="analytics-kicker">All loaded runs</span>
+</div>
+<div class="analytics-stage" id="run-types-chart"></div>
+</section>
+<section aria-labelledby="run-activity-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="run-activity-title">Run Activity Over Time</h3><span class="analytics-kicker" id="activity-granularity">By time</span>
+</div>
+<div class="analytics-stage" id="run-activity-chart"></div>
+</section>
+<section aria-labelledby="run-validity-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="run-validity-title">Valid vs. Invalid Runs</h3><span class="analytics-kicker">Current API
                   window</span>
-              </div>
-              <div class="analytics-stage" id="run-validity-chart"></div>
-            </section>
-            <section aria-labelledby="popular-cars-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="popular-cars-title">Top Five Most Popular Cars</h3><span class="analytics-kicker">Recorded
+</div>
+<div class="analytics-stage" id="run-validity-chart"></div>
+</section>
+<section aria-labelledby="popular-cars-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="popular-cars-title">Top Five Most Popular Cars</h3><span class="analytics-kicker">Recorded
                   runs</span>
-              </div>
-              <div class="analytics-stage" id="popular-cars-chart"></div>
-            </section>
-            <section aria-labelledby="popular-tracks-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="popular-tracks-title">Top Five Tracks</h3><span class="analytics-kicker">Recorded runs</span>
-              </div>
-              <div class="analytics-stage" id="popular-tracks-chart"></div>
-            </section>
-            <section aria-labelledby="membership-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="membership-title">Pro vs. Public Activity</h3><span class="analytics-kicker">All loaded
+</div>
+<div class="analytics-stage" id="popular-cars-chart"></div>
+</section>
+<section aria-labelledby="popular-tracks-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="popular-tracks-title">Top Five Tracks</h3><span class="analytics-kicker">Recorded runs</span>
+</div>
+<div class="analytics-stage" id="popular-tracks-chart"></div>
+</section>
+<section aria-labelledby="membership-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="membership-title">Pro vs. Public Activity</h3><span class="analytics-kicker">All loaded
                   runs</span>
-              </div>
-              <div class="analytics-stage" id="membership-chart"></div>
-            </section>
-            <section aria-labelledby="active-hours-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="active-hours-title">Most Active Hours</h3><span class="analytics-kicker">Browser local
+</div>
+<div class="analytics-stage" id="membership-chart"></div>
+</section>
+<section aria-labelledby="active-hours-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="active-hours-title">Most Active Hours</h3><span class="analytics-kicker">Browser local
                   time</span>
-              </div>
-              <div class="analytics-stage" id="active-hours-chart"></div>
-            </section>
-            <section aria-labelledby="active-drivers-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="active-drivers-title">Most Active Drivers</h3><span class="analytics-kicker">Top five by
+</div>
+<div class="analytics-stage" id="active-hours-chart"></div>
+</section>
+<section aria-labelledby="active-drivers-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="active-drivers-title">Most Active Drivers</h3><span class="analytics-kicker">Top five by
                   runs</span>
-              </div>
-              <div class="analytics-stage" id="active-drivers-chart"></div>
-            </section>
-            <section aria-labelledby="popular-servers-title" class="analytics-card">
-              <div class="analytics-card-head">
-                <h3 id="popular-servers-title">Top Five Servers</h3><span class="analytics-kicker">Named servers</span>
-              </div>
-              <div class="analytics-stage" id="popular-servers-chart"></div>
-            </section>
-          </div>
-          <footer class="analytics-foot"><span>Calculated from all recently loaded runs; Run Database filters do not
+</div>
+<div class="analytics-stage" id="active-drivers-chart"></div>
+</section>
+<section aria-labelledby="popular-servers-title" class="analytics-card">
+<div class="analytics-card-head">
+<h3 id="popular-servers-title">Top Five Servers</h3><span class="analytics-kicker">Named servers</span>
+</div>
+<div class="analytics-stage" id="popular-servers-chart"></div>
+</section>
+</div>
+<footer class="analytics-foot"><span>Calculated from all recently loaded runs; Run Database filters do not
               change these charts.</span><span id="analytics-updated">Waiting for first update…</span></footer>
-        </div>
-        <div class="analytics-tooltip" hidden="" id="analytics-tooltip" role="tooltip"></div>
-      </section>
-    </section>
-    <section aria-labelledby="tab-bests" class="dashboard-view" hidden="" id="view-bests" role="tabpanel" tabindex="0">
-      <header class="view-header view-header-bests">
-        <div class="view-heading-copy">
-          <p class="view-eyebrow">All-history records</p>
-          <h2 class="view-title">🏆 Records</h2>
-          <p class="view-subtitle">Compare ranked performances, Driver PBs, and Global PBs across all eligible recorded history.</p>
-        </div>
-        <span class="view-chip">Eligible runs only</span>
-      </header>
-      <div aria-label="Records views" class="records-tabs" id="records-tabs" role="tablist">
-        <button aria-controls="records-leaderboard" aria-selected="true" class="records-tab active" data-records-tab="leaderboard" id="records-tab-leaderboard" role="tab" type="button">🥇 Leaderboards</button>
-        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="driver" id="records-tab-driver" role="tab" tabindex="-1" type="button">🏆 Driver PBs</button>
-        <button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="global" id="records-tab-global" role="tab" tabindex="-1" type="button">🌍 Global PBs</button>
-      </div>
-
-      <section aria-labelledby="records-tab-leaderboard" class="panel pb-panel records-panel" id="records-leaderboard" role="tabpanel">
-        <div class="records-panel-heading">
-          <div><strong>Track Leaderboards</strong><span>One best eligible run per driver, calculated after filters are applied. Only valid, integrity-verified online runs qualify. Offline runs remain available in History.</span></div>
-          <span class="pb-eligible">All eligible history</span>
-        </div>
-        <div class="leaderboard-filter-grid" id="leaderboard-filter-grid">
-          <div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off" id="leaderboard-track" placeholder="All tracks" type="search" /></div>
-          <div class="field"><label for="leaderboard-type">Run type</label><select id="leaderboard-type">
-              <option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
-            </select></div>
-          <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off" id="leaderboard-car" placeholder="All cars" type="search" /></div>
-          <div class="field leaderboard-route-field"><label for="leaderboard-route">Teleport route</label>
-            <div class="route-combobox" id="leaderboard-route-combobox">
-              <input aria-autocomplete="list" aria-controls="leaderboard-route-options" aria-expanded="false" autocomplete="off" disabled id="leaderboard-route" placeholder="Select Teleport to choose a route" role="combobox" spellcheck="false" type="search" />
-              <button aria-label="Show Teleport routes" class="route-combobox-toggle" disabled id="leaderboard-route-toggle" type="button">▾</button>
-              <div class="route-combobox-menu" hidden id="leaderboard-route-options" role="listbox"></div>
-            </div>
-            <input id="leaderboard-route-key" type="hidden" value="" />
-            <div aria-live="polite" class="route-combobox-status" id="leaderboard-route-status">Select Teleport to load routes.</div>
-          </div>
-          <div class="field"><label for="leaderboard-sort">Sort</label><select id="leaderboard-sort">
-              <option value="fastest">Fastest first</option><option value="latest">Latest run</option><option value="slowest">Slowest first</option><option value="driver">Driver name</option>
-            </select></div>
-          <div class="field"><label for="leaderboard-limit">Results</label><select id="leaderboard-limit">
-              <option value="10">Top 10</option><option value="25">Top 25</option><option value="50">Top 50</option>
-            </select></div>
-          <div class="pb-filter-actions records-filter-actions"><button class="action" id="leaderboard-clear" type="button">Clear</button><button class="action primary" id="leaderboard-search" type="button">Show records</button></div>
-        </div>
-        <div class="records-route-help" hidden id="leaderboard-route-help">Choose a recorded route from the searchable list. Routes come from all recorded history, are filtered by Track, show eligible counts, and preserve exact track plus start → end identity. Routes with zero eligible runs are shown but cannot be selected.</div>
-        <div class="message info" hidden="" id="leaderboard-message"></div>
-        <div class="table-wrap pb-table-wrap">
-          <table hidden="" id="leaderboard-table">
-            <thead><tr><th aria-label="Expand run details"></th><th>Rank</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
-            <tbody id="leaderboard-rows"></tbody>
-          </table>
-          <div class="empty" id="leaderboard-empty"><div><strong id="leaderboard-empty-title">Build a leaderboard.</strong><span id="leaderboard-empty-copy">Choose a run type, optionally filter by track or car, then show records.</span></div></div>
-        </div>
-        <footer class="footer"><span id="leaderboard-result-count">No leaderboard started</span><span id="leaderboard-scan-status">One best eligible run per driver · all history</span></footer>
-      </section>
-
-      <section aria-labelledby="records-tab-driver" class="panel pb-panel records-panel" hidden id="records-pbs" role="tabpanel">
-        <div class="records-panel-heading">
-          <div><strong id="pb-panel-title">Driver Personal Bests</strong><span id="pb-panel-copy">Find a driver's fastest eligible performance in each matching category.</span></div>
-          <span class="pb-eligible">All eligible history</span>
-        </div>
-        <div id="pb-body">
-          <input id="pb-scope" type="hidden" value="driver" />
-          <div class="pb-filter-grid" id="pb-filter-grid">
-            <div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver" placeholder="Required for Driver PBs" type="search" /></div>
-            <div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car" placeholder="All cars" type="search" /></div>
-            <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track" placeholder="All tracks" type="search" /></div>
-            <div class="field"><label for="pb-type">Run type</label><select id="pb-type">
-                <option value="all">All run types</option><option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
-              </select></div>
-            <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off" id="pb-route" placeholder="All Teleport routes" type="search" /></div>
-            <div class="pb-filter-actions"><button class="action" id="pb-clear" type="button">Clear</button><button class="action primary" id="pb-search" type="button">Calculate PBs</button></div>
-          </div>
-          <div class="message info" hidden="" id="pb-message"></div>
-          <div class="table-wrap pb-table-wrap">
-            <table hidden="" id="pb-table">
-              <thead><tr><th aria-label="Expand run details"></th><th>PB category</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
-              <tbody id="pb-rows"></tbody>
-            </table>
-            <div class="empty" id="pb-empty"><div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a driver, then calculate against all eligible history.</span></div></div>
-          </div>
-          <footer class="footer"><span id="pb-result-count">No Personal Best search started</span><span id="pb-scan-status">Uses the complete eligible leaderboard indexes</span></footer>
-        </div>
-      </section>
-    </section>
-    <section aria-labelledby="tab-history" class="dashboard-view" hidden="" id="view-history" role="tabpanel"
-      tabindex="0">
-      <header class="view-header view-header-history">
-        <div class="view-heading-copy">
-          <p class="view-eyebrow">Recorded run archive</p>
-          <h2 class="view-title">🔎 Historical Run Explorer</h2>
-          <p class="view-subtitle">Search and explore every permanently recorded MyDragyPro run using safe, paginated
+</div>
+<div class="analytics-tooltip" hidden="" id="analytics-tooltip" role="tooltip"></div>
+</section>
+</section>
+<section aria-labelledby="tab-bests" class="dashboard-view" hidden="" id="view-bests" role="tabpanel" tabindex="0">
+<header class="view-header view-header-bests">
+<div class="view-heading-copy">
+<p class="view-eyebrow">All-history records</p>
+<h2 class="view-title">🏆 Records</h2>
+<p class="view-subtitle">Compare ranked performances, Driver PBs, and Global PBs across all eligible recorded history.</p>
+</div>
+<span class="view-chip">Eligible runs only</span>
+</header>
+<div aria-label="Records views" class="records-tabs" id="records-tabs" role="tablist">
+<button aria-controls="records-leaderboard" aria-selected="true" class="records-tab active" data-records-tab="leaderboard" id="records-tab-leaderboard" role="tab" type="button">🥇 Leaderboards</button>
+<button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="driver" id="records-tab-driver" role="tab" tabindex="-1" type="button">🏆 Driver PBs</button>
+<button aria-controls="records-pbs" aria-selected="false" class="records-tab" data-records-tab="global" id="records-tab-global" role="tab" tabindex="-1" type="button">🌍 Global PBs</button>
+</div>
+<section aria-labelledby="records-tab-leaderboard" class="panel pb-panel records-panel" id="records-leaderboard" role="tabpanel">
+<div class="records-panel-heading">
+<div><strong>Track Leaderboards</strong><span>One best eligible run per driver, calculated after filters are applied. Only valid, integrity-verified online runs qualify. Offline runs remain available in History.</span></div>
+<span class="pb-eligible">All eligible history</span>
+</div>
+<div class="leaderboard-filter-grid" id="leaderboard-filter-grid">
+<div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off" id="leaderboard-track" placeholder="All tracks" type="search"/></div>
+<div class="field"><label for="leaderboard-type">Run type</label><select id="leaderboard-type">
+<option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
+</select></div>
+<div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off" id="leaderboard-car" placeholder="All cars" type="search"/></div>
+<div class="field leaderboard-route-field"><label for="leaderboard-route">Teleport route</label>
+<div class="route-combobox" id="leaderboard-route-combobox">
+<input aria-autocomplete="list" aria-controls="leaderboard-route-options" aria-expanded="false" autocomplete="off" disabled="" id="leaderboard-route" placeholder="Select Teleport to choose a route" role="combobox" spellcheck="false" type="search"/>
+<button aria-label="Show Teleport routes" class="route-combobox-toggle" disabled="" id="leaderboard-route-toggle" type="button">▾</button>
+<div class="route-combobox-menu" hidden="" id="leaderboard-route-options" role="listbox"></div>
+</div>
+<input id="leaderboard-route-key" type="hidden" value=""/>
+<div aria-live="polite" class="route-combobox-status" id="leaderboard-route-status">Select Teleport to load routes.</div>
+</div>
+<div class="field"><label for="leaderboard-sort">Sort</label><select id="leaderboard-sort">
+<option value="fastest">Fastest first</option><option value="latest">Latest run</option><option value="slowest">Slowest first</option><option value="driver">Driver name</option>
+</select></div>
+<div class="field"><label for="leaderboard-limit">Results</label><select id="leaderboard-limit">
+<option value="10">Top 10</option><option value="25">Top 25</option><option value="50">Top 50</option>
+</select></div>
+<div class="pb-filter-actions records-filter-actions"><button class="action" id="leaderboard-clear" type="button">Clear</button><button class="action primary" id="leaderboard-search" type="button">Show records</button></div>
+</div>
+<div class="records-route-help" hidden="" id="leaderboard-route-help">Choose a recorded route from the searchable list. Routes come from all recorded history, are filtered by Track, show eligible counts, and preserve exact track plus start → end identity. Routes with zero eligible runs are shown but cannot be selected.</div>
+<div class="message info" hidden="" id="leaderboard-message"></div>
+<div class="table-wrap pb-table-wrap">
+<table hidden="" id="leaderboard-table">
+<thead><tr><th aria-label="Expand run details"></th><th>Rank</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
+<tbody id="leaderboard-rows"></tbody>
+</table>
+<div class="empty" id="leaderboard-empty"><div><strong id="leaderboard-empty-title">Build a leaderboard.</strong><span id="leaderboard-empty-copy">Choose a run type, optionally filter by track or car, then show records.</span></div></div>
+</div>
+<footer class="footer"><span id="leaderboard-result-count">No leaderboard started</span><span id="leaderboard-scan-status">One best eligible run per driver · all history</span></footer>
+</section>
+<section aria-labelledby="records-tab-driver" class="panel pb-panel records-panel" hidden="" id="records-pbs" role="tabpanel">
+<div class="records-panel-heading">
+<div><strong id="pb-panel-title">Driver Personal Bests</strong><span id="pb-panel-copy">Find a driver's fastest eligible performance in each matching category.</span></div>
+<span class="pb-eligible">All eligible history</span>
+</div>
+<div id="pb-body">
+<input id="pb-scope" type="hidden" value="driver"/>
+<div class="pb-filter-grid" id="pb-filter-grid">
+<div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver" placeholder="Required for Driver PBs" type="search"/></div>
+<div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car" placeholder="All cars" type="search"/></div>
+<div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track" placeholder="All tracks" type="search"/></div>
+<div class="field"><label for="pb-type">Run type</label><select id="pb-type">
+<option value="all">All run types</option><option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
+</select></div>
+<div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off" id="pb-route" placeholder="All Teleport routes" type="search"/></div>
+<div class="pb-filter-actions"><button class="action" id="pb-clear" type="button">Clear</button><button class="action primary" id="pb-search" type="button">Calculate PBs</button></div>
+</div>
+<div class="message info" hidden="" id="pb-message"></div>
+<div class="table-wrap pb-table-wrap">
+<table hidden="" id="pb-table">
+<thead><tr><th aria-label="Expand run details"></th><th>PB category</th><th>Driver</th><th class="hide-small">Car</th><th class="hide-medium">Track</th><th class="num">Best time</th><th>Eligibility</th><th class="hide-phone">Date</th></tr></thead>
+<tbody id="pb-rows"></tbody>
+</table>
+<div class="empty" id="pb-empty"><div><strong id="pb-empty-title">Choose Personal Best filters.</strong><span id="pb-empty-copy">Enter a driver, then calculate against all eligible history.</span></div></div>
+</div>
+<footer class="footer"><span id="pb-result-count">No Personal Best search started</span><span id="pb-scan-status">Uses the complete eligible leaderboard indexes</span></footer>
+</div>
+</section>
+</section>
+<section aria-labelledby="tab-history" class="dashboard-view" hidden="" id="view-history" role="tabpanel" tabindex="0">
+<header class="view-header view-header-history">
+<div class="view-heading-copy">
+<p class="view-eyebrow">Recorded run archive</p>
+<h2 class="view-title">🔎 Historical Run Explorer</h2>
+<p class="view-subtitle">Search and explore every permanently recorded MyDragyPro run using safe, paginated
             filters.</p>
-        </div>
-        <div><span class="view-chip">All recorded history</span> <span class="view-chip history-admin-chip" hidden
-            id="history-admin-chip">Admin deletion enabled</span></div>
-      </header>
-      <section aria-label="Historical Run Explorer" class="panel history-panel">
-
-        <div id="history-body">
-          <div class="history-filter-grid" id="history-filter-grid">
-            <div class="field"><label for="history-driver">Driver contains</label><input autocomplete="off"
-                id="history-driver" placeholder="Driver name…" type="search" /></div>
-            <div class="field"><label for="history-car">Car contains</label><input autocomplete="off" id="history-car"
-                placeholder="Car name…" type="search" /></div>
-            <div class="field"><label for="history-track">Track contains</label><input autocomplete="off"
-                id="history-track" placeholder="Track or configuration…" type="search" /></div>
-            <div class="field"><label for="history-type">Run type</label><select id="history-type">
-                <option value="all">All run types</option>
-                <option value="60-130">60–130</option>
-                <option value="100-150">100–150</option>
-                <option value="100-200">100–200</option>
-                <option value="200-250">200–250</option>
-                <option value="1320">1/4 mile</option>
-                <option value="2640">1/2 mile</option>
-                <option value="teleport">Teleport</option>
-              </select></div>
-            <div class="field"><label for="history-validity">Validity</label><select id="history-validity">
-                <option value="all">Valid and invalid</option>
-                <option value="valid">Valid only</option>
-                <option value="invalid">Invalid only</option>
-              </select></div>
-            <div class="field"><label for="history-from">From date (UTC)</label><input id="history-from" type="date" />
-            </div>
-            <div class="field"><label for="history-to">To date (UTC)</label><input id="history-to" type="date" /></div>
-            <div class="history-filter-actions">
-              <button class="action" id="history-clear" type="button">Clear</button>
-              <button class="action primary" id="history-search" type="button">Search history</button>
-            </div>
-          </div>
-          <div class="message info" hidden="" id="history-message"></div>
-          <div class="history-bulk-toolbar" hidden id="history-bulk-toolbar">
-            <div class="history-bulk-selection">
-              <label class="history-select-all-label" for="history-select-all">
-                <input id="history-select-all" type="checkbox" />
-                <span>Select all currently loaded results</span>
-              </label>
-              <span aria-live="polite" class="history-selection-count" id="history-selection-count">0 selected</span>
-            </div>
-            <div class="history-bulk-actions">
-              <button class="history-bulk-action" disabled id="history-clear-selection" type="button">Deselect all</button>
-              <button class="history-bulk-action danger" disabled id="history-delete-selected" type="button">Delete selected</button>
-            </div>
-          </div>
-          <div class="table-wrap history-table-wrap">
-            <table hidden="" id="history-table">
-              <colgroup>
-                <col class="expand" />
-                <col class="driver" />
-                <col class="kind" />
-                <col class="car" />
-                <col class="track" />
-                <col class="time" />
-                <col class="slope" />
-                <col class="status" />
-                <col class="date" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th><span class="sr-status">Details</span></th>
-                  <th>Driver</th>
-                  <th>Run</th>
-                  <th class="hide-small">Car</th>
-                  <th class="hide-medium">Track</th>
-                  <th class="num">ET</th>
-                  <th class="num hide-medium">Slope</th>
-                  <th>Status</th>
-                  <th class="hide-phone">Date</th>
-                </tr>
-              </thead>
-              <tbody id="history-rows"></tbody>
-            </table>
-            <div class="empty" id="history-empty">
-              <div><strong id="history-empty-title">Search recorded history.</strong><span
-                  id="history-empty-copy">Choose
+</div>
+<div><span class="view-chip">All recorded history</span> <span class="view-chip history-admin-chip" hidden="" id="history-admin-chip">Admin deletion enabled</span></div>
+</header>
+<section aria-label="Historical Run Explorer" class="panel history-panel">
+<div id="history-body">
+<div class="history-filter-grid" id="history-filter-grid">
+<div class="field"><label for="history-driver">Driver contains</label><input autocomplete="off" id="history-driver" placeholder="Driver name…" type="search"/></div>
+<div class="field"><label for="history-car">Car contains</label><input autocomplete="off" id="history-car" placeholder="Car name…" type="search"/></div>
+<div class="field"><label for="history-track">Track contains</label><input autocomplete="off" id="history-track" placeholder="Track or configuration…" type="search"/></div>
+<div class="field"><label for="history-type">Run type</label><select id="history-type">
+<option value="all">All run types</option>
+<option value="60-130">60–130</option>
+<option value="100-150">100–150</option>
+<option value="100-200">100–200</option>
+<option value="200-250">200–250</option>
+<option value="1320">1/4 mile</option>
+<option value="2640">1/2 mile</option>
+<option value="teleport">Teleport</option>
+</select></div>
+<div class="field"><label for="history-validity">Validity</label><select id="history-validity">
+<option value="all">Valid and invalid</option>
+<option value="valid">Valid only</option>
+<option value="invalid">Invalid only</option>
+</select></div>
+<div class="field"><label for="history-from">From date (UTC)</label><input id="history-from" type="date"/>
+</div>
+<div class="field"><label for="history-to">To date (UTC)</label><input id="history-to" type="date"/></div>
+<div class="history-filter-actions">
+<button class="action" id="history-clear" type="button">Clear</button>
+<button class="action primary" id="history-search" type="button">Search history</button>
+</div>
+</div>
+<div class="message info" hidden="" id="history-message"></div>
+<div class="history-bulk-toolbar" hidden="" id="history-bulk-toolbar">
+<div class="history-bulk-selection">
+<label class="history-select-all-label" for="history-select-all">
+<input id="history-select-all" type="checkbox"/>
+<span>Select all currently loaded results</span>
+</label>
+<span aria-live="polite" class="history-selection-count" id="history-selection-count">0 selected</span>
+</div>
+<div class="history-bulk-actions">
+<button class="history-bulk-action" disabled="" id="history-clear-selection" type="button">Deselect all</button>
+<button class="history-bulk-action danger" disabled="" id="history-delete-selected" type="button">Delete selected</button>
+</div>
+</div>
+<div class="table-wrap history-table-wrap">
+<table hidden="" id="history-table">
+<colgroup>
+<col class="expand"/>
+<col class="driver"/>
+<col class="kind"/>
+<col class="car"/>
+<col class="track"/>
+<col class="time"/>
+<col class="slope"/>
+<col class="status"/>
+<col class="date"/>
+</colgroup>
+<thead>
+<tr>
+<th><span class="sr-status">Details</span></th>
+<th>Driver</th>
+<th>Run</th>
+<th class="hide-small">Car</th>
+<th class="hide-medium">Track</th>
+<th class="num">ET</th>
+<th class="num hide-medium">Slope</th>
+<th>Status</th>
+<th class="hide-phone">Date</th>
+</tr>
+</thead>
+<tbody id="history-rows"></tbody>
+</table>
+<div class="empty" id="history-empty">
+<div><strong id="history-empty-title">Search recorded history.</strong><span id="history-empty-copy">Choose
                   any filters, or leave them blank to browse all recorded runs.</span></div>
-            </div>
-          </div>
-          <footer class="footer history-footer">
-            <span id="history-result-count">No historical search started</span>
-            <span class="history-footer-actions"><span id="history-scan-status">Results load in safe pages</span><button
-                class="action primary" hidden="" id="history-load-more" type="button">Load More</button></span>
-          </footer>
-        </div>
-      </section>
-    </section>
-
-
-
-
-
-
-    <div class="note">Public access is read-only. Administrator deletion requires a verified Discord session and
+</div>
+</div>
+<footer class="footer history-footer">
+<span id="history-result-count">No historical search started</span>
+<span class="history-footer-actions"><span id="history-scan-status">Results load in safe pages</span><button class="action primary" hidden="" id="history-load-more" type="button">Load More</button></span>
+</footer>
+</div>
+</section>
+</section>
+<div class="note">Public access is read-only. Administrator deletion requires a verified Discord session and
       server-side authorization. Upstash credentials and private identity fields remain server-side.</div>
-    <div aria-live="polite" class="sr-status" id="screen-reader-status"></div>
-  </main>
-  <div aria-labelledby="graph-modal-title" aria-modal="true" class="graph-modal" hidden="" id="graph-modal"
-    role="dialog">
-    <div class="graph-modal-dialog">
-      <div class="graph-modal-head">
-        <h2 class="graph-modal-title" id="graph-modal-title">Run graph</h2>
-        <button aria-label="Close graph" class="graph-modal-close" id="graph-modal-close" type="button">×</button>
-      </div>
-      <div class="graph-modal-stage"><img alt="" class="graph-modal-image" id="graph-modal-image" /></div>
-    </div>
-  </div>
-  <div aria-describedby="delete-modal-warning" aria-labelledby="delete-modal-title" aria-modal="true"
-    class="delete-modal" hidden id="delete-modal" role="dialog">
-    <div class="delete-modal-dialog">
-      <div class="delete-modal-head">
-        <h2 id="delete-modal-title">Permanently delete this run?</h2>
-        <button aria-label="Cancel permanent deletion" class="delete-modal-close" id="delete-modal-close"
-          type="button">×</button>
-      </div>
-      <div class="delete-modal-body">
-        <p class="delete-warning" id="delete-modal-warning">Confirm the exact run below. This permanently removes the
+<div aria-live="polite" class="sr-status" id="screen-reader-status"></div>
+</main>
+<div aria-labelledby="graph-modal-title" aria-modal="true" class="graph-modal" hidden="" id="graph-modal" role="dialog">
+<div class="graph-modal-dialog">
+<div class="graph-modal-head">
+<h2 class="graph-modal-title" id="graph-modal-title">Run graph</h2>
+<button aria-label="Close graph" class="graph-modal-close" id="graph-modal-close" type="button">×</button>
+</div>
+<div class="graph-modal-stage"><img alt="" class="graph-modal-image" id="graph-modal-image"/></div>
+</div>
+</div>
+<div aria-describedby="delete-modal-warning" aria-labelledby="delete-modal-title" aria-modal="true" class="delete-modal" hidden="" id="delete-modal" role="dialog">
+<div class="delete-modal-dialog">
+<div class="delete-modal-head">
+<h2 id="delete-modal-title">Permanently delete this run?</h2>
+<button aria-label="Cancel permanent deletion" class="delete-modal-close" id="delete-modal-close" type="button">×</button>
+</div>
+<div class="delete-modal-body">
+<p class="delete-warning" id="delete-modal-warning">Confirm the exact run below. This permanently removes the
           run, its graph, Discord delivery state, and every historical, driver, run-type, Teleport, and leaderboard index
           reference. This action cannot be undone.</p>
-        <div class="delete-selection-summary" id="delete-run-summary"></div>
-        <div aria-live="assertive" class="delete-modal-error" hidden id="delete-modal-error"></div>
-        <div class="delete-modal-actions"><button class="delete-modal-action" id="delete-cancel"
-            type="button">Cancel</button><button class="delete-modal-action danger" id="delete-confirm"
-            type="button">Permanently Delete Run</button></div>
-      </div>
-    </div>
-  </div>
-<div class="linked-confirm-overlay" id="linked-confirm-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="linked-confirm-title" aria-describedby="linked-confirm-warning">
- <div class="linked-confirm-card"><div class="linked-confirm-head"><h2 id="linked-confirm-title">Delete OAuth link?</h2><button type="button" id="linked-confirm-close" aria-label="Cancel deletion">×</button></div>
- <div class="linked-confirm-body"><p id="linked-confirm-warning">This removes only the selected OAuth mapping. Historical runs and hybrid identities are not deleted. The user may need to link again.</p>
- <dl class="linked-confirm-summary"><dt>Discord account</dt><dd id="linked-confirm-account"></dd><dt>AC driver</dt><dd id="linked-confirm-driver"></dd><dt>OAuth digest</dt><dd id="linked-confirm-digest"></dd></dl>
- <label class="linked-confirm-label" for="linked-confirm-input">Type <strong>DELETE</strong> to confirm</label><input id="linked-confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="DELETE" maxlength="6">
- <p id="linked-confirm-error" class="linked-error" role="alert" hidden></p><div class="linked-confirm-actions"><button type="button" id="linked-confirm-cancel">Cancel</button><button type="button" id="linked-confirm-submit" disabled>Delete OAuth link</button></div></div></div>
+<div class="delete-selection-summary" id="delete-run-summary"></div>
+<div aria-live="assertive" class="delete-modal-error" hidden="" id="delete-modal-error"></div>
+<div class="delete-modal-actions"><button class="delete-modal-action" id="delete-cancel" type="button">Cancel</button><button class="delete-modal-action danger" id="delete-confirm" type="button">Permanently Delete Run</button></div>
 </div>
-
-  <div id="linked-role-popup" class="linked-role-popup" role="dialog" aria-label="Additional Discord roles" hidden></div>
-  <script>
+</div>
+</div>
+<div aria-describedby="linked-confirm-warning" aria-labelledby="linked-confirm-title" aria-modal="true" class="linked-confirm-overlay" hidden="" id="linked-confirm-overlay" role="dialog">
+<div class="linked-confirm-card"><div class="linked-confirm-head"><h2 id="linked-confirm-title">Delete OAuth link?</h2><button aria-label="Cancel deletion" id="linked-confirm-close" type="button">×</button></div>
+<div class="linked-confirm-body"><p id="linked-confirm-warning">This removes only the selected OAuth mapping. Historical runs and hybrid identities are not deleted. The user may need to link again.</p>
+<dl class="linked-confirm-summary"><dt>Discord account</dt><dd id="linked-confirm-account"></dd><dt>AC driver</dt><dd id="linked-confirm-driver"></dd><dt>OAuth digest</dt><dd id="linked-confirm-digest"></dd></dl>
+<label class="linked-confirm-label" for="linked-confirm-input">Type <strong>DELETE</strong> to confirm</label><input autocomplete="off" id="linked-confirm-input" maxlength="6" placeholder="DELETE" spellcheck="false" type="text"/>
+<p class="linked-error" hidden="" id="linked-confirm-error" role="alert"></p><div class="linked-confirm-actions"><button id="linked-confirm-cancel" type="button">Cancel</button><button disabled="" id="linked-confirm-submit" type="button">Delete OAuth link</button></div></div></div>
+</div>
+<div aria-label="Additional Discord roles" class="linked-role-popup" hidden="" id="linked-role-popup" role="dialog"></div>
+<script>
     'use strict';
 
     const CONFIG = Object.freeze({
@@ -5612,7 +5602,7 @@
     $('#rows').addEventListener('focusout', flushPendingRender);
     $('#graph-modal-close').addEventListener('click', closeGraphModal);
     $('#graph-modal').addEventListener('click', event => { if (event.target === $('#graph-modal')) closeGraphModal() });
-    document.addEventListener('keydown', event => { if (event.key !== 'Escape') return; if (!$('#delete-modal').hidden) closeDeleteModal(); else if (!$('#graph-modal').hidden) closeGraphModal(); else if (!$('#service-center').hidden) { setServicePanel(false); $('#service-toggle').focus() } });
+    document.addEventListener('keydown', event => { if (event.key !== 'Escape') return; if (!$('#delete-modal').hidden) closeDeleteModal(); else if (!$('#graph-modal').hidden) closeGraphModal(); else if (dashboardState.current === 'admin') switchDashboardView('status') });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.paused && Date.now() - state.lastSuccess > CONFIG.pollMs) loadRuns() });
     window.addEventListener('online', () => loadRuns({ manual: true }));
 
@@ -5754,11 +5744,11 @@
 
     const dashboardState = {
       current: 'live',
-      scrollPositions: { live: 0, analytics: 0, bests: 0, history: 0 }
+      scrollPositions: { live: 0, analytics: 0, bests: 0, history: 0, status: 0, admin: 0 }
     };
 
     function switchDashboardView(next, { focusTab = false } = {}) {
-      if (!['live', 'analytics', 'bests', 'history'].includes(next) || next === dashboardState.current) {
+      if (!['live', 'analytics', 'bests', 'history', 'status', 'admin'].includes(next) || next === dashboardState.current) {
         if (focusTab) $(`[data-dashboard-tab="${next}"]`)?.focus();
         return;
       }
@@ -5771,6 +5761,7 @@
         tab.tabIndex = active ? 0 : -1;
       });
       hideAnalyticsTooltip();
+      if (next === 'admin') adminAuthLoad();
       requestAnimationFrame(() => {
         window.scrollTo(0, dashboardState.scrollPositions[next] || 0);
         if (focusTab) $(`[data-dashboard-tab="${next}"]`)?.focus({ preventScroll: true });
@@ -5829,6 +5820,20 @@
       signIn.disabled = adminAuthState.busy;
       signOut.disabled = adminAuthState.busy;
       refresh.disabled = adminAuthState.busy;
+      const stateBadge = $('#admin-workspace-state');
+      if (stateBadge) {
+        stateBadge.textContent = authenticated ? '● Administrator verified' : adminAuthState.error ? '● Session unavailable' : '○ Sign-in required';
+        stateBadge.classList.toggle('verified', authenticated);
+        $$('#admin-nav [data-service-tab]').forEach(button => { if (button.dataset.serviceTab !== 'admin') button.disabled = !authenticated });
+        if (!authenticated && $$('#admin-panels .admin-pane').some(view => view.id !== 'service-admin-view' && !view.hidden)) {
+          $$('#admin-panels .admin-pane').forEach(view => view.hidden = view.id !== 'service-admin-view');
+          $$('#admin-nav [data-service-tab]').forEach(button => { button.classList.toggle('active',button.dataset.serviceTab === 'admin'); button.removeAttribute('aria-current') });
+          $('#admin-nav [data-service-tab="admin"]').setAttribute('aria-current','page');
+          $('#admin-section-kicker').textContent='ADMIN OVERVIEW';
+          $('#admin-section-heading').textContent='Welcome to your workspace';
+          $('#admin-section-description').textContent='Verify your Discord administrator identity to manage MyDragyPro services.';
+        }
+      }
       renderHistory();
       setTimeout(featureRender, 0);
       setTimeout(announcementRender, 0);
@@ -5957,6 +5962,65 @@
     for(const id of ['announcement-title','announcement-severity','announcement-message','announcement-enabled']) announcementEl(id).addEventListener('input',()=>{announcementCommitForm();announcementInvalidatePreview();announcementRender()});
     announcementEl('announcement-new').addEventListener('click',announcementNew);announcementEl('announcement-reload').addEventListener('click',announcementLoad);announcementEl('announcement-delete').addEventListener('click',announcementRemove);announcementEl('announcement-preview-button').addEventListener('click',announcementPreview);announcementEl('announcement-publish').addEventListener('click',announcementPublish);
 
+
+    const publicStatusDefinitions = [
+      { icon:'⌁', name:'Service API', subtitle:'Dashboard connection &amp; requests', key:'render', desc:'The service health endpoint reports the application host state. This does not independently test every feature.' },
+      { icon:'▤', name:'Data services', subtitle:'Run data backend', key:'upstash', desc:'The API reports the state of its data service connection. It is not a guarantee of every individual stored run.' },
+      { icon:'⚑', name:'Racing data', subtitle:'Run recording availability', key:'run_storage', desc:'This is the run-storage setting reported by the server, not a separate live write test.' },
+      { icon:'◉', name:'Online connectivity', subtitle:'Presence &amp; online features', key:'online_enabled', desc:'This card reflects whether online presence is enabled by the service; it is not an end-to-end connection test.' },
+      { icon:'♧', name:'Discord integration', subtitle:'In-app notifications &amp; delivery', key:'run_discord_mode', desc:'The configured Discord delivery mode is shown. No independent Discord delivery test is available from this endpoint.' },
+      { icon:'✦', name:'Online features', subtitle:'Challenges &amp; synchronized starts', key:'features', desc:'The values show availability settings for Beat My Time and Touge synchronized starts, not measured feature uptime.' }
+    ];
+    function publicHealthSignal(key,h) {
+      if (!h || serviceState.healthError) return {tone:'unknown',label:'Status unknown',detail:'Health data is not available.'};
+      const value=h[key];
+      if (key === 'render' || key === 'upstash') {
+        return value==='ok' ? {tone:'ok',label:'Operational',detail:'Health check: OK'} : value==='error' ? {tone:'bad',label:'Unavailable',detail:'Health check: error'} : {tone:'unknown',label:'Status unknown',detail:'Health check: '+serviceDisplay(value,key)};
+      }
+      if (key === 'features') {
+        const a=h.beat_my_time,b=h.touge_synchronized_start;
+        if (a==null && b==null) return {tone:'unknown',label:'Not reported',detail:'No feature flags returned'};
+        return {tone:'info',label:'Settings available',detail:`Beat My Time: ${serviceDisplay(a)} · Touge start: ${serviceDisplay(b)}`};
+      }
+      if (value == null) return {tone:'unknown',label:'Not reported',detail:'No configuration value returned'};
+      if (key==='run_discord_mode') return {tone:'info',label:'Configured',detail:'Delivery mode: '+serviceDisplay(value,key)};
+      const enabled = value === true || value === 'enabled';
+      const disabled = value === false || value === 'disabled';
+      return {tone:disabled?'warn':enabled?'info':'unknown',label:disabled?'Disabled':enabled?'Enabled':'Configuration',detail:serviceDisplay(value,key)};
+    }
+    function publicRenderHealth() {
+      const h=serviceState.healthError ? null : serviceState.health;
+      const good=Boolean(h?.success && h.render==='ok' && h.upstash==='ok');
+      const maintenance=h?.maintenance === true;
+      const broken=Boolean(h && (h.render==='error' || h.upstash==='error'));
+      const tone = !h ? 'unknown' : maintenance ? 'warn' : good ? 'ok' : broken ? 'bad' : 'warn';
+      const headline = !h ? 'Current status unknown' : maintenance ? 'Maintenance mode active' : good ? 'Core services operational' : broken ? 'Service disruption detected' : 'Some checks need attention';
+      const description = !h ? 'A current health check could not be completed. This does not establish that all services are offline.' : maintenance ? 'The service reports maintenance mode. Some features may be temporarily limited.' : good ? 'The application host and data service reported healthy in the latest check. Other cards show configuration, not independent uptime checks.' : 'One or more health signals are unavailable or have not reported an OK state. Review the service cards below.';
+      $('#status-headline').textContent=headline;
+      $('#status-explanation').textContent=description;
+      $('#status-kicker').textContent=tone==='ok'?'SERVICE HEALTH / CONNECTED':tone==='warn'?'SERVICE HEALTH / ATTENTION':tone==='bad'?'SERVICE HEALTH / DISRUPTION':'SERVICE HEALTH / UNVERIFIED';
+      $('#status-hero-orb').className='hero-orb '+tone;
+      $('#status-signal-label').textContent=tone==='ok'?'OPERATIONAL':tone==='bad'?'ISSUE DETECTED':tone==='warn'?'CHECK DETAILS':'UNKNOWN';
+      $('#header-status-indicator').textContent=tone==='ok'?'Online':tone==='bad'?'Issue':tone==='warn'?'Notice':'Unknown';
+      $('#header-status-indicator').className='mini-status '+tone;
+      $('#status-last-check').textContent=h && serviceState.healthAt ? `Last successful check ${new Date(serviceState.healthAt).toLocaleString()}${serviceState.healthLatency!=null?' · '+serviceState.healthLatency+' ms':''}` : 'No current successful health check';
+      $('#public-service-cards').innerHTML=publicStatusDefinitions.map(item=>{
+        const signal=publicHealthSignal(item.key,h);
+        return `<details class="public-service-card ${signal.tone}"><summary><span class="card-icon">${item.icon}</span><span class="card-copy"><strong>${item.name}</strong><small>${item.subtitle}</small></span><span class="card-state"><i class="service-dot ${signal.tone==='info'?'':signal.tone}"></i>${esc(signal.label)}</span><span class="card-expand" aria-hidden="true">＋</span></summary><div class="card-more"><p>${item.desc}</p><span class="card-signal">${esc(signal.detail)}</span></div></details>`;
+      }).join('');
+    }
+    function publicRenderNotices() {
+      const target=$('#public-notices'); const cfg=serviceState.config?.config;
+      if (!cfg || serviceState.configError) { target.innerHTML='<div class="notice-empty">Public notice information is currently unavailable.</div>';return }
+      // Support the collection and legacy single-announcement shapes without a new API request.
+      const collection = serviceState.config?.announcements ?? cfg.announcements ?? cfg.client?.announcements;
+      const legacy = cfg.announcement ?? cfg.client?.announcement;
+      const raw = Array.isArray(collection) ? collection : (collection && typeof collection==='object' ? [collection] : legacy && typeof legacy==='object' ? [legacy] : []);
+      const notices=raw.filter(item=>item && typeof item==='object' && item.enabled!==false && (item.title || item.message)).slice(0,5);
+      if (!notices.length) { target.innerHTML='<div class="notice-empty"><span>✓</span><strong>No published notices to display</strong><small>This view only shows notices supplied in public configuration.</small></div>';return }
+      target.innerHTML=notices.map(item=>`<article class="notice-entry ${['info','warning','critical'].includes(item.severity)?item.severity:'info'}"><span>${esc(item.severity||'information')}</span><h3>${esc(item.title||'Service notice')}</h3><p>${esc(item.message||'')}</p></article>`).join('');
+    }
+
     const serviceFields = [['Service', 'service'], ['Render', 'render'], ['Upstash', 'upstash'], ['Run storage', 'run_storage'], ['Discord delivery', 'run_discord_mode'], ['Online presence', 'online_enabled'], ['Beat My Time', 'beat_my_time'], ['Touge synchronized start', 'touge_synchronized_start'], ['Maintenance', 'maintenance'], ['Presence TTL', 'presence_ttl_seconds'], ['Heartbeat', 'heartbeat_seconds'], ['Challenge TTL', 'challenge_ttl_seconds'], ['Run schema', 'run_schema_version'], ['Graph retention', 'run_graph_ttl_seconds'], ['Pending run retention', 'run_pending_retention_days'], ['Configuration source', 'config_source']];
     function serviceDisplay(value, key = '') {
       if (value === undefined || value === null) return '—';
@@ -5974,8 +6038,9 @@
     function serviceSummary(id, label, status) { $(id).innerHTML = `<i class="service-dot ${status}"></i>${esc(label)}` }
     function serviceRenderHealth() {
       const h = serviceState.health; const online = Boolean(h?.success && h.render === 'ok' && h.upstash === 'ok');
-      serviceSummary('#service-overall', serviceState.healthError ? 'Health unavailable' : online ? 'Service online' : 'Service degraded', serviceState.healthError ? 'bad' : online ? 'ok' : h ? 'warn' : '');
+      serviceSummary('#service-overall', serviceState.healthError ? 'Health unavailable' : online ? 'Service online' : 'Service degraded', serviceState.healthError ? 'warn' : online ? 'ok' : h ? 'warn' : '');
       serviceSummary('#service-render', 'Render', serviceState.healthError ? 'warn' : serviceStatus(h?.render)); serviceSummary('#service-upstash', 'Upstash', serviceState.healthError ? 'warn' : serviceStatus(h?.upstash));
+      publicRenderHealth();
       if (!h) { $('#service-health-grid').innerHTML = `<div class="service-error">${esc(serviceState.healthError || 'Checking service health…')}</div>`; return }
       $('#service-health-grid').innerHTML = serviceFields.map(([label, key]) => { const value = h[key]; const state = key === 'maintenance' ? (value ? 'bad' : 'ok') : serviceStatus(value); const isStatus = typeof value === 'boolean' || ['render', 'upstash', 'run_storage', 'beat_my_time', 'touge_synchronized_start'].includes(key); return `<div class="service-item"><div class="service-key">${esc(label)}</div><div class="service-value">${isStatus ? `<i class="service-dot ${state}"></i>` : ''}${esc(serviceDisplay(value, key))}</div></div>` }).join('');
       $('#service-health-foot').textContent = `Last successful check: ${new Date(serviceState.healthAt).toLocaleTimeString()} · API response: ${serviceState.healthLatency} ms · Server time: ${h.server_time ? new Date(Number(h.server_time) * 1000).toLocaleString() : '—'}${serviceState.healthError ? ' · Latest check failed: ' + serviceState.healthError : ''}`;
@@ -6019,18 +6084,12 @@
     async function serviceFetch(path) { const started = performance.now(); const response = await fetch(apiUrl(path), { headers: { Accept: 'application/json' }, cache: 'no-store' }); if (!response.ok) throw new Error(`HTTP ${response.status}`); const payload = await response.json(); if (!payload || payload.success !== true) throw new Error('Unexpected API response'); return { payload, latency: Math.round(performance.now() - started) } }
     async function serviceFetchHistory() { const started = performance.now(); const response = await fetch(apiUrl('/updates/history'), { headers: { Accept: 'text/plain, application/json' }, cache: 'no-store' }); if (!response.ok) throw new Error(`HTTP ${response.status}`); const history = parseReleaseHistory(await response.text()); if (!history.length) throw new Error('No valid history entries'); return { history, latency: Math.round(performance.now() - started) } }
     async function serviceLoadHealth() { try { const { payload, latency } = await serviceFetch('/health'); serviceState.health = payload; serviceState.healthAt = Date.now(); serviceState.healthLatency = latency; serviceState.healthError = '' } catch (error) { serviceState.healthError = error.message || 'Request failed' } serviceRenderHealth() }
-    async function serviceLoadConfig() { try { const { payload, latency } = await serviceFetch('/config'); if (!payload.config || typeof payload.config !== 'object') throw new Error('Configuration missing'); serviceState.config = payload; serviceState.configAt = Date.now(); serviceState.configLatency = latency; serviceState.configError = '' } catch (error) { serviceState.configError = error.message || 'Request failed' } serviceRenderConfig(); serviceRenderVersions() }
+    async function serviceLoadConfig() { try { const { payload, latency } = await serviceFetch('/config'); if (!payload.config || typeof payload.config !== 'object') throw new Error('Configuration missing'); serviceState.config = payload; serviceState.configAt = Date.now(); serviceState.configLatency = latency; serviceState.configError = '' } catch (error) { serviceState.configError = error.message || 'Request failed' } serviceRenderConfig(); serviceRenderVersions(); publicRenderNotices() }
     async function serviceLoadHistory() { try { const { history, latency } = await serviceFetchHistory(); serviceState.history = history; serviceState.historyAt = Date.now(); serviceState.historyLatency = latency; serviceState.historyError = '' } catch (error) { serviceState.historyError = error.message || 'Request failed' } serviceRenderVersions() }
     async function serviceRefresh() { if (serviceState.busy) return; serviceState.busy = true; $('#service-refresh').disabled = true; try { await Promise.all([serviceLoadHealth(), serviceLoadConfig(), serviceLoadHistory(), adminAuthLoad()]) } finally { serviceState.busy = false; $('#service-refresh').disabled = false } }
-    function setServicePanel(open) {
-      const panel = $('#service-center'), toggle = $('#service-toggle');
-      panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
-      toggle.setAttribute('aria-label', `${open ? 'Close' : 'Open'} Service Control Center`);
-      toggle.title = `${open ? 'Close' : 'Open'} Service Control Center`;
-      if (open) requestAnimationFrame(() => $('#service-close').focus());
-    }
-    $('#service-toggle').addEventListener('click', () => setServicePanel($('#service-center').hidden));
-    $('#service-close').addEventListener('click', () => { setServicePanel(false); $('#service-toggle').focus() });
+    // Top-level destinations share the same view controller as Live Runs and Records.
+    $$('[data-go-view]').forEach(button => button.addEventListener('click', () => switchDashboardView(button.dataset.goView)));
+
 
     // Linked Accounts: independent admin module; no existing run or governance handlers changed.
     const linkedState={accounts:[],expanded:new Set(),busy:false};
@@ -6169,7 +6228,32 @@
 linkedEl('linked-reload').addEventListener('click',linkedLoad);
     linkedEl('linked-search').addEventListener('input',linkedRender);
     linkedEl('linked-filter').addEventListener('change',linkedRender);
-    $$('[data-service-tab]').forEach(button => button.addEventListener('click', () => { $$('[data-service-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)) }); $$('.service-view').forEach(view => { view.hidden = view.id !== `service-${button.dataset.serviceTab}-view` }); if (button.dataset.serviceTab === 'admin') adminAuthLoad(); if (button.dataset.serviceTab === 'announcements') adminAuthLoad().then(announcementLoad); if (button.dataset.serviceTab === 'features') featureLoad(); if (button.dataset.serviceTab === 'linked') linkedLoad() }));
+    const adminSections = {
+      admin: ['ADMIN OVERVIEW','Welcome to your workspace','Verify your Discord administrator identity to manage MyDragyPro services.'],
+      features: ['ACCESS GOVERNANCE','Feature Access','Review and publish feature decisions across supported tiers.'],
+      announcements: ['IN-APP COMMUNICATIONS','Announcements','Create, preview and publish notices to your users.'],
+      linked: ['IDENTITY MANAGEMENT','Linked Accounts','Inspect linked Discord identities, OAuth mappings and app activity.'],
+      config: ['SERVICE SETTINGS','Service Configuration','Inspect the currently published service settings.']
+    };
+    function showAdminSection(section) {
+      const item = $('#admin-nav [data-service-tab="' + section + '"]');
+      if (!item || item.disabled) return;
+      $$('#admin-nav [data-service-tab]').forEach(button => {
+        const active = button.dataset.serviceTab === section;
+        button.classList.toggle('active', active);
+        if (active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
+      });
+      $$('#admin-panels .admin-pane').forEach(view => { view.hidden = view.id !== `service-${section}-view` });
+      const [kicker,title,description] = adminSections[section];
+      $('#admin-section-kicker').textContent=kicker;$('#admin-section-heading').textContent=title;$('#admin-section-description').textContent=description;
+      if (section === 'admin') adminAuthLoad();
+      if (section === 'announcements') adminAuthLoad().then(announcementLoad);
+      if (section === 'features') featureLoad();
+      if (section === 'linked') linkedLoad();
+      if (section === 'config') serviceLoadConfig();
+    }
+    $('#admin-nav').addEventListener('click', event => { const item=event.target.closest('[data-service-tab]'); if (item) showAdminSection(item.dataset.serviceTab) });
+
     $('#service-categories').addEventListener('click', event => { const button = event.target.closest('[data-service-category]'); if (button) { serviceState.category = button.dataset.serviceCategory; serviceRenderConfig() } });
     $('#service-refresh').addEventListener('click', serviceRefresh);
     setInterval(() => { if (!document.hidden) serviceLoadHealth() }, 30000); setInterval(() => { if (!document.hidden) serviceLoadConfig() }, 60000); setInterval(() => { if (!document.hidden) serviceLoadHistory() }, 60000); serviceRefresh();
@@ -6417,7 +6501,5 @@ linkedEl('linked-reload').addEventListener('click',linkedLoad);
     renderHistory();
     render(); schedule(); loadRuns();
   </script>
-
 </body>
-
 </html>
