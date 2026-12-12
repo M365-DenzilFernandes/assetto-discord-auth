@@ -1,5 +1,4 @@
 import express from "express";
-import { installEvoGuestRoutes } from "./evo-guest-auth.mjs";
 import axios from "axios";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -446,6 +445,186 @@ async function upstashCommand(command, ...args) {
         [command, ...args]
     ]);
     return results[0];
+}
+
+// =========================================================
+// Shared Discord OAuth protection. Upstash coordinates all OAuth flows and
+// all Render instances; a local deadline also guards requests while the shared
+// cooldown is being written. No automatic retry: authorization codes are
+// single-use, and replaying a blocked token exchange makes 1015 worse.
+// =========================================================
+const DISCORD_OAUTH_COOLDOWN_KEY = "mydragypro:discord:oauth:cooldown";
+const DISCORD_OAUTH_STRIKES_KEY = "mydragypro:discord:oauth:strikes";
+const DISCORD_OAUTH_CLAIM_PREFIX = "mydragypro:discord:oauth:code:";
+const DISCORD_OAUTH_USER_AGENT = "MyDragyPro-OAuth/1.0";
+const DISCORD_OAUTH_MAX_COOLDOWN_SECONDS = 1800;
+let localDiscordOAuthCooldownUntil = 0;
+const DISCORD_OAUTH_COOLDOWN_LUA = String.raw`
+local attempts = math.min(6, (tonumber(redis.call('GET', KEYS[2])) or 0) + 1)
+local duration = math.min(1800, math.max(tonumber(ARGV[1]), 30 * (2 ^ (attempts - 1))))
+local remaining = redis.call('TTL', KEYS[1])
+if remaining > duration then duration = remaining end
+redis.call('SET', KEYS[1], '1', 'EX', duration)
+redis.call('SET', KEYS[2], tostring(attempts), 'EX', 3600)
+return duration
+`;
+const UPDATE_OAUTH_CLAIM_LUA = String.raw`
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local record = cjson.decode(raw)
+if record.status ~= 'pending' then return 0 end
+record.status = 'processing'
+redis.call('SET', KEYS[1], cjson.encode(record), 'KEEPTTL')
+return 1
+`;
+const UPDATE_OAUTH_FINISH_LUA = String.raw`
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local record = cjson.decode(raw)
+if record.status ~= 'processing' then return 0 end
+record.status = ARGV[1]
+if ARGV[1] == 'complete' then
+  record.discord_id = ARGV[2]
+  record.completed_at = ARGV[3]
+else
+  record.retry_after_seconds = tonumber(ARGV[4]) or 0
+end
+redis.call('SET', KEYS[1], cjson.encode(record), 'KEEPTTL')
+return 1
+`;
+function boundedOAuthRetryAfter(value) {
+    if (value == null || value === "") return 0;
+    const numeric = Number(value);
+    const seconds = Number.isFinite(numeric) ? numeric : (Date.parse(String(value)) - Date.now()) / 1000;
+    return Number.isFinite(seconds) && seconds > 0
+        ? Math.min(DISCORD_OAUTH_MAX_COOLDOWN_SECONDS, Math.ceil(seconds)) : 0;
+}
+function oauthErrorSummary(error, stage) {
+    const response = error?.response;
+    const data = response?.data && typeof response.data === "object" ? response.data : {};
+    const status = Number(response?.status) || 0;
+    const cloudflare1015 = Number(data.error_code) === 1015
+        || /(?:error\s*)?1015/i.test(String(data.title || ""))
+        || /error-1015/i.test(String(data.type || ""));
+    const headers = response?.headers || {};
+    const getHeader = (name) => typeof headers.get === "function"
+        ? headers.get(name) : headers[name] ?? headers[name.toLowerCase()];
+    const retryAfter = Math.max(
+        boundedOAuthRetryAfter(getHeader("retry-after")),
+        boundedOAuthRetryAfter(data.retry_after)
+    );
+    const rayValue = String(getHeader("cf-ray") || data.ray_id || data.instance || "");
+    const errorCode = Number(data.error_code);
+    return {
+        stage,
+        operation: ["token", "profile"].includes(error?.oauthOperation) ? error.oauthOperation : "other",
+        status, cloudflare1015,
+        rateLimited: status === 429 || cloudflare1015,
+        retryAfter,
+        // Only log a syntactically plausible CF ray and a numeric error code.
+        ray: /^[a-fA-F0-9]{8,32}(?:-[A-Z]{3})?$/.test(rayValue) ? rayValue : "",
+        errorCode: Number.isInteger(errorCode) && errorCode >= 1000 && errorCode <= 9999 ? errorCode : null
+    };
+}
+async function discordOAuthCooldownSeconds() {
+    // Fail closed when Redis is unreachable, rather than sending another
+    // Discord request without knowing whether a different instance is cooling.
+    const local = Math.max(0, Math.ceil((localDiscordOAuthCooldownUntil - Date.now()) / 1000));
+    const ttl = Number(await upstashCommand("PTTL", DISCORD_OAUTH_COOLDOWN_KEY));
+    return Math.max(local, Number.isFinite(ttl) && ttl > 0 ? Math.ceil(ttl / 1000) : 0);
+}
+async function rememberDiscordOAuthCooldown(retryAfter) {
+    const requested = Math.max(30, boundedOAuthRetryAfter(retryAfter));
+    localDiscordOAuthCooldownUntil = Math.max(localDiscordOAuthCooldownUntil, Date.now() + requested * 1000);
+    try {
+        const seconds = Number(await upstashCommand("EVAL", DISCORD_OAUTH_COOLDOWN_LUA,
+            2, DISCORD_OAUTH_COOLDOWN_KEY, DISCORD_OAUTH_STRIKES_KEY, requested));
+        const duration = Math.max(requested, Number.isFinite(seconds) ? seconds : 0);
+        localDiscordOAuthCooldownUntil = Math.max(localDiscordOAuthCooldownUntil, Date.now() + duration * 1000);
+        return duration;
+    } catch {
+        console.error("[OAUTH] Shared cooldown could not be written (Redis unavailable).");
+        return requested;
+    }
+}
+function oauthRateLimitResponse(res, seconds, render) {
+    noStore(res);
+    res.set("Retry-After", String(Math.max(1, seconds)));
+    return render(Math.max(1, seconds));
+}
+async function oauthCooldownGate(res, render) {
+    try {
+        const seconds = await discordOAuthCooldownSeconds();
+        if (seconds > 0) {
+            oauthRateLimitResponse(res, seconds, render);
+            return true;
+        }
+        return false;
+    } catch {
+        console.error("[OAUTH] Shared cooldown lookup unavailable; declining OAuth request.");
+        noStore(res);
+        res.status(503).send("Discord sign-in is temporarily unavailable. Please try later.");
+        return true;
+    }
+}
+async function respondToOAuthFailure(error, stage, res, render, normalStatus = 502) {
+    const summary = oauthErrorSummary(error, stage);
+    let seconds = 0;
+    if (summary.rateLimited) seconds = await rememberDiscordOAuthCooldown(summary.retryAfter);
+    // Never print error.response.data, token, code, state, Authorization,
+    // cookies, request URL, or raw axios message. Cloudflare ray is safe.
+    console.error("[OAUTH] Discord request failed:", JSON.stringify({ ...summary, cooldownSeconds: seconds }));
+    if (seconds > 0) return oauthRateLimitResponse(res, seconds, render);
+    return render(0, normalStatus);
+}
+const discordOAuthRequestHeaders = (accessToken = "") => ({
+    "User-Agent": DISCORD_OAUTH_USER_AGENT,
+    "Accept": "application/json",
+    ...(accessToken
+        ? { "Authorization": `Bearer ${accessToken}` }
+        : { "Content-Type": "application/x-www-form-urlencoded" })
+});
+async function exchangeDiscordOAuthCode(code, redirectUri) {
+    // Explicit allowlisted Discord URL and outbound headers, never browser
+    // headers. Disallow redirect following to avoid forwarding secrets.
+    let response;
+    try {
+        response = await axios.post("https://discord.com/api/oauth2/token",
+            new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET,
+                grant_type: "authorization_code", code, redirect_uri: redirectUri }),
+            { headers: discordOAuthRequestHeaders(), timeout: 10000, maxRedirects: 0 });
+    } catch (error) {
+        error.oauthOperation = "token";
+        throw error;
+    }
+    const accessToken = cleanText(response.data?.access_token, 500);
+    if (!accessToken) throw new Error("Discord token response did not contain an access token.");
+    return accessToken;
+}
+async function fetchDiscordOAuthProfile(accessToken) {
+    try {
+        return (await axios.get("https://discord.com/api/users/@me", {
+            headers: discordOAuthRequestHeaders(accessToken), timeout: 10000, maxRedirects: 0
+        })).data || {};
+    } catch (error) {
+        error.oauthOperation = "profile";
+        throw error;
+    }
+}
+async function claimDiscordOAuthCode(code) {
+    // Codes are unique and short-lived. A second request must not exchange a
+    // consumed authorization code, even if it has a different legacy CSP state.
+    return String(await upstashCommand("SET", DISCORD_OAUTH_CLAIM_PREFIX + sha256Text(code),
+        "1", "NX", "EX", 600)) === "OK";
+}
+async function claimUpdaterOAuthState(stateToken) {
+    return Number(await upstashCommand("EVAL", UPDATE_OAUTH_CLAIM_LUA,
+        1, updateAuthStateKey(stateToken))) === 1;
+}
+async function finishUpdaterOAuthState(stateToken, status, discordId = "", retryAfter = 0) {
+    return Number(await upstashCommand("EVAL", UPDATE_OAUTH_FINISH_LUA, 1,
+        updateAuthStateKey(stateToken), status, discordId,
+        new Date().toISOString(), retryAfter)) === 1;
 }
 
 function clampNumber(value, fallback, minimum, maximum, integer = false) {
@@ -1909,6 +2088,10 @@ app.get("/admin/auth/login", async (req, res) => {
             detail: "Confirm CLIENT_ID, CLIENT_SECRET, MYDRAGYPRO_ADMIN_DISCORD_ID, the administrator callback, and Upstash settings."
         });
     }
+    if (await oauthCooldownGate(res, seconds => sendAdminAuthPage(res, 429, {
+        success: false, title: "Sign-In Temporarily Limited",
+        message: `Discord is rate limiting new sign-ins. Try again in about ${seconds} seconds.`
+    }))) return;
     try {
         const state = randomUrlToken();
         const stateRecord = {
@@ -1959,6 +2142,10 @@ app.get("/admin/auth/callback", async (req, res) => {
             message: "Administrator sign-in is not configured on the server."
         });
     }
+    if (await oauthCooldownGate(res, seconds => sendAdminAuthPage(res, 429, {
+        success: false, title: "Sign-In Temporarily Limited",
+        message: `Discord is rate limiting new sign-ins. Start a fresh login after about ${seconds} seconds.`
+    }))) return;
     try {
         // GETDEL consumes the state exactly once, preventing callback replay.
         const storedState = await upstashCommand("GETDEL", adminAuthStateKey(state));
@@ -1974,27 +2161,15 @@ app.get("/admin/auth/callback", async (req, res) => {
             });
         }
 
-        const tokenResponse = await axios.post(
-            "https://discord.com/api/oauth2/token",
-            new URLSearchParams({
-                client_id: CLIENT_ID,
-                client_secret: CLIENT_SECRET,
-                grant_type: "authorization_code",
-                code,
-                redirect_uri: ADMIN_REDIRECT_URI
-            }),
-            {
-                headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                timeout: 10000
-            }
-        );
-        const accessToken = cleanText(tokenResponse.data?.access_token, 500);
-        if (!accessToken) throw new Error("Discord did not return an access token.");
-        const userResponse = await axios.get("https://discord.com/api/users/@me", {
-            headers: { Authorization: `Bearer ${accessToken}` },
-            timeout: 10000
-        });
-        const discordId = cleanText(userResponse.data?.id, 30);
+        if (!await claimDiscordOAuthCode(code)) {
+            return sendAdminAuthPage(res, 409, {
+                success: false, title: "Sign-In Already Used",
+                message: "This Discord authorization response has already been processed. Start a new sign-in."
+            });
+        }
+        const accessToken = await exchangeDiscordOAuthCode(code, ADMIN_REDIRECT_URI);
+        const user = await fetchDiscordOAuthProfile(accessToken);
+        const discordId = cleanText(user?.id, 30);
         if (!/^\d{5,30}$/.test(discordId)) {
             throw new Error("Discord returned an invalid user identity.");
         }
@@ -2019,9 +2194,9 @@ app.get("/admin/auth/callback", async (req, res) => {
             version: 1,
             is_admin: true,
             discord_id: discordId,
-            username: cleanText(userResponse.data?.username, 80),
+            username: cleanText(user?.username, 80),
             display_name: cleanText(
-                userResponse.data?.global_name || userResponse.data?.username,
+                user?.global_name || user?.username,
                 100
             ),
             csrf_token: randomUrlToken(),
@@ -2049,16 +2224,13 @@ app.get("/admin/auth/callback", async (req, res) => {
             detail: "Administrator authentication is active. Permanent run deletion is enabled in Historical Run Explorer."
         });
     } catch (error) {
-        console.error(
-            "[ADMIN AUTH] OAuth callback failed:",
-            error.response?.status || error.message,
-            error.response?.data || ""
-        );
-        return sendAdminAuthPage(res, 502, {
-            success: false,
-            title: "Administrator Sign-In Failed",
-            message: "Discord identity verification could not be completed. Start a new sign-in from Service Control Center."
-        });
+        return respondToOAuthFailure(error, "admin", res, (seconds, status = 429) =>
+            sendAdminAuthPage(res, status, {
+                success: false, title: seconds ? "Discord Sign-In Rate Limited" : "Administrator Sign-In Failed",
+                message: seconds
+                    ? `Discord temporarily blocked OAuth. Start a fresh login after about ${seconds} seconds.`
+                    : "Discord identity verification could not be completed. Start a new sign-in from Service Control Center."
+            }));
     }
 });
 
@@ -2137,7 +2309,7 @@ app.post("/admin/auth/logout", async (req, res) => {
 // =========================================================
 // Existing Discord authentication
 // =========================================================
-app.get("/login", (req, res) => {
+app.get("/login", async (req, res) => {
     const acGuid =
         normalizeAcGuid(req.query.ac_guid);
     if (!acGuid) {
@@ -2145,6 +2317,8 @@ app.get("/login", (req, res) => {
             "Missing or invalid Assetto Corsa identity."
         );
     }
+    if (await oauthCooldownGate(res, seconds => res.status(429).send(
+        `Discord sign-in temporarily limited; try again in about ${seconds} seconds.`))) return;
     const url =
         `https://discord.com/oauth2/authorize` +
         `?client_id=${encodeURIComponent(CLIENT_ID)}` +
@@ -2308,13 +2482,12 @@ function renderAuthPage({ success, title, message, provider = "Discord" }) {
 </body>
 </html>`;
 }
-const handleEvoGuestCallback = installEvoGuestRoutes({app, axios, upstashCommand,
-    CLIENT_ID, CLIENT_SECRET, REDIRECT_URI,
-    UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN});
 app.get("/callback", async (req, res) => {
-    if (String(req.query.state || '').startsWith('evo1.')) {
-        return handleEvoGuestCallback(req,res,String(req.query.state || ''),String(req.query.code || ''));
-    }
+    if (await oauthCooldownGate(res, seconds => res.status(429).type("html").send(renderAuthPage({
+        success: false, title: "Discord Rate Limited",
+        message: `Start a new sign-in after about ${seconds} seconds.`
+    })))) return;
+    let updaterStateInProgress = "";
     try {
         const code = cleanText(
             req.query.code,
@@ -2341,57 +2514,30 @@ app.get("/callback", async (req, res) => {
             acGuid = normalizeAcGuid(rawState);
         }
         if (!code || !acGuid) {
-            return res.status(400).send(
-                "Missing OAuth code or Assetto Corsa identity."
-            );
+            return res.status(400).send("Missing OAuth code or Assetto Corsa identity.");
         }
-        const tokenRes = await axios.post(
-            "https://discord.com/api/oauth2/token",
-            new URLSearchParams({
-                client_id: CLIENT_ID,
-                client_secret: CLIENT_SECRET,
-                grant_type: "authorization_code",
-                code,
-                redirect_uri: REDIRECT_URI
-            }),
-            {
-                headers: {
-                    "Content-Type":
-                        "application/x-www-form-urlencoded"
-                },
-                timeout: 10000
+        if (!await claimDiscordOAuthCode(code)) {
+            return res.status(409).send("This Discord sign-in response was already processed. Start a new login.");
+        }
+        if (updaterStateToken) {
+            if (!await claimUpdaterOAuthState(updaterStateToken)) {
+                return res.status(409).send("Updater sign-in is already in progress or completed.");
             }
-        );
-        const userRes = await axios.get(
-            "https://discord.com/api/users/@me",
-            {
-                headers: {
-                    Authorization:
-                        `Bearer ${tokenRes.data.access_token}`
-                },
-                timeout: 10000
-            }
-        );
-        const discordId =
-            cleanText(userRes.data?.id, 30);
+            updaterStateInProgress = updaterStateToken;
+        }
+        const accessToken = await exchangeDiscordOAuthCode(code, REDIRECT_URI);
+        const user = await fetchDiscordOAuthProfile(accessToken);
+        const discordId = cleanText(user?.id, 30);
         // Save durably before displaying OAuth success.
         await saveDiscordLink(
             acGuid,
             discordId
         );
         if (updaterAuth && updaterStateToken) {
-            await upstashCommand(
-                "SET",
-                updateAuthStateKey(updaterStateToken),
-                JSON.stringify({
-                    ...updaterAuth,
-                    status: "complete",
-                    discord_id: discordId,
-                    completed_at: new Date().toISOString()
-                }),
-                "EX",
-                UPDATE_AUTH_TTL_SECONDS
-            );
+            if (!await finishUpdaterOAuthState(updaterStateToken, "complete", discordId)) {
+                throw new Error("Updater authorization expired before completion.");
+            }
+            updaterStateInProgress = "";
         }
         console.log(
             `[AUTH] OAuth link stored durably: ` +
@@ -2407,23 +2553,22 @@ app.get("/callback", async (req, res) => {
                 message: "Your Discord account has been securely connected to MyDragyPro. You can now close this window and return to the app."
             }));
     } catch (error) {
-        const status =
-            error.response?.status;
-        const details =
-            error.response?.data;
-        console.error(
-            "[AUTH] OAuth callback failed:",
-            status || error.message,
-            details || ""
-        );
-        return res
-            .status(502)
-            .type("html")
-            .send(renderAuthPage({
+        // Once the one-time code has been attempted, never replay it. Signal
+        // failure to polling updater clients instead of leaving them pending.
+        const summary = oauthErrorSummary(error, "csp-updater");
+        const duration = summary.rateLimited ? Math.max(30, summary.retryAfter) : 0;
+        if (updaterStateInProgress) {
+            await finishUpdaterOAuthState(updaterStateInProgress, "failed", "", duration)
+                .catch(() => console.error("[OAUTH] Could not mark updater authorization as failed."));
+        }
+        return respondToOAuthFailure(error, "csp-updater", res, (seconds, status = 429) =>
+            res.status(status).type("html").send(renderAuthPage({
                 success: false,
-                title: "Authentication Failed",
-                message: "We could not connect your Discord account. Close this window, return to MyDragyPro, and try the authentication process again."
-            }));
+                title: seconds ? "Discord Rate Limited" : "Authentication Failed",
+                message: seconds
+                    ? `Discord temporarily blocked authentication. Start a new sign-in after about ${seconds} seconds.`
+                    : "We could not connect your Discord account. Close this window, return to MyDragyPro, and try a new authentication process."
+            })));
     }
 });
 app.get("/check", async (req, res) => {
@@ -3247,6 +3392,10 @@ app.post("/admin/features/reaffirm-baseline", requireAdminRunDeletion, async (re
 // stored hashed in Upstash, and never placed in a browser URL.
 app.post("/updates/session/start", requireLinkedIdentity, async (req, res) => {
     noStore(res);
+    if (await oauthCooldownGate(res, seconds => res.status(429).json({
+        success: false, retry_after_seconds: seconds,
+        error: "Discord sign-in temporarily rate limited."
+    }))) return;
     const verifier = cleanUpdateVerifier(req.body?.verifier);
     if (!verifier || !CLIENT_ID || !REDIRECT_URI) {
         return res.status(400).json({ success: false, error: "Updater authorization could not be started." });
@@ -3289,6 +3438,13 @@ app.post("/updates/session/complete", async (req, res) => {
     }
     if (auth.ac_guid !== acGuid || !secureEqualText(auth.verifier_sha256, sha256Text(verifier))) {
         return res.status(401).json({ success: false, pending: false, error: "Updater authorization did not match this client." });
+    }
+    if (auth.status === "failed") {
+        return res.status(409).json({
+            success: false, pending: false,
+            retry_after_seconds: Math.max(0, Number(auth.retry_after_seconds) || 0),
+            error: "Discord sign-in failed. Start a new updater authorization."
+        });
     }
     if (auth.status !== "complete" || !auth.discord_id) {
         return res.status(202).json({ success: false, pending: true });
@@ -6212,6 +6368,8 @@ async function driverReadSession(req) {
 app.use("/driver", prepareAdminAuthResponse);
 app.get("/driver/auth/login", async (req, res) => {
     if (!driverConfigured()) return sendDriverAuthPage(res, 503, false, "Driver sign-in unavailable", "Configure Discord OAuth and Upstash for Driver HQ.");
+    if (await oauthCooldownGate(res, seconds => sendDriverAuthPage(res, 429, false,
+        "Discord rate limited", `Start a new sign-in after about ${seconds} seconds.`))) return;
     try {
         const state = randomUrlToken();
         await upstashCommand("SET", driverStateKey(state), JSON.stringify({
@@ -6239,20 +6397,18 @@ app.get("/driver/auth/callback", async (req, res) => {
     const state = cleanText(req.query.state, 100), code = cleanText(req.query.code, 500);
     if (!driverConfigured() || !/^[A-Za-z0-9_-]{43}$/.test(state) || !secureEqualText(state, browserState) || !code)
         return sendDriverAuthPage(res, 400, false, "Invalid sign-in", "Missing or invalid OAuth response.");
+    if (await oauthCooldownGate(res, seconds => sendDriverAuthPage(res, 429, false,
+        "Discord rate limited", `Start a new sign-in after about ${seconds} seconds.`))) return;
     try {
         const stored = parseStoredJson(await upstashCommand("GETDEL", driverStateKey(state)), "driver OAuth state");
         if (stored?.v !== 1 || stored.callback !== DRIVER_CALLBACK_URI || !secureEqualText(stored.agent, sha256Text(req.get("User-Agent") || "")))
             return sendDriverAuthPage(res, 400, false, "Sign-in expired", "Start a new Discord sign-in from Driver HQ.");
-        const tokenResponse = await axios.post("https://discord.com/api/oauth2/token",
-            new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: "authorization_code",
-                code, redirect_uri: DRIVER_CALLBACK_URI }),
-            { headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeout: 10000 });
-        const accessToken = cleanText(tokenResponse.data?.access_token, 500);
-        if (!accessToken) throw new Error("Missing Discord access token");
-        const profileResponse = await axios.get("https://discord.com/api/users/@me", {
-            headers: { Authorization: `Bearer ${accessToken}` }, timeout: 10000
-        });
-        const user = profileResponse.data || {};
+        if (!await claimDiscordOAuthCode(code)) {
+            return sendDriverAuthPage(res, 409, false, "Sign-in already used",
+                "This Discord authorization response was already processed. Start a new sign-in.");
+        }
+        const accessToken = await exchangeDiscordOAuthCode(code, DRIVER_CALLBACK_URI);
+        const user = await fetchDiscordOAuthProfile(accessToken);
         if (!/^\d{5,30}$/.test(String(user.id || ""))) throw new Error("Invalid Discord identity");
         const now = Date.now(), token = randomUrlToken();
         const session = {
@@ -6269,8 +6425,9 @@ app.get("/driver/auth/callback", async (req, res) => {
         driverSetCookie(res, token);
         return sendDriverAuthPage(res, 200, true, "Welcome to Driver HQ", "Your Discord session is ready. Return to My Runs.");
     } catch (error) {
-        console.error("[DRIVER] OAuth callback failed:", error.response?.status || error.message);
-        return sendDriverAuthPage(res, 502, false, "Sign-in failed", "Discord verification could not be completed.");
+        return respondToOAuthFailure(error, "driver", res, (seconds, status = 429) =>
+            sendDriverAuthPage(res, status, false, seconds ? "Discord rate limited" : "Sign-in failed",
+                seconds ? `Start a new sign-in after about ${seconds} seconds.` : "Discord verification could not be completed."));
     }
 });
 async function driverRequire(req, res, next) {
