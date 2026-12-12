@@ -3830,6 +3830,61 @@
 @media(max-width:560px){.hq-hero{padding:24px 17px}.hq-stats{gap:8px}.hq-stat{padding:14px}.hq-panel{padding:16px}.hq-rec .hq-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hq-nav button{flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){.hq-button,.hq-nav button{transition:none}}
 
+/* Compact Driver HQ identity hero: keep the verified profile alongside the heading. */
+#view-driver .hq-hero{padding:18px clamp(17px,2.4vw,29px) 14px;margin-bottom:10px;overflow:visible}
+#view-driver .hq-hero:after{content:none}
+.hq-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
+.hq-title-block{flex:0 1 auto;min-width:0}
+#view-driver .hq-hero h2{font-size:clamp(25px,3vw,34px);line-height:1.1;margin:5px 0 0}
+#view-driver .hq-hero h2 small{font-size:.36em;letter-spacing:.05em;color:#9eb9b8;white-space:nowrap}
+#hq-profile{flex:1 1 440px;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+#hq-profile .hq-profile{display:flex;gap:10px;align-items:center;margin:0;flex:1 1 195px;min-width:0}
+#hq-profile .hq-avatar{width:42px;height:42px;border-radius:11px;flex-shrink:0}
+#hq-profile .hq-profile-copy{min-width:0}
+#hq-profile .hq-profile strong{font-size:14px;line-height:1.25}
+#hq-profile .hq-profile small{font-size:11px;margin-top:3px}
+#hq-profile .hq-badge{white-space:nowrap;padding:5px 8px}
+#hq-profile .hq-actions{justify-content:flex-end;gap:7px}
+#view-driver .hq-button{min-height:34px;padding:8px 10px;font-size:10px}
+.hq-hero-bottom{display:flex;gap:9px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+#view-driver .hq-lead{font-size:12px;line-height:1.45;margin:0;max-width:none}
+#view-driver .hq-status{font-size:11px;line-height:1.4;margin:7px 0 0}
+#view-driver .hq-stats{margin:9px 0 13px;gap:10px}
+#view-driver .hq-stat{padding:13px 15px}
+#view-driver .hq-stat strong{margin-top:7px}
+/* Two Administration navigation widths: keep the linked-account table independent. */
+#admin-workspace{grid-template-columns:245px minmax(0,1fr);transition:grid-template-columns .2s ease}
+#admin-workspace.sidebar-collapsed{grid-template-columns:66px minmax(0,1fr)}
+#admin-sidebar{min-width:0;padding:15px 10px 20px}
+.admin-sidebar-top{display:flex;align-items:center;gap:7px;margin:0 0 18px}
+#admin-sidebar .admin-workspace-return{min-width:0;flex:1;margin:0;padding:10px 9px;font-size:11px}
+.admin-sidebar-toggle{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(185,135,255,.42);border-radius:8px;background:rgba(176,102,240,.13);color:#dfc3ff;min-width:34px;min-height:36px;padding:7px;cursor:pointer;font:800 10px 'Oxanium',sans-serif}
+.admin-sidebar-toggle:hover{background:rgba(176,102,240,.25)}
+.admin-sidebar-toggle:focus-visible,#admin-sidebar .admin-back:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.admin-sidebar-toggle .admin-toggle-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#admin-sidebar .admin-side-icon{font-size:19px;flex:0 0 23px;text-align:center;color:#aa8acd}
+#admin-sidebar .admin-side-label{min-width:0}
+#admin-sidebar .admin-side-item{gap:9px;padding:11px 9px}
+#admin-sidebar .admin-side-item small{line-height:1.35}
+#admin-sidebar .admin-sidebar-title{margin:0 10px 10px}
+#admin-sidebar .admin-sidebar-bottom{padding:15px 2px 0}
+#admin-sidebar .admin-status-link{display:flex;gap:4px;align-items:center;justify-content:center}
+#admin-workspace.sidebar-collapsed #admin-sidebar{padding-left:8px;padding-right:8px}
+#admin-workspace.sidebar-collapsed .admin-sidebar-top{flex-direction:column-reverse;gap:7px;margin-bottom:15px}
+#admin-workspace.sidebar-collapsed #admin-sidebar .admin-back,#admin-workspace.sidebar-collapsed #admin-sidebar .admin-sidebar-toggle{width:100%;min-height:37px;padding:7px 4px}
+#admin-workspace.sidebar-collapsed .admin-toggle-glyph{display:inline-block;transform:rotate(180deg)}
+#admin-workspace.sidebar-collapsed .admin-back-label,#admin-workspace.sidebar-collapsed .admin-side-label,#admin-workspace.sidebar-collapsed .admin-sidebar-title,#admin-workspace.sidebar-collapsed .admin-bottom-label,#admin-workspace.sidebar-collapsed .admin-sidebar-bottom p{display:none}
+#admin-workspace.sidebar-collapsed #admin-nav{display:flex;flex-direction:column;gap:7px}
+#admin-workspace.sidebar-collapsed .admin-side-item{justify-content:center;min-height:45px;padding:9px 4px}
+#admin-workspace.sidebar-collapsed #admin-sidebar .sidebar-dirty{position:absolute;top:4px;right:3px;margin:0}
+#admin-workspace.sidebar-collapsed .admin-sidebar-bottom{text-align:center}
+#admin-workspace.sidebar-collapsed .admin-side-lock{font-size:18px;margin-bottom:12px}
+#admin-workspace.sidebar-collapsed .admin-back-icon{font-size:18px}
+#admin-workspace .admin-main{min-width:0}
+@media(max-width:800px){#admin-workspace{grid-template-columns:minmax(0,1fr)}#admin-workspace.sidebar-collapsed{grid-template-columns:66px minmax(0,1fr)}#admin-workspace.sidebar-collapsed .admin-sidebar{border-right:1px solid rgba(180,139,221,.17);border-bottom:0}#admin-workspace:not(.sidebar-collapsed) #admin-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#view-driver .hq-hero{padding:15px 13px 12px}#hq-profile{flex-basis:100%}#hq-profile .hq-actions{justify-content:flex-start}#view-driver .hq-stat{padding:11px}#admin-workspace.sidebar-collapsed{grid-template-columns:54px minmax(0,1fr)}#admin-workspace.sidebar-collapsed #admin-sidebar{padding-left:4px;padding-right:4px}}
+@media(prefers-reduced-motion:reduce){#admin-workspace{transition:none}}
+
 </style>
 </head>
 <body>
@@ -3857,11 +3912,11 @@
 </nav>
 <section class="dashboard-view" id="view-driver" hidden aria-label="Driver HQ My Runs personal dashboard">
   <div class="hq-hero">
-    <span class="hq-kicker">MYDRAGYPRO / PERSONAL RACING</span>
-    <h2>Driver <span>HQ</span> <small style="font-size:.42em;letter-spacing:.05em;color:#9eb9b8">/ MY RUNS</small></h2>
-    <p class="hq-lead">Your verified racing identity, runs, personal records and achievements — no manual driver-name search. Your personalized account view requires sign-in; individual public racing records remain public.</p>
-    <div id="hq-login"><div class="hq-actions"><button class="hq-button primary" id="hq-signin" type="button">Sign in with Discord</button><button class="hq-button" id="hq-tryagain" type="button">Check session</button></div></div>
-    <div id="hq-profile" hidden><div class="hq-profile"><img class="hq-avatar" id="hq-avatar" alt="Discord avatar" referrerpolicy="no-referrer"/><div><strong id="hq-name">Driver</strong><small id="hq-handle"></small></div><span class="hq-badge" id="hq-member-badge">Membership unknown</span></div><div class="hq-actions"><button class="hq-button" id="hq-refresh" type="button">↻ Refresh My Runs</button><button class="hq-button" id="hq-signout" type="button">Sign out of Driver HQ</button></div></div>
+    <div class="hq-title-row">
+      <div class="hq-title-block"><span class="hq-kicker">MYDRAGYPRO / PERSONAL RACING</span><h2>Driver <span>HQ</span> <small>/ MY RUNS</small></h2></div>
+      <div id="hq-profile" hidden><div class="hq-profile"><img class="hq-avatar" id="hq-avatar" alt="Discord avatar" referrerpolicy="no-referrer"/><div class="hq-profile-copy"><strong id="hq-name">Driver</strong><small id="hq-handle"></small></div><span class="hq-badge" id="hq-member-badge">Membership unknown</span></div><div class="hq-actions"><button class="hq-button" id="hq-refresh" type="button">↻ Refresh My Runs</button><button class="hq-button" id="hq-signout" type="button">Sign out of Driver HQ</button></div></div>
+    </div>
+    <div class="hq-hero-bottom"><p class="hq-lead">Your verified runs, personal bests and achievements — all in one place.</p><div id="hq-login"><div class="hq-actions"><button class="hq-button primary" id="hq-signin" type="button">Sign in with Discord</button><button class="hq-button" id="hq-tryagain" type="button">Check session</button></div></div></div>
     <p class="hq-status" id="hq-status" role="status" aria-live="polite">Checking your Discord session…</p>
   </div>
   <div class="hq-main" id="hq-main" hidden>
@@ -3928,7 +3983,12 @@
 </div><div class="status-legacy-summary" hidden=""><span id="service-overall"></span><span id="service-render"></span><span id="service-upstash"></span><span id="service-config-version"></span></div></div></details>
 </section><section aria-label="MyDragyPro Administration" class="dashboard-view admin-dashboard" hidden="" id="view-admin">
 <div class="admin-titleband"><div><span class="eyebrow">MYDRAGYPRO / RESTRICTED WORKSPACE</span><h2>Administration <span>Center</span></h2><p>One place for access governance, announcements, identities and configuration.</p></div><span class="admin-workspace-state" id="admin-workspace-state">Checking access…</span></div>
-<div class="admin-workspace"><aside class="admin-sidebar"><button class="admin-back admin-workspace-return" data-go-view="racing" type="button">← Back to Racing Dashboard</button><div class="admin-sidebar-title">WORKSPACE</div><nav aria-label="Administration sections" id="admin-nav"><button aria-current="page" class="admin-side-item active" data-service-tab="admin" type="button"><span>▦</span><span>Overview<small>Session &amp; shortcuts</small></span></button><button class="admin-side-item" data-service-tab="features" disabled="" type="button"><span>◈</span><span>Feature Access<small>Governance &amp; roles</small></span><i class="sidebar-dirty" id="feature-dirty-dot" hidden aria-label="Unpublished changes" title="Unpublished changes"></i></button><button class="admin-side-item" data-service-tab="announcements" disabled="" type="button"><span>✦</span><span>Announcements<small>In-app messages</small></span><i class="sidebar-dirty" id="announcement-dirty-dot" hidden aria-label="Unpublished changes" title="Unpublished changes"></i></button><button class="admin-side-item" data-service-tab="linked" disabled="" type="button"><span>⌁</span><span>Linked Accounts<small>Discord &amp; OAuth</small></span></button><button class="admin-side-item" data-service-tab="config" disabled="" type="button"><span>⚙</span><span>Configuration<small>Read-only inspection</small></span></button></nav><div class="admin-sidebar-bottom"><div class="admin-side-lock">♧   Server-enforced security</div><p>Permissions and destructive actions remain enforced by the server.</p><button class="admin-back admin-status-link" data-go-view="status" type="button">◉ Public service status</button></div></aside>
+<div class="admin-workspace" id="admin-workspace"><aside class="admin-sidebar" id="admin-sidebar" aria-label="Administration navigation">
+  <div class="admin-sidebar-top"><button class="admin-back admin-workspace-return" data-go-view="racing" type="button" aria-label="Back to Racing Dashboard" title="Back to Racing Dashboard"><span class="admin-back-icon" aria-hidden="true">←</span><span class="admin-back-label"> Back to Racing Dashboard</span></button>
+    <button id="admin-sidebar-toggle" class="admin-sidebar-toggle" type="button" aria-controls="admin-nav" aria-expanded="true" aria-label="Collapse Administration navigation" title="Collapse Administration navigation"><span class="admin-toggle-glyph" aria-hidden="true">◀</span><span class="admin-toggle-label">Collapse</span></button></div>
+  <div class="admin-sidebar-title">WORKSPACE</div><nav aria-label="Administration sections" id="admin-nav"><button class="admin-side-item active" data-service-tab="admin" type="button" aria-label="Overview" title="Overview — Session &amp; shortcuts" aria-current="page"><span class="admin-side-icon" aria-hidden="true">▦</span><span class="admin-side-label">Overview<small>Session &amp; shortcuts</small></span></button><button class="admin-side-item" data-service-tab="features" type="button" aria-label="Feature Access" title="Feature Access — Governance &amp; roles" disabled=""><span class="admin-side-icon" aria-hidden="true">◈</span><span class="admin-side-label">Feature Access<small>Governance &amp; roles</small></span><i class="sidebar-dirty" id="feature-dirty-dot" hidden aria-label="Unpublished changes" title="Unpublished changes"></i></button><button class="admin-side-item" data-service-tab="announcements" type="button" aria-label="Announcements" title="Announcements — In-app messages" disabled=""><span class="admin-side-icon" aria-hidden="true">✦</span><span class="admin-side-label">Announcements<small>In-app messages</small></span><i class="sidebar-dirty" id="announcement-dirty-dot" hidden aria-label="Unpublished changes" title="Unpublished changes"></i></button><button class="admin-side-item" data-service-tab="linked" type="button" aria-label="Linked Accounts" title="Linked Accounts — Discord &amp; OAuth" disabled=""><span class="admin-side-icon" aria-hidden="true">⌁</span><span class="admin-side-label">Linked Accounts<small>Discord &amp; OAuth</small></span></button><button class="admin-side-item" data-service-tab="config" type="button" aria-label="Configuration" title="Configuration — Read-only inspection" disabled=""><span class="admin-side-icon" aria-hidden="true">⚙</span><span class="admin-side-label">Configuration<small>Read-only inspection</small></span></button></nav>
+  <div class="admin-sidebar-bottom"><div class="admin-side-lock"><span aria-hidden="true">♧</span><span class="admin-bottom-label"> Server-enforced security</span></div><p>Permissions and destructive actions remain enforced by the server.</p><button class="admin-back admin-status-link" data-go-view="status" type="button" aria-label="Public service status" title="Public service status"><span class="admin-back-icon" aria-hidden="true">◉</span><span class="admin-back-label"> Public service status</span></button></div>
+</aside>
 <div class="admin-main"><div class="admin-panel-intro"><span class="eyebrow" id="admin-section-kicker">ADMIN OVERVIEW</span><h3 id="admin-section-heading">Welcome to your workspace</h3><p id="admin-section-description">Verify your Discord administrator identity to unlock the management sections.</p></div><div id="admin-panels"><div class="admin-pane" id="service-admin-view"><div class="admin-welcome"><div><span class="admin-welcome-mark">✦</span><span class="eyebrow" id="admin-welcome-eyebrow">SECURE ACCESS</span><h4 id="admin-welcome-title">Your control room starts here.</h4><p id="admin-welcome-description">Sign in with Discord to manage the connected services. Your existing identity, authorization and deletion safeguards are unchanged.</p><div class="admin-session-summary" id="admin-session-summary" hidden aria-live="polite"><span class="session-check">● Session active</span><strong id="admin-session-user">Discord administrator</strong><span id="admin-session-countdown">Expiry information pending</span></div></div><div class="admin-shortcuts" id="admin-shortcuts"><strong id="admin-shortcuts-title">Management shortcuts · Sign in to unlock</strong><button class="admin-shortcut" data-admin-shortcut="features" type="button" disabled><span class="shortcut-icon" aria-hidden="true">🛡️</span><span><b>Feature Governance</b><small>Review access policies &amp; roles</small></span><span aria-hidden="true">↗</span></button><button class="admin-shortcut" data-admin-shortcut="announcements" type="button" disabled><span class="shortcut-icon" aria-hidden="true">📣</span><span><b>Announcements</b><small>Preview &amp; publish user updates</small></span><span aria-hidden="true">↗</span></button><button class="admin-shortcut" data-admin-shortcut="linked" type="button" disabled><span class="shortcut-icon" aria-hidden="true">🔗</span><span><b>Linked Accounts</b><small>Inspect Discord &amp; OAuth identities</small></span><span aria-hidden="true">↗</span></button><button class="admin-shortcut" data-admin-shortcut="config" type="button" disabled><span class="shortcut-icon" aria-hidden="true">⚙️</span><span><b>Service Configuration</b><small>Explore published service settings</small></span><span aria-hidden="true">↗</span></button></div></div>
 <div class="admin-auth-card">
 <div class="admin-auth-copy">
@@ -6467,6 +6527,24 @@ linkedEl('linked-reload').addEventListener('click',linkedLoad);
       if (section === 'linked') linkedLoad();
       if (section === 'config') serviceLoadConfig();
     }
+    // Presentation state only: existing service-tab buttons and permission checks remain authoritative.
+    const adminSidebarWorkspace = document.getElementById('admin-workspace');
+    const adminSidebarToggle = document.getElementById('admin-sidebar-toggle');
+    function setAdminSidebarCollapsed(collapsed) {
+      adminSidebarWorkspace.classList.toggle('sidebar-collapsed', collapsed);
+      adminSidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+      const action = collapsed ? 'Expand' : 'Collapse';
+      adminSidebarToggle.setAttribute('aria-label', action + ' Administration navigation');
+      adminSidebarToggle.title = action + ' Administration navigation';
+    }
+    let adminSidebarSaved = null;
+    try { adminSidebarSaved = localStorage.getItem('mydragypro-admin-sidebar-collapsed'); } catch (_) {}
+    setAdminSidebarCollapsed(adminSidebarSaved !== 'false');
+    adminSidebarToggle.addEventListener('click', () => {
+      const collapsed = !adminSidebarWorkspace.classList.contains('sidebar-collapsed');
+      setAdminSidebarCollapsed(collapsed);
+      try { localStorage.setItem('mydragypro-admin-sidebar-collapsed', String(collapsed)); } catch (_) {}
+    });
     $('#admin-nav').addEventListener('click', event => { const item=event.target.closest('[data-service-tab]'); if (item) showAdminSection(item.dataset.serviceTab) });
     $('#admin-shortcuts').addEventListener('click', event => { const item=event.target.closest('[data-admin-shortcut]'); if (item && !item.disabled) showAdminSection(item.dataset.adminShortcut) });
     function announcementDirty() { return Boolean(announcementState.loaded && announcementState.savedFingerprint !== null && announcementFingerprint() !== announcementState.savedFingerprint); }
