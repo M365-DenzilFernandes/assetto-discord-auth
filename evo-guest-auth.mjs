@@ -34,10 +34,28 @@ export function installEvoGuestRoutes({app, axios, upstashCommand, CLIENT_ID, CL
   const error = (res, code, message) => res.status(code).json({authenticated:false, guest:false,
     authorized:false, error:message});
 
+  // Log only the failing stage and status. Never log OAuth codes, tokens or Discord identities.
+  const logStage = (stage, e) => console.warn('[EVO GUEST] ' + stage + ' failed:', e.response?.status || e.code || e.message);
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // Only GETs are retried. OAuth authorization-code exchange is one-time and must not be replayed.
+  async function discordGet(stage, url, options) {
+    for (let attempt=0; attempt<3; attempt++) {
+      try { return await axios.get(url, options); }
+      catch (e) {
+        if (e.response?.status !== 429 || attempt === 2) { logStage(stage, e); throw e; }
+        const header = Number(e.response.headers?.['retry-after']);
+        const body = Number(e.response.data?.retry_after);
+        const wait = Math.min(5000, Math.max(250, Math.ceil((Number.isFinite(body) && body > 0 ? body * 1000 : Number.isFinite(header) && header > 0 ? header * 1000 : 1000))));
+        console.warn('[EVO GUEST] ' + stage + ' rate limited; retrying after ' + wait + 'ms');
+        await delay(wait);
+      }
+    }
+  }
+
   async function guest(discordId) {
     if (!/^\d{17,22}$/.test(discordId)) return false;
     // This is an authorization decision, so do NOT reuse cached Linked Accounts roles.
-    const reply = await axios.get(`https://discord.com/api/v10/guilds/${GUILD_ID}/members/${discordId}`, {
+    const reply = await discordGet('guild-role-lookup', `https://discord.com/api/v10/guilds/${GUILD_ID}/members/${discordId}`, {
       headers:{Authorization:`Bot ${bot}`}, timeout:7000,
       validateStatus:s=>s===200 || s===404
     });
@@ -88,11 +106,13 @@ export function installEvoGuestRoutes({app, axios, upstashCommand, CLIENT_ID, CL
       const consumed=json(await upstashCommand('GETDEL',key('state',state)));
       if (consumed?.status!=='pending' || !equal(consumed.challenge, record.challenge))
         return res.status(400).type('html').send('<h2>Login already used.</h2>');
-      const tokenReply=await axios.post('https://discord.com/api/oauth2/token',new URLSearchParams({
+      let tokenReply;
+      try { tokenReply=await axios.post('https://discord.com/api/oauth2/token',new URLSearchParams({
         client_id:CLIENT_ID,client_secret:CLIENT_SECRET,grant_type:'authorization_code',
         code,redirect_uri:REDIRECT_URI}),{
           headers:{'Content-Type':'application/x-www-form-urlencoded'},timeout:10000});
-      const profile=await axios.get('https://discord.com/api/users/@me',{
+      } catch(e) { logStage('oauth-token-exchange', e); throw e; }
+      const profile=await discordGet('oauth-profile', 'https://discord.com/api/users/@me',{
         headers:{Authorization:`Bearer ${tokenReply.data.access_token}`},timeout:10000});
       const id=String(profile.data?.id || '');
       if (!/^\d{17,22}$/.test(id)) throw Error('Invalid Discord identity');
