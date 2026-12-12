@@ -1,4 +1,5 @@
 import express from "express";
+import { installEvoGuestRoutes } from "./evo-guest-auth.mjs";
 import axios from "axios";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -2307,7 +2308,13 @@ function renderAuthPage({ success, title, message, provider = "Discord" }) {
 </body>
 </html>`;
 }
+const handleEvoGuestCallback = installEvoGuestRoutes({app, axios, upstashCommand,
+    CLIENT_ID, CLIENT_SECRET, REDIRECT_URI,
+    UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN});
 app.get("/callback", async (req, res) => {
+    if (String(req.query.state || '').startsWith('evo1.')) {
+        return handleEvoGuestCallback(req,res,String(req.query.state || ''),String(req.query.code || ''));
+    }
     try {
         const code = cleanText(
             req.query.code,
