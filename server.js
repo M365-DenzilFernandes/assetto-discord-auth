@@ -4112,7 +4112,7 @@ app.post(
             if (type === "live_race") {
                 if (liveRaceType === "roll") {
                     modeKey = "live:roll";
-                    modeLabel = "Live Roll ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ 50ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“120 km/h formation ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ Finish 200 km/h";
+                    modeLabel = "Live Roll ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ 50ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ120 km/h formation ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ Finish 200 km/h";
                     finishType = "speed_kmh";
                     finishValue = 200;
                 } else {
@@ -4124,7 +4124,7 @@ app.post(
                         });
                     }
                     modeKey = dragModeIndex === 2 ? "distance:1320" : "distance:2640";
-                    modeLabel = dragModeIndex === 2 ? "Live Drag ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ 1/4 Mile" : "Live Drag ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ 1/2 Mile";
+                    modeLabel = dragModeIndex === 2 ? "Live Drag ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ 1/4 Mile" : "Live Drag ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ 1/2 Mile";
                     finishType = "distance_m";
                     finishValue = dragModeIndex === 2 ? 402.336 : 804.672;
                 }
@@ -4908,7 +4908,7 @@ function normalizeTeleportSection(value) {
         end_group: cleanRunObjectText(value.end_group, 80),
         end_point: endPoint,
         end_index: finiteRunNumber(value.end_index, "teleport.end_index", -1000000, 1000000, true),
-        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} ÃƒÂ¢Ã¢â‚¬ Ã¢â‚¬â„¢ ${endPoint}`,
+        route_name: cleanRunObjectText(value.route_name, 220) || `${startPoint} ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬ ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ ${endPoint}`,
         loop_id: cleanRunObjectText(value.loop_id, 80),
         leg_number: finiteRunNumber(value.leg_number, "teleport.leg_number", 0, 10000, true),
         personal_best: runBoolean(value.personal_best),
@@ -6162,6 +6162,400 @@ app.post("/runs/:runId/webhook-status", requireRunStorage, resolveRunIdentity, a
     }
 });
 
+// =========================================================
+// Driver HQ: ordinary-user OAuth. Never reuse admin cookies or privileges.
+// Only Discord-verified identities may enter the personal inventory.
+// =========================================================
+const DRIVER_CALLBACK_URI = String(process.env.MYDRAGYPRO_DRIVER_REDIRECT_URI || "https://runs.mydragypro.com/driver/auth/callback").trim();
+const DRIVER_STATE_PREFIX = "mydragypro:driver:oauth-state:";
+const DRIVER_SESSION_PREFIX = "mydragypro:driver:session:";
+const DRIVER_SESSION_COOKIE = "__Secure-mdp_driver_session";
+const DRIVER_SESSION_SECONDS = 60 * 60 * 12;
+const DRIVER_STATE_SECONDS = 600;
+const DRIVER_SCAN_CHUNK = 250;
+function driverConfigured() {
+    return Boolean(CLIENT_ID && CLIENT_SECRET && /^https:\/\//.test(DRIVER_CALLBACK_URI)
+        && UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN);
+}
+function driverCookieToken(req) {
+    const token = parseRequestCookies(req)[DRIVER_SESSION_COOKIE] || "";
+    return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : "";
+}
+function driverSessionKey(token) { return `${DRIVER_SESSION_PREFIX}${sha256Text(token)}`; }
+function driverStateKey(token) { return `${DRIVER_STATE_PREFIX}${sha256Text(token)}`; }
+function driverSetStateCookie(res, state) {
+    res.append("Set-Cookie", `__Secure-mdp_driver_state=${encodeURIComponent(state)}; Path=/driver/auth; Max-Age=${DRIVER_STATE_SECONDS}; HttpOnly; Secure; SameSite=Lax`);
+}
+function driverClearStateCookie(res) {
+    res.append("Set-Cookie", "__Secure-mdp_driver_state=; Path=/driver/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
+}
+function driverSetCookie(res, token) {
+    res.append("Set-Cookie", `${DRIVER_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/driver; Max-Age=${DRIVER_SESSION_SECONDS}; HttpOnly; Secure; SameSite=Lax`);
+}
+function driverClearCookie(res) {
+    res.append("Set-Cookie", `${DRIVER_SESSION_COOKIE}=; Path=/driver; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax`);
+}
+async function driverReadSession(req) {
+    const token = driverCookieToken(req);
+    if (!token) return { token, session: null };
+    const session = parseStoredJson(await upstashCommand("GET", driverSessionKey(token)), "driver session");
+    return { token, session: session?.version === 1 && /^\d{5,30}$/.test(String(session.discord_id || ""))
+        && Number(session.expires_at) > Date.now() ? session : null };
+}
+app.use("/driver", prepareAdminAuthResponse);
+app.get("/driver/auth/login", async (req, res) => {
+    if (!driverConfigured()) return sendDriverAuthPage(res, 503, false, "Driver sign-in unavailable", "Configure Discord OAuth and Upstash for Driver HQ.");
+    try {
+        const state = randomUrlToken();
+        await upstashCommand("SET", driverStateKey(state), JSON.stringify({
+            v: 1, callback: DRIVER_CALLBACK_URI, agent: sha256Text(req.get("User-Agent") || "")
+        }), "EX", DRIVER_STATE_SECONDS);
+        driverSetStateCookie(res, state);
+        const params = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: DRIVER_CALLBACK_URI,
+            response_type: "code", scope: "identify", state });
+        return res.redirect(302, `https://discord.com/oauth2/authorize?${params}`);
+    } catch (error) {
+        console.error("[DRIVER] OAuth start failed:", error.message);
+        return sendDriverAuthPage(res, 503, false, "Sign-in unavailable", "Unable to initiate secure Discord sign-in.");
+    }
+});
+function sendDriverAuthPage(res, status, success, title, message) {
+    const nonce = crypto.randomBytes(16).toString("base64");
+    res.set("Content-Security-Policy", `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'`);
+    const result = JSON.stringify({ type: "mydragypro-driver-auth-complete", success });
+    return res.status(status).type("html").send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title><style nonce="${nonce}">body{font:16px system-ui;background:#080e14;color:#effff6;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px}main{border:1px solid #34615c;border-radius:16px;padding:38px;max-width:420px}h1{color:#46f58b}p{line-height:1.6;color:#b4c8c7}button{background:#193f37;border:1px solid #46f58b;color:white;border-radius:8px;padding:12px 20px;cursor:pointer}</style><main><h1>${htmlEscape(title)}</h1><p>${htmlEscape(message)}</p><button id="close">Close window</button></main><script nonce="${nonce}">try{window.opener?.postMessage(${result},location.origin)}catch{}document.getElementById('close').onclick=()=>window.close()</script></html>`);
+}
+app.get("/driver/auth/callback", async (req, res) => {
+    const browserState = parseRequestCookies(req).__Secure-mdp_driver_state || "";
+    driverClearStateCookie(res);
+    if (req.query.error) return sendDriverAuthPage(res, 400, false, "Sign-in cancelled", "Discord authorization was declined.");
+    const state = cleanText(req.query.state, 100), code = cleanText(req.query.code, 500);
+    if (!driverConfigured() || !/^[A-Za-z0-9_-]{43}$/.test(state) || !secureEqualText(state, browserState) || !code)
+        return sendDriverAuthPage(res, 400, false, "Invalid sign-in", "Missing or invalid OAuth response.");
+    try {
+        const stored = parseStoredJson(await upstashCommand("GETDEL", driverStateKey(state)), "driver OAuth state");
+        if (stored?.v !== 1 || stored.callback !== DRIVER_CALLBACK_URI || !secureEqualText(stored.agent, sha256Text(req.get("User-Agent") || "")))
+            return sendDriverAuthPage(res, 400, false, "Sign-in expired", "Start a new Discord sign-in from Driver HQ.");
+        const tokenResponse = await axios.post("https://discord.com/api/oauth2/token",
+            new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: "authorization_code",
+                code, redirect_uri: DRIVER_CALLBACK_URI }),
+            { headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeout: 10000 });
+        const accessToken = cleanText(tokenResponse.data?.access_token, 500);
+        if (!accessToken) throw new Error("Missing Discord access token");
+        const profileResponse = await axios.get("https://discord.com/api/users/@me", {
+            headers: { Authorization: `Bearer ${accessToken}` }, timeout: 10000
+        });
+        const user = profileResponse.data || {};
+        if (!/^\d{5,30}$/.test(String(user.id || ""))) throw new Error("Invalid Discord identity");
+        const now = Date.now(), token = randomUrlToken();
+        const session = {
+            version: 1, discord_id: String(user.id), username: cleanText(user.username, 80),
+            display_name: cleanText(user.global_name || user.username, 100),
+            avatar: /^[a-f0-9_]{1,100}$/.test(String(user.avatar || "")) ? String(user.avatar) : null,
+            created_at: now, expires_at: now + DRIVER_SESSION_SECONDS * 1000,
+            csrf: randomUrlToken()
+        };
+        const prior = driverCookieToken(req);
+        const commands = [["SET", driverSessionKey(token), JSON.stringify(session), "EX", DRIVER_SESSION_SECONDS]];
+        if (prior) commands.push(["DEL", driverSessionKey(prior)]);
+        await upstashPipeline(commands);
+        driverSetCookie(res, token);
+        return sendDriverAuthPage(res, 200, true, "Welcome to Driver HQ", "Your Discord session is ready. Return to My Runs.");
+    } catch (error) {
+        console.error("[DRIVER] OAuth callback failed:", error.response?.status || error.message);
+        return sendDriverAuthPage(res, 502, false, "Sign-in failed", "Discord verification could not be completed.");
+    }
+});
+async function driverRequire(req, res, next) {
+    if (!driverConfigured()) return res.status(503).json({ success: false, error: "Driver sign-in is not configured." });
+    try {
+        const { token, session } = await driverReadSession(req);
+        if (!session) {
+            if (token) { await upstashCommand("DEL", driverSessionKey(token)).catch(() => {}); driverClearCookie(res); }
+            return res.status(401).json({ success: false, error: "Sign in to Driver HQ with Discord." });
+        }
+        req.driverSession = session;
+        next();
+    } catch (error) {
+        console.error("[DRIVER] Session verification failed:", error.message);
+        return res.status(503).json({ success: false, error: "Driver session temporarily unavailable." });
+    }
+}
+app.get("/driver/session", async (req, res) => {
+    if (!driverConfigured()) return res.status(503).json({ success: false, configured: false, authenticated: false });
+    try {
+        const { token, session } = await driverReadSession(req);
+        if (!session && token) { await upstashCommand("DEL", driverSessionKey(token)).catch(() => {}); driverClearCookie(res); }
+        return res.json({ success: true, configured: true, authenticated: Boolean(session),
+            profile: session ? driverProfile(session) : null,
+            csrf_token: session?.csrf || null,
+            expires_at: session ? new Date(session.expires_at).toISOString() : null });
+    } catch (error) { return res.status(503).json({ success: false, authenticated: false, error: "Driver session unavailable." }); }
+});
+function driverProfile(session) {
+    const id = session.discord_id;
+    return { id, username: session.username, display_name: session.display_name,
+        avatar_url: session.avatar ? `https://cdn.discordapp.com/avatars/${id}/${session.avatar}.${session.avatar.startsWith("a_") ? "gif" : "png"}?size=128`
+            : `https://cdn.discordapp.com/embed/avatars/${(Number(BigInt(id) >> 22n) % 6)}.png` };
+}
+app.post("/driver/auth/logout", driverRequire, async (req, res) => {
+    if (!requestOriginMatchesHost(req) || !secureEqualText(req.get("X-CSRF-Token") || "", req.driverSession.csrf))
+        return res.status(403).json({ success: false, error: "Invalid sign-out request." });
+    try {
+        await upstashCommand("DEL", driverSessionKey(driverCookieToken(req)));
+        driverClearCookie(res);
+        return res.json({ success: true, authenticated: false });
+    } catch (error) { return res.status(503).json({ success: false, error: "Sign-out unavailable." }); }
+});
+// Build the authorization set from the immutable verified identity graph plus
+// current OAuth links. Never match by display name, country, or arbitrary ID.
+async function driverAuthorizedIdentities(discordId) {
+    const guids = new Set();
+    const accountId = cleanAccountId(await upstashCommand("GET", identityDiscordKey(discordId)));
+    let account = null;
+    if (accountId) {
+        const candidate = await loadIdentityAccount(accountId);
+        if (candidate && boundedUnique(candidate.discord_ids).includes(discordId)) {
+            account = candidate;
+            const candidateGuids = boundedUnique(candidate.ac_guids);
+            for (const acGuid of candidateGuids) {
+                const guid = normalizeAcGuid(acGuid);
+                if (!guid) continue;
+                if (cleanAccountId(await upstashCommand("GET", identityAcKey(guid))) === accountId) guids.add(guid);
+            }
+        }
+    }
+    // Legacy links have no per-Discord reverse index. Enumerate until SCAN
+    // completes and verify the stored Discord account, not a client parameter.
+    let cursor = "0", scans = 0;
+    do {
+        const result = await upstashCommand("SCAN", cursor, "MATCH", DISCORD_LINK_KEY_PREFIX + "*", "COUNT", 250);
+        if (!Array.isArray(result) || result.length < 2) throw new Error("Invalid legacy OAuth index");
+        cursor = String(result[0]);
+        const keys = (result[1] || []).filter(key => key.startsWith(DISCORD_LINK_KEY_PREFIX));
+        for (let index = 0; index < keys.length; index += 100) {
+            const chunk = keys.slice(index, index + 100);
+            const values = await upstashCommand("MGET", ...chunk);
+            chunk.forEach((key, item) => {
+                const entry = parseStoredJson(values?.[item], "verified Discord link");
+                const guid = normalizeAcGuid(key.slice(DISCORD_LINK_KEY_PREFIX.length));
+                if (guid && String(entry?.discord_id || "") === discordId) guids.add(guid);
+            });
+        }
+        if (++scans > 1000) throw new Error("Legacy OAuth index exceeds safety limit");
+    } while (cursor !== "0");
+    for (const guid of [...guids]) {
+        const pointer = cleanAccountId(await upstashCommand("GET", identityAcKey(guid)));
+        if (!pointer) continue;
+        if (pointer === account?.account_id) continue;
+        const ownerAccount = await loadIdentityAccount(pointer);
+        if (!ownerAccount || !boundedUnique(ownerAccount.discord_ids).includes(discordId)) guids.delete(guid);
+    }
+    const digests = [...guids].map(guid => ({ guid, player_key: runDigest(guid) }));
+    return { account_id: account?.account_id || null, steam_ids: boundedUnique(account?.steam_ids), digests,
+        playerKeys: new Set(digests.map(entry => entry.player_key)) };
+}
+async function driverRunIds(identities, maximumPerIndex = null) {
+    const ids = new Set();
+    for (const playerKey of identities.playerKeys) {
+        let offset = 0;
+        while (true) {
+            const count = maximumPerIndex ? Math.min(DRIVER_SCAN_CHUNK, maximumPerIndex - offset) : DRIVER_SCAN_CHUNK;
+            if (count <= 0) break;
+            const batch = await upstashCommand("ZREVRANGE", runPlayerIndexKey(playerKey), offset, offset + count - 1);
+            if (!Array.isArray(batch) || !batch.length) break;
+            for (const id of batch) { const runId = cleanRunId(id); if (runId) ids.add(runId); }
+            offset += batch.length;
+            if (batch.length < count) break;
+        }
+    }
+    return [...ids];
+}
+async function driverLoadOwnedRuns(ids, identities) {
+    const results = [];
+    for (let offset = 0; offset < ids.length; offset += DRIVER_SCAN_CHUNK) {
+        const records = await loadStoredRuns(ids.slice(offset, offset + DRIVER_SCAN_CHUNK));
+        for (const record of records) {
+            if (record && identities.playerKeys.has(String(record.player_key || "")) && cleanRunId(record.run_id)) results.push(record);
+        }
+    }
+    return results;
+}
+function driverGroups(records) {
+    const garage = new Map(), tracks = new Map(), routes = new Map(), bests = new Map();
+    const days = new Map(), types = new Map(), progression = [];
+    let valid = 0, invalid = 0, eligible = 0;
+    const sorted = records.slice().sort((a,b) => runRecordCreatedAt(a) - runRecordCreatedAt(b) || a.run_id.localeCompare(b.run_id));
+    const monthStart = Math.floor((Date.now() - 30 * 86400000) / 1000), month = [];
+    for (const record of sorted) {
+        const kind = cleanRunType(record.run_type), time = runRecordCreatedAt(record);
+        if (!kind) continue;
+        const good = record.validity?.valid === true;
+        if (good) valid++; else invalid++;
+        if (record.leaderboard_eligible === true) eligible++;
+        types.set(kind, (types.get(kind) || 0) + 1);
+        const day = new Date(time * 1000).toISOString().slice(0,10);
+        days.set(day, (days.get(day) || 0) + 1);
+        if (time >= monthStart) month.push(record);
+        const carKey = cleanRunObjectText(record.car?.id, 120) || runRecordCarName(record);
+        const trackKey = runRecordTrackKey(record) || runRecordTrackText(record) || "Unknown";
+        const routeKey = kind === "teleport" ? runRecordRouteKey(record) : "";
+        const car = garage.get(carKey) || { id: carKey, name: runRecordCarName(record), runs: 0, valid: 0, latest_at: 0, best_time_s: null };
+        car.runs++; if (good) car.valid++; car.latest_at = Math.max(car.latest_at, time);
+        if (good && (car.best_time_s === null || runRecordElapsed(record) < car.best_time_s)) car.best_time_s = record.elapsed_time_s;
+        garage.set(carKey, car);
+        const track = tracks.get(trackKey) || { key: trackKey, name: runRecordTrackText(record) || "Unknown", runs: 0, valid: 0 };
+        track.runs++; if (good) track.valid++; tracks.set(trackKey, track);
+        if (kind === "teleport" && routeKey) {
+            const route = routes.get(routeKey) || { key: routeKey, ...publicRunRoute(record), runs: 0, valid: 0, best_time_s: null };
+            route.runs++; if (good) route.valid++;
+            if (good && (route.best_time_s === null || runRecordElapsed(record) < route.best_time_s)) route.best_time_s = record.elapsed_time_s;
+            routes.set(routeKey, route);
+        }
+        // Category leaderboard/PB: timed type + car + exact track (or directional route).
+        if (record.leaderboard_eligible === true && Number.isFinite(runRecordElapsed(record))) {
+            const key = JSON.stringify([kind, carKey, trackKey, routeKey]);
+            const prior = bests.get(key);
+            if (!prior || betterRunRecord(record, prior.record)) {
+                bests.set(key, { key, record, run_type: kind, car: runRecordCarName(record), track: runRecordTrackText(record), route: publicRunRoute(record), rank: null });
+                progression.push({ day, recorded_at: time, improved: Boolean(prior), run_type: kind, car: runRecordCarName(record), track: runRecordTrackText(record), route_key: routeKey, time_s: record.elapsed_time_s, run_id: record.run_id });
+            }
+        }
+    }
+    const monthDays = new Map(), monthNames = new Set(), monthRoutes = new Set();
+    const previousCars = new Set(), previousRoutes = new Set();
+    for (const run of sorted) {
+        if (runRecordCreatedAt(run) >= monthStart) continue;
+        previousCars.add(cleanRunObjectText(run.car?.id, 120) || runRecordCarName(run));
+        const oldRoute = run.run_type === "teleport" ? runRecordRouteKey(run) : "";
+        if (oldRoute) previousRoutes.add(oldRoute);
+    }
+    for (const run of month) {
+        const date = new Date(runRecordCreatedAt(run) * 1000).toISOString().slice(0,10);
+        monthDays.set(date, (monthDays.get(date) || 0) + 1);
+        monthNames.add(cleanRunObjectText(run.car?.id, 120) || runRecordCarName(run));
+        const route = run.run_type === "teleport" ? runRecordRouteKey(run) : "";
+        if (route) monthRoutes.add(route);
+    }
+    const bestDay = [...monthDays].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]))[0] || null;
+    const recent = records.slice().sort((a,b)=>runRecordCreatedAt(b)-runRecordCreatedAt(a)).slice(0,20);
+    return {
+        summary: { total_runs: records.length, valid_runs: valid, invalid_runs: invalid, leaderboard_eligible: eligible,
+            cars: garage.size, tracks: tracks.size, routes: routes.size, personal_records: bests.size },
+        by_type: [...types].map(([type,count])=>({type,count})).sort((a,b)=>b.count-a.count),
+        daily: [...days].sort(([a],[b])=>a.localeCompare(b)).map(([day,count])=>({day,count})),
+        garage: [...garage.values()].sort((a,b)=>b.runs-a.runs || a.name.localeCompare(b.name)),
+        tracks: [...tracks.values()].sort((a,b)=>b.runs-a.runs || a.name.localeCompare(b.name)),
+        routes: [...routes.values()].sort((a,b)=>b.runs-a.runs),
+        bests: [...bests.values()], progression,
+        recap: { window_days: 30, runs: month.length, valid_runs: month.filter(r=>r.validity?.valid===true).length,
+            cars_driven: monthNames.size, routes_driven: monthRoutes.size,
+            new_cars: [...monthNames].filter(car=>!previousCars.has(car)).length,
+            new_routes: [...monthRoutes].filter(route=>!previousRoutes.has(route)).length,
+            pb_improvements: progression.filter(item=>item.improved && item.recorded_at >= monthStart).length,
+            busiest_day: bestDay ? { date: bestDay[0], runs: bestDay[1] } : null },
+        recent_runs: recent.map(publicRunRecord).filter(Boolean)
+    };
+}
+async function driverRankBests(bests) {
+    // Compute ranks only for the user's exact PB categories, not approximate
+    // public top-10 positions or client-reported rank values.
+    const relevant = new Map(bests.map(best => [best.key, best]));
+    const types = [...new Set(bests.map(best=>best.run_type))];
+    if (!types.length) return;
+    const rivals = new Map();
+    await scanEligibleRunRecords(types, record => {
+        const key = JSON.stringify([record.run_type, cleanRunObjectText(record.car?.id, 120) || runRecordCarName(record),
+            runRecordTrackKey(record) || runRecordTrackText(record) || "Unknown",
+            record.run_type === "teleport" ? runRecordRouteKey(record) : ""]);
+        if (!relevant.has(key)) return;
+        const identity = runRecordDriverKey(record);
+        const matchKey = `${key}\n${identity}`;
+        const previous = rivals.get(matchKey);
+        if (betterRunRecord(record, previous)) rivals.set(matchKey, record);
+    });
+    for (const best of bests) {
+        const own = runRecordElapsed(best.record);
+        let faster = 0, total = 0;
+        for (const [key, record] of rivals) {
+            if (!key.startsWith(best.key + "\n")) continue;
+            total++;
+            if (runRecordElapsed(record) < own) faster++;
+        }
+        best.rank = faster + 1;
+        best.total_drivers = total;
+    }
+}
+app.get("/driver/hq", driverRequire, requireRunStorage, async (req, res) => {
+    try {
+        const discordId = req.driverSession.discord_id;
+        const identities = await driverAuthorizedIdentities(discordId);
+        const ids = await driverRunIds(identities);
+        const runs = await driverLoadOwnedRuns(ids, identities);
+        const computed = driverGroups(runs);
+        // Rankings may depend on a large public leaderboard inventory. If this
+        // calculation fails, keep verified personal metrics and mark rank unknown.
+        let rankings_available = true;
+        try { await driverRankBests(computed.bests); }
+        catch (error) { rankings_available = false; console.warn("[DRIVER] Rankings unavailable:", error.message); }
+        const bests = computed.bests.map(({ record, ...item }) => ({ ...item, run: publicRunRecord(record) }));
+        const activities = await Promise.all(identities.digests.map(async ({ guid }) => {
+            const raw = await upstashCommand("GET", appActivityKeyForDigest(guid));
+            const activity = parseStoredJson(raw, "driver app activity");
+            return activity?.identity === guid ? {
+                guid, driver_name: cleanText(activity.driver_name, 100),
+                nation: cleanText(activity.nation, 12), app_version: cleanText(activity.app_version, 40),
+                opened_at: String(activity.opened_at || "")
+            } : { guid, driver_name: null, nation: null, app_version: null, opened_at: null };
+        }));
+        const last = activities.filter(a=>a.opened_at).sort((a,b)=>b.opened_at.localeCompare(a.opened_at))[0] || null;
+        const latestRun = runs.sort((a,b)=>runRecordCreatedAt(b)-runRecordCreatedAt(a))[0] || null;
+        const roleDefinitions = await linkedGuildRoleDefinitions();
+        const roles = await linkedMemberRoles(discordId, roleDefinitions);
+        let entitlement = null;
+        try { if (PROSUBSCRIBER_DISCORD_URL) entitlement = await getDiscordUpdateEntitlement(discordId); }
+        catch (error) { console.warn("[DRIVER] Membership unavailable:", error.message); }
+        const identityLabels = activities.map(({ guid, ...activity }) => ({
+            // Only expose a compact public-facing fingerprint of a verified identity.
+            fingerprint: sha256Text(guid).slice(0,12), ...activity
+        }));
+        const payload = { success: true, profile: driverProfile(req.driverSession),
+            membership: { active: entitlement?.active ?? null, tier: entitlement?.tier || "Unknown",
+                source: entitlement?.source || "unavailable", roles, roles_available: roles !== null },
+            connections: { verified: identities.digests.length > 0, count: identities.digests.length,
+                steam_connected: identities.steam_ids.length > 0, identities: identityLabels },
+            activity: { last_app_opened_at: last?.opened_at || null, last_reported_client_version: last?.app_version || null,
+                latest_run_client_version: latestRun?.app_version || null, latest_run_at: latestRun ? new Date(runRecordCreatedAt(latestRun)*1000).toISOString() : null },
+            summary: computed.summary, by_type: computed.by_type, daily: computed.daily,
+            garage: computed.garage, tracks: computed.tracks, routes: computed.routes,
+            bests, progression: computed.progression, recap: computed.recap, recent_runs: computed.recent_runs,
+            rankings_available, server_time: nowUnixSeconds() };
+        return res.json(payload);
+    } catch (error) {
+        console.error("[DRIVER] Dashboard unavailable:", error.response?.status || error.message);
+        return res.status(503).json({ success: false, error: "Your verified racing history is temporarily unavailable." });
+    }
+});
+app.get("/driver/runs", driverRequire, requireRunStorage, async (req, res) => {
+    try {
+        const page = Math.floor(Number(req.query.page) || 1), size = Math.floor(Number(req.query.limit) || 50);
+        if (!Number.isSafeInteger(page) || page < 1 || page > 4000 || !Number.isSafeInteger(size) || size < 1 || size > 100)
+            return res.status(400).json({ success: false, error: "Invalid run page or size." });
+        const identities = await driverAuthorizedIdentities(req.driverSession.discord_id);
+        const counts = await Promise.all([...identities.playerKeys].map(key => upstashCommand("ZCARD", runPlayerIndexKey(key))));
+        const total = counts.reduce((sum,value)=>sum+(Number(value)||0),0);
+        const upto = page * size;
+        const ids = await driverRunIds(identities, upto);
+        const runs = await driverLoadOwnedRuns(ids, identities);
+        runs.sort((a,b)=>runRecordCreatedAt(b)-runRecordCreatedAt(a) || b.run_id.localeCompare(a.run_id));
+        return res.json({ success: true, page, limit: size, total, has_more: upto < total,
+            runs: runs.slice((page-1)*size, upto).map(publicRunRecord).filter(Boolean) });
+    } catch (error) {
+        console.error("[DRIVER] Runs unavailable:", error.message);
+        return res.status(503).json({ success: false, error: "Personal run history temporarily unavailable." });
+    }
+});
+
 // MyDragyPro Live Runs dashboard.
 // Redirect only the custom-domain homepage to /runs.
 app.get("/", (req, res, next) => {
@@ -6410,7 +6804,7 @@ app.get("/runs/public/teleport-routes", preparePublicRunResponse, requireRunStor
 
         const routes = [...routesByKey.values()].map((route) => ({
             route_key: route.route_key,
-            route_name: route.route_name || [route.start_point, route.end_point].filter(Boolean).join(" Ã¢â€ â€™ "),
+            route_name: route.route_name || [route.start_point, route.end_point].filter(Boolean).join(" ÃƒÂ¢Ã¢â‚¬ Ã¢â‚¬â„¢ "),
             start_point: route.start_point,
             end_point: route.end_point,
             track_name: route.track_name,
@@ -6839,7 +7233,7 @@ app.post(
                 embeds: [
                     {
                         title:
-                            "ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â New Sponsored Track Request",
+                            "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€šÃ‚ÂÃƒâ€šÃ‚Â New Sponsored Track Request",
                         color: 5763719,
                         fields: [
                             {
