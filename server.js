@@ -6226,7 +6226,7 @@ function sendDriverAuthPage(res, status, success, title, message) {
     return res.status(status).type("html").send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title><style nonce="${nonce}">body{font:16px system-ui;background:#080e14;color:#effff6;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px}main{border:1px solid #34615c;border-radius:16px;padding:38px;max-width:420px}h1{color:#46f58b}p{line-height:1.6;color:#b4c8c7}button{background:#193f37;border:1px solid #46f58b;color:white;border-radius:8px;padding:12px 20px;cursor:pointer}</style><main><h1>${htmlEscape(title)}</h1><p>${htmlEscape(message)}</p><button id="close">Close window</button></main><script nonce="${nonce}">try{window.opener?.postMessage(${result},location.origin)}catch{}document.getElementById('close').onclick=()=>window.close()</script></html>`);
 }
 app.get("/driver/auth/callback", async (req, res) => {
-    const browserState = parseRequestCookies(req).__Secure-mdp_driver_state || "";
+    const browserState = parseRequestCookies(req)["__Secure-mdp_driver_state"] || "";
     driverClearStateCookie(res);
     if (req.query.error) return sendDriverAuthPage(res, 400, false, "Sign-in cancelled", "Discord authorization was declined.");
     const state = cleanText(req.query.state, 100), code = cleanText(req.query.code, 500);
