@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 const STEAM_OPENID_URL = 'https://steamcommunity.com/openid/login';
 const GUILD_ID = '794666568591867905';
-const SESSION_SECONDS = 900;
+const SESSION_SECONDS = 14400;
 const STATE_SECONDS = 600;
 const PREFIX = 'mydragypro:evo:';
 const random = () => crypto.randomBytes(32).toString('base64url');
