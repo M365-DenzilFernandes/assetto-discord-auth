@@ -5240,7 +5240,9 @@ function runGraphKey(runId) { return `${RUN_GRAPH_KEY_PREFIX}${runId}`; }
 function runOutboxKey(runId) { return `${RUN_OUTBOX_KEY_PREFIX}${runId}`; }
 function runPlayerIndexKey(playerKey) { return `${RUN_PLAYER_INDEX_PREFIX}${playerKey}`; }
 function runKindIndexKey(kind) { return `${RUN_KIND_INDEX_PREFIX}${kind}`; }
-function runLeaderboardKey(kind) { return `${RUN_LEADERBOARD_PREFIX}${kind}`; }
+function runLeaderboardKey(kind, game = "ac") { return game === "evo" ? `${RUN_LEADERBOARD_PREFIX}evo:${kind}` : `${RUN_LEADERBOARD_PREFIX}${kind}`; }
+function cleanRunGame(value) { const game = String(value ?? "ac").trim().toLowerCase(); return game === "ac" || game === "evo" ? game : ""; }
+function storedRunGame(record) { return record?.game === "evo" ? "evo" : "ac"; }
 function runTeleportIndexKey(routeKey) { return `${RUN_TELEPORT_INDEX_PREFIX}${routeKey}`; }
 function isPlainObject(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function runDigest(value) { return crypto.createHash("sha256").update(String(value || "")).digest("hex"); }
@@ -5318,7 +5320,7 @@ function normalizeRunSubmission(body, identity) {
     if (!source) throw new Error("run must be an object.");
     rejectGraphPayload(source);
     const allowed = new Set([
-        "schema_version", "run_id", "created_at_client", "driver", "app_version", "run_type",
+        "schema_version", "run_id", "created_at_client", "driver", "app_version", "run_type", "game",
         "elapsed_time_s", "distance_m", "slope_pct", "elevation_delta_m", "unit_system",
         "splits", "car", "track", "server", "session", "integrity", "validity",
         "verification_level", "leaderboard_eligible", "discord", "teleport", "sponsored_track"
@@ -5330,6 +5332,8 @@ function normalizeRunSubmission(body, identity) {
     if (!runId) throw new Error("run_id is invalid.");
     const runType = cleanRunType(source.run_type);
     if (!runType) throw new Error("run_type is invalid.");
+    const game = cleanRunGame(source.game);
+    if (!game) throw new Error("game must be ac or evo.");
     const driver = isPlainObject(source.driver) ? source.driver : {};
     const car = isPlainObject(source.car) ? source.car : {};
     const track = isPlainObject(source.track) ? source.track : {};
@@ -5355,6 +5359,7 @@ function normalizeRunSubmission(body, identity) {
     const discordRequested = runBoolean(discord.requested);
     const record = {
         schema_version: RUN_SCHEMA_VERSION,
+        game,
         run_id: runId,
         created_at_client: createdAtClient,
         created_at_server: createdAtServer,
@@ -5587,6 +5592,7 @@ function publicRunRecord(record) {
         : [];
     return {
         schema_version: Number(record.schema_version) || 1,
+        game: storedRunGame(record),
         run_id: runId,
         created_at_client: numberOrNull(record.created_at_client),
         created_at_server: numberOrNull(record.created_at_server),
@@ -5849,20 +5855,20 @@ async function hydrateRunRecordIdentities(records) {
     }
     return rows;
 }
-async function scanEligibleRunRecords(runTypes, visit) {
+async function scanEligibleRunRecords(runTypes, visit, game = "ac") {
     let scanned = 0;
     let eligibleConsidered = 0;
     for (const runType of runTypes) {
         let offset = 0;
         while (true) {
-            const ids = await upstashCommand("ZRANGE", runLeaderboardKey(runType), offset, offset + RUN_RECORD_SCAN_CHUNK - 1);
+            const ids = await upstashCommand("ZRANGE", runLeaderboardKey(runType, game), offset, offset + RUN_RECORD_SCAN_CHUNK - 1);
             const pageIds = Array.isArray(ids) ? ids.map(cleanRunId).filter(Boolean) : [];
             if (!pageIds.length) break;
             const records = await loadStoredRuns(pageIds);
             await hydrateRunRecordIdentities(records);
             scanned += pageIds.length;
             for (const record of records) {
-                if (!record || record.leaderboard_eligible !== true || record.run_type !== runType || !Number.isFinite(runRecordElapsed(record))) continue;
+                if (!record || storedRunGame(record) !== game || record.leaderboard_eligible !== true || record.run_type !== runType || !Number.isFinite(runRecordElapsed(record))) continue;
                 eligibleConsidered += 1;
                 visit(record);
             }
@@ -5931,7 +5937,7 @@ async function permanentlyDeleteStoredRun(runId) {
         RUN_FAILED_INDEX_KEY,
         // Remove this member defensively even if an old record's eligibility
         // flag is inconsistent with its leaderboard index.
-        runLeaderboardKey(runType)
+        runLeaderboardKey(runType, storedRunGame(record))
     ];
     const teleportRouteKey = runRecordRouteKey(record);
     if (teleportRouteKey) indexKeys.push(runTeleportIndexKey(teleportRouteKey));
@@ -6631,7 +6637,7 @@ app.post("/runs", requireRunStorage, resolveRunIdentity, async (req, res) => {
             discord_message_id: "", discord_channel_id: ""
         };
         const teleportKey = record.teleport?.route_key ? runTeleportIndexKey(record.teleport.route_key) : "";
-        const leaderboardKey = record.leaderboard_eligible ? runLeaderboardKey(record.run_type) : "";
+        const leaderboardKey = record.leaderboard_eligible ? runLeaderboardKey(record.run_type, record.game) : "";
         const created = Number(await upstashCommand("EVAL", STORE_RUN_SCRIPT, 8,
             runKey(record.run_id), RUN_ALL_INDEX_KEY, runPlayerIndexKey(record.player_key), runKindIndexKey(record.run_type),
             leaderboardKey, teleportKey, runOutboxKey(record.run_id), RUN_PENDING_INDEX_KEY,
@@ -6963,10 +6969,10 @@ function driverGroups(records) {
         }
         // Category leaderboard/PB: timed type + car + exact track (or directional route).
         if (record.leaderboard_eligible === true && Number.isFinite(runRecordElapsed(record))) {
-            const key = JSON.stringify([kind, carKey, trackKey, routeKey]);
+            const key = JSON.stringify([storedRunGame(record), kind, carKey, trackKey, routeKey]);
             const prior = bests.get(key);
             if (!prior || betterRunRecord(record, prior.record)) {
-                bests.set(key, { key, record, run_type: kind, car: runRecordCarName(record), track: runRecordTrackText(record), route: publicRunRoute(record), rank: null });
+                bests.set(key, { key, record, game: storedRunGame(record), run_type: kind, car: runRecordCarName(record), track: runRecordTrackText(record), route: publicRunRoute(record), rank: null });
                 progression.push({ day, recorded_at: time, improved: Boolean(prior), run_type: kind, car: runRecordCarName(record), track: runRecordTrackText(record), route_key: routeKey, time_s: record.elapsed_time_s, run_id: record.run_id });
             }
         }
@@ -7013,8 +7019,8 @@ async function driverRankBests(bests) {
     const types = [...new Set(bests.map(best=>best.run_type))];
     if (!types.length) return;
     const rivals = new Map();
-    await scanEligibleRunRecords(types, record => {
-        const key = JSON.stringify([record.run_type, cleanRunObjectText(record.car?.id, 120) || runRecordCarName(record),
+    for (const game of ["ac", "evo"]) await scanEligibleRunRecords(types, record => {
+        const key = JSON.stringify([storedRunGame(record), record.run_type, cleanRunObjectText(record.car?.id, 120) || runRecordCarName(record),
             runRecordTrackKey(record) || runRecordTrackText(record) || "Unknown",
             record.run_type === "teleport" ? runRecordRouteKey(record) : ""]);
         if (!relevant.has(key)) return;
@@ -7022,7 +7028,7 @@ async function driverRankBests(bests) {
         const matchKey = `${key}\n${identity}`;
         const previous = rivals.get(matchKey);
         if (betterRunRecord(record, previous)) rivals.set(matchKey, record);
-    });
+    }, game);
     for (const best of bests) {
         const own = runRecordElapsed(best.record);
         let faster = 0, total = 0;
@@ -7163,6 +7169,8 @@ app.get("/runs/public/history", preparePublicRunResponse, requireRunStorage, asy
         const runTypeQuery = String(req.query.run_type || "").trim().toLowerCase();
         const runType = runTypeQuery && runTypeQuery !== "all" ? cleanRunType(runTypeQuery) : "";
         if (runTypeQuery && runTypeQuery !== "all" && !runType) return res.status(400).json({ success: false, error: "The requested run type is invalid." });
+        const gameFilter = String(req.query.game || "all").toLowerCase();
+        if (!["all", "ac", "evo"].includes(gameFilter)) return res.status(400).json({ success: false, error: "Invalid game filter." });
         const validity = ["valid", "invalid"].includes(String(req.query.validity || "").toLowerCase())
             ? String(req.query.validity).toLowerCase()
             : "all";
@@ -7195,6 +7203,7 @@ app.get("/runs/public/history", preparePublicRunResponse, requireRunStorage, asy
                 scanned += 1;
                 if (!record) continue;
                 if (runType && record.run_type !== runType) continue;
+                if (gameFilter !== "all" && storedRunGame(record) !== gameFilter) continue;
                 if (validity === "valid" && record.validity?.valid !== true) continue;
                 if (validity === "invalid" && record.validity?.valid === true) continue;
                 if (filters.driver && !runRecordContains(runRecordDriverName(record), filters.driver)) continue;
@@ -7232,6 +7241,8 @@ app.get("/runs/public/personal-bests", preparePublicRunResponse, requireRunStora
     try {
         const scope = String(req.query.scope || "driver").toLowerCase();
         if (!new Set(["driver", "global"]).has(scope)) return res.status(400).json({ success: false, error: "Best type must be Driver or Global." });
+        const game = cleanRunGame(req.query.game);
+        if (!game) return res.status(400).json({ success: false, error: "Invalid game filter." });
         const driver = cleanRunFilter(req.query.driver, 100);
         if (scope === "driver" && !driver) return res.status(400).json({ success: false, error: "Enter a driver name for Driver Personal Bests." });
         const runTypeQuery = String(req.query.run_type || "").trim().toLowerCase();
@@ -7247,7 +7258,7 @@ app.get("/runs/public/personal-bests", preparePublicRunResponse, requireRunStora
             await upstashCommand("GET", RUN_RECORD_CACHE_VERSION_KEY),
             40
         ) || "0";
-        const cacheKey = recordsCacheKey(`personal-bests:${cacheVersion}`, { scope, run_type: selectedType || "all", ...filters });
+        const cacheKey = recordsCacheKey(`personal-bests:${cacheVersion}`, { scope, game, run_type: selectedType || "all", ...filters });
         const cached = getRecordsCache(cacheKey);
         if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
         const bestByGroup = new Map();
@@ -7263,7 +7274,7 @@ app.get("/runs/public/personal-bests", preparePublicRunResponse, requireRunStora
             const groupKey = scope === "driver" ? `${runRecordDriverKey(record)}:${categoryKey}` : categoryKey;
             const current = bestByGroup.get(groupKey);
             if (betterRunRecord(record, current?.record)) bestByGroup.set(groupKey, { record, categoryKey });
-        });
+        }, game);
         const pbs = [...bestByGroup.values()].map(({ record, categoryKey }) => ({
             group_key: categoryKey,
             run_type: record.run_type,
@@ -7281,6 +7292,7 @@ app.get("/runs/public/personal-bests", preparePublicRunResponse, requireRunStora
         const payload = {
             success: true,
             scope,
+            game,
             pbs,
             count: pbs.length,
             scanned: counts.scanned,
@@ -7401,6 +7413,8 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
         const requestedType = String(req.query.run_type || "60-130").trim().toLowerCase();
         const runType = cleanRunType(requestedType);
         if (!runType) return res.status(400).json({ success: false, error: "Choose one valid run type for the leaderboard." });
+        const game = cleanRunGame(req.query.game);
+        if (!game) return res.status(400).json({ success: false, error: "Invalid game filter." });
         const sort = new Set(["fastest", "latest", "slowest", "driver"]).has(String(req.query.sort || "").toLowerCase())
             ? String(req.query.sort).toLowerCase()
             : "fastest";
@@ -7423,7 +7437,7 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
             await upstashCommand("GET", RUN_RECORD_CACHE_VERSION_KEY),
             40
         ) || "0";
-        const cacheKey = recordsCacheKey(`leaderboard:${cacheVersion}`, { run_type: runType, route_key: routeKey, sort, limit, ...filters });
+        const cacheKey = recordsCacheKey(`leaderboard:${cacheVersion}`, { run_type: runType, game, route_key: routeKey, sort, limit, ...filters });
         const cached = getRecordsCache(cacheKey);
         if (cached) return res.json({ ...cached, cached: true, server_time: nowUnixSeconds() });
         const matchedRecords = [];
@@ -7437,7 +7451,7 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
                 routeKeys.set(key, publicRunRoute(record));
             }
             matchedRecords.push(record);
-        });
+        }, game);
         if (runType === "teleport" && routeKeys.size > 1) {
             return res.status(400).json({ success: false, error: "That route filter matches multiple Teleport routes. Enter a more specific route name or start/end point." });
         }
@@ -7473,6 +7487,7 @@ app.get("/runs/public/leaderboard", preparePublicRunResponse, requireRunStorage,
             scanned: counts.scanned,
             eligible_considered: counts.eligibleConsidered,
             run_type: runType,
+            game,
             sort,
             limit,
             route_key: runType === "teleport" ? routeKey : "",
