@@ -6686,7 +6686,21 @@ async function storeRunHandler(req, res) {
 app.post("/runs", requireRunStorage, resolveRunIdentity, storeRunHandler);
 app.post("/evo/runs", requireRunStorage, requireVerifiedEvoRun, storeRunHandler);
 
-app.put("/runs/:runId/graph", requireRunStorage, resolveRunIdentity, async (req, res) => {
+async function requireVerifiedEvoRunGraph(req, res, next) {
+    noStore(res);
+    try {
+        const session = await verifyEvoRunSession(req, upstashCommand);
+        if (!session) return res.status(401).json({ success: false, error: "EVO session expired or invalid." });
+        const owner = `evo:${session.provider}:${session.id}`;
+        req.mdpIdentity = { acGuid: owner, accountId: "", discordId: session.provider === "discord" ? session.id : "", steamId: session.provider === "steam" ? session.id : "" };
+        return next();
+    } catch (error) {
+        console.error("[EVO GRAPH] Session verification failed:", error.message);
+        return res.status(503).json({ success: false, retryable: true, error: "EVO session verification unavailable." });
+    }
+}
+
+async function storeRunGraphHandler(req, res) {
     noStore(res);
     try {
         const runId = cleanRunId(req.params.runId);
@@ -6702,7 +6716,10 @@ app.put("/runs/:runId/graph", requireRunStorage, resolveRunIdentity, async (req,
         console.error("[RUNS] Graph attachment failed:", error.response?.status || error.message);
         return res.status(503).json({ success: false, retryable: true, error: "The graph URL could not be stored." });
     }
-});
+}
+
+app.put("/runs/:runId/graph", requireRunStorage, resolveRunIdentity, storeRunGraphHandler);
+app.put("/evo/runs/:runId/graph", requireRunStorage, requireVerifiedEvoRunGraph, storeRunGraphHandler);
 
 app.post("/runs/:runId/webhook-status", requireRunStorage, resolveRunIdentity, async (req, res) => {
     noStore(res);
