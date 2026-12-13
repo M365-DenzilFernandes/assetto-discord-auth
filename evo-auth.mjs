@@ -101,6 +101,52 @@ export function installEvoAuthRoutes({app,axios,upstashCommand,CLIENT_ID,CLIENT_
       challenge:record.challenge,status:'complete',id,name,approved,
       expires_at:Date.now()+STATE_SECONDS*1000}),'EX',STATE_SECONDS);
   }
+  // Presentation only. Steam OpenID proof and device-state completion remain
+  // untouched; only the already-verified success response uses this page.
+  function steamSuccessPage(res) {
+    const nonce=crypto.randomBytes(16).toString('base64');
+    headers(res).set('Content-Security-Policy',
+      `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`);
+    return res.status(200).type('html').send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090d14"><title>Steam Verified | MyDragyPro EVO</title>
+<style nonce="${nonce}">
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{min-height:100vh;display:grid;place-items:center;padding:24px;color:#f2f6fb;
+font-family:"Segoe UI",Arial,sans-serif;background:radial-gradient(circle at 50% 0%,rgba(75,210,133,.13),transparent 50%),linear-gradient(150deg,#080b11,#141b27)}
+.card{width:min(440px,100%);padding:38px 30px 30px;text-align:center;background:#131b27;
+border:1px solid #293748;border-radius:22px;box-shadow:0 20px 60px #0009}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:30px}
+.mark{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:#263a6a;font-weight:900;font-size:14px}
+.brand-name{font-size:22px;font-weight:800;letter-spacing:-.5px}.brand-name span{color:#78a5ff}
+.check{display:grid;place-items:center;width:76px;height:76px;margin:0 auto 22px;border:2px solid #52d889;border-radius:50%;font-size:40px;font-weight:800;color:#52d889;background:#153b2c;box-shadow:0 0 30px #1a8f5140}
+.eyebrow{color:#52d889;font-size:12px;font-weight:800;letter-spacing:1.7px}
+h1{font-size:27px;line-height:1.2;margin:9px 0 15px}p{color:#b6c2d1;font-size:15px;line-height:1.6;margin:0}
+button{width:100%;margin-top:28px;padding:14px 18px;border:0;border-radius:11px;color:#081b10;background:#55d88b;font:inherit;font-weight:800;cursor:pointer}
+button:hover{background:#76efaa}button:focus-visible{outline:3px solid #a4fbd0;outline-offset:3px}
+.note{margin-top:15px;min-height:38px;color:#94a4b6;font-size:12px;line-height:1.5}
+.footer{margin-top:16px;padding-top:19px;border-top:1px solid #2b3745;color:#77899b;font-size:11px}
+</style></head><body><main class="card">
+<div class="brand"><span class="mark" aria-hidden="true">MDP</span><span class="brand-name">MyDragy<span>Pro</span> EVO</span></div>
+<div class="check" role="img" aria-label="Verified" aria-hidden="false">&#10003;</div>
+<div class="eyebrow">STEAM VERIFIED</div><h1>Identity verified</h1>
+<p>Your Steam authentication is complete. MyDragyPro EVO can now finish unlocking your session.</p>
+<button id="close" type="button">Close Window</button>
+<div class="note" id="note" role="status">You can return to MyDragyPro EVO. This window will attempt to close automatically.</div>
+<div class="footer">Secure identity verification via Steam</div></main>
+<script nonce="${nonce}">
+(function(){
+  var note=document.getElementById('note');
+  function closeWindow(){
+    try{if(window.opener && !window.opener.closed)window.opener.focus()}catch(e){}
+    window.close();
+    setTimeout(function(){note.textContent='Your browser did not allow this window to close. You can close it manually and return to EVO.'},500);
+  }
+  document.getElementById('close').addEventListener('click',closeWindow);
+  setTimeout(closeWindow,7000);
+})();
+</script></body></html>`);
+  }
   function page(res,status,text) { return headers(res).status(status).type('html').send(
     '<!doctype html><meta charset="utf-8"><title>MyDragyPro EVO</title><h2>'+text+'</h2><p>Return to MyDragyPro EVO.</p>'); }
   async function discordCallback(req,res,rawState,code) {
@@ -165,7 +211,7 @@ export function installEvoAuthRoutes({app,axios,upstashCommand,CLIENT_ID,CLIENT_
         '1','NX','EX',900);
       if(claimed!=='OK') return page(res,409,'Steam response was already used.');
       await finish(state,record,'steam',id,'Steam '+id,true);
-      return page(res,200,'Steam identity verified. EVO access is ready.');
+      return steamSuccessPage(res);
     } catch(e) {console.warn('[EVO STEAM] Callback unavailable');return page(res,503,'Steam sign-in unavailable.');}
   });
   app.post('/evo/auth/complete',async(req,res)=>{
