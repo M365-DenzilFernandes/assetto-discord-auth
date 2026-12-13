@@ -6326,8 +6326,11 @@
       $('#service-health-foot').textContent = `Last successful check: ${new Date(serviceState.healthAt).toLocaleTimeString()} · API response: ${serviceState.healthLatency} ms · Server time: ${h.server_time ? new Date(Number(h.server_time) * 1000).toLocaleString() : '—'}${serviceState.healthError ? ' · Latest check failed: ' + serviceState.healthError : ''}`;
     }
     function flattenConfig(object, prefix = '', rows = []) {
-      if (!object || typeof object !== 'object' || Array.isArray(object)) { rows.push([prefix, object]); return rows }
-      Object.entries(object).forEach(([key, value]) => { const path = prefix ? `${prefix}.${key}` : key; if (value && typeof value === 'object' && !Array.isArray(value)) flattenConfig(value, path, rows); else rows.push([path, value]) }); return rows;
+      if (object === null || typeof object !== 'object') { rows.push([prefix, object]); return rows }
+      const entries = Object.entries(object);
+      if (!entries.length) { rows.push([prefix, Array.isArray(object) ? '[]' : '{}']); return rows }
+      entries.forEach(([key, value]) => flattenConfig(value, Array.isArray(object) ? `${prefix}[${Number(key) + 1}]` : (prefix ? `${prefix}.${key}` : key), rows));
+      return rows;
     }
     function serviceRenderConfig() {
       const payload = serviceState.config; const config = payload?.config;
