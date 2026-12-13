@@ -6154,53 +6154,196 @@ async function populateLinkedRunTotals(groups) {
     }
 }
 
-const linkedDiscordProfileCache = new Map();
-async function linkedDiscordProfile(discordId) {
-    const now = Date.now(), cached = linkedDiscordProfileCache.get(discordId);
-    if (cached && cached.expires > now) return cached.profile;
-    const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
-    if (!token) return null;
-    try {
-        const response = await axios.get(`https://discord.com/api/v10/users/${encodeURIComponent(discordId)}`, { headers: { Authorization: `Bot ${token}` }, timeout: 7000 });
-        const profile = String(response.data?.id) === discordId ? { username: String(response.data.username || ""), display_name: String(response.data.global_name || "") } : null;
-        linkedDiscordProfileCache.set(discordId, { profile, expires: now + 1800000 });
-        return profile;
-    } catch (error) { console.warn("[LINKED-ACCOUNTS] Discord lookup unavailable:", error.message); return cached?.profile || null; }
-}
-// Read-only Discord guild role labels for Linked Accounts. Never used for permissions.
+// Linked Accounts Discord enrichment is DISPLAY-ONLY. It must never be used
+// for EVO, CSP, Driver or administrator authentication/authorization.
+// Persist successful observations without an expiry so an outage cannot erase
+// the last verified name or role labels. Freshness is checked per field.
 const LINKED_GUILD_ID = "794666568591867905";
-const linkedRoleCache = new Map();
-let linkedRoleDefinitions = { expires: 0, roles: null };
-async function linkedGuildRoleDefinitions() {
-    if (linkedRoleDefinitions.expires > Date.now()) return linkedRoleDefinitions.roles;
-    const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
-    if (!token) return null;
+const LINKED_DISCORD_DISPLAY_PREFIX = "mydragypro:linked-accounts:discord-display:v1:";
+const LINKED_DISCORD_ROLES_KEY = "mydragypro:linked-accounts:guild-role-definitions:v1";
+const LINKED_DISCORD_COOLDOWN_KEY = "mydragypro:linked-accounts:discord:cooldown";
+const LINKED_DISCORD_ENRICH_LOCK_KEY = "mydragypro:linked-accounts:discord:enrich-lock";
+const LINKED_PROFILE_FRESH_MS = 24 * 60 * 60 * 1000;
+const LINKED_ROLES_FRESH_MS = 6 * 60 * 60 * 1000;
+const LINKED_COOLDOWN_SECONDS = 30 * 60;
+const LINKED_MAX_REFRESH_ACCOUNTS = 4;
+let linkedLocalCooldownUntil = 0;
+const linkedDisplayKey = id => LINKED_DISCORD_DISPLAY_PREFIX + id;
+const linkedValidId = id => /^\d{5,30}$/.test(String(id || ""));
+const linkedFresh = (time, maxAge) => Number.isFinite(Number(time)) &&
+    Number(time) > 0 && Number(time) <= Date.now() && Date.now() - Number(time) < maxAge;
+const linkedDisplayRecord = async (id, strict = false) => {
+    if (!linkedValidId(id)) return null;
     try {
-        const response = await axios.get(`https://discord.com/api/v10/guilds/${LINKED_GUILD_ID}/roles`, { headers: { Authorization: `Bot ${token}` }, timeout: 7000 });
-        if (!Array.isArray(response.data)) throw new Error("Invalid Discord role response");
-        const roles = new Map(response.data.map(role => [String(role.id), { id: String(role.id), name: String(role.name || "").slice(0, 100), color: Number(role.color) || 0, position: Number(role.position) || 0 }]));
-        linkedRoleDefinitions = { expires: Date.now() + 300000, roles };
-        return roles;
+        const record = parseStoredJson(await upstashCommand("GET", linkedDisplayKey(id)), "linked Discord display");
+        if (!record || record.version !== 1 || record.discord_id !== id) return null;
+        return record;
     } catch (error) {
-        console.warn("[LINKED-ACCOUNTS] Guild role definitions unavailable:", error.response?.status || error.message);
-        return linkedRoleDefinitions.roles;
+        // During refresh, never overwrite a cached value we failed to read.
+        if (strict) throw error;
+        console.warn("[LINKED-ACCOUNTS] Display cache unavailable:", error.message);
+        return null;
+    }
+};
+function linkedSafeProfile(record) {
+    const p = record?.profile;
+    return p && typeof p === "object" && typeof p.username === "string" &&
+        typeof p.display_name === "string" ? {
+            username: p.username.slice(0, 100), display_name: p.display_name.slice(0, 100)
+        } : null;
+}
+function linkedSafeRoles(record) {
+    if (!Array.isArray(record?.roles)) return null;
+    return record.roles.slice(0, 250).filter(r => r && linkedValidId(r.id) && typeof r.name === "string")
+        .map(r => ({ id: String(r.id), name: r.name.slice(0, 100), color: Number(r.color) || 0 }));
+}
+async function linkedDiscordProfile(discordId) {
+    return linkedSafeProfile(await linkedDisplayRecord(discordId));
+}
+async function linkedGuildRoleDefinitions() {
+    try {
+        const data = parseStoredJson(await upstashCommand("GET", LINKED_DISCORD_ROLES_KEY), "linked guild roles");
+        return data?.version === 1 && Array.isArray(data.roles)
+            ? new Map(data.roles.filter(r => linkedValidId(r?.id)).map(r => [String(r.id), r])) : null;
+    } catch { return null; }
+}
+async function linkedMemberRoles(discordId) {
+    return linkedSafeRoles(await linkedDisplayRecord(discordId));
+}
+function linkedRetryAfterSeconds(error) {
+    const headers = error?.response?.headers || {};
+    const header = typeof headers.get === "function" ? headers.get("retry-after") : headers["retry-after"];
+    const body = error?.response?.data?.retry_after;
+    const parse = value => {
+        if (value == null || value === "") return 0;
+        const n = Number(value);
+        const seconds = Number.isFinite(n) ? n : (Date.parse(String(value)) - Date.now()) / 1000;
+        return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
+    };
+    return Math.max(parse(header), parse(body));
+}
+async function linkedCooldownActive() {
+    if (linkedLocalCooldownUntil > Date.now()) return true;
+    // Fail closed: when Redis is unavailable, do not emit uncoordinated Discord requests.
+    const remaining = Number(await upstashCommand("PTTL", LINKED_DISCORD_COOLDOWN_KEY));
+    if (!Number.isFinite(remaining)) throw new Error("Invalid Discord cooldown response");
+    if (remaining > 0) {
+        linkedLocalCooldownUntil = Math.max(linkedLocalCooldownUntil, Date.now() + remaining);
+        return true;
+    }
+    return false;
+}
+async function linkedRemember429(error) {
+    const seconds = Math.max(LINKED_COOLDOWN_SECONDS, linkedRetryAfterSeconds(error));
+    linkedLocalCooldownUntil = Math.max(linkedLocalCooldownUntil, Date.now() + seconds * 1000);
+    try {
+        // Never shorten an existing cooldown held by another instance.
+        await upstashCommand("EVAL", String.raw`
+local current = redis.call('PTTL', KEYS[1])
+local desired = tonumber(ARGV[1])
+if current < desired then redis.call('PSETEX', KEYS[1], desired, '1') end
+return 1`, 1, LINKED_DISCORD_COOLDOWN_KEY, seconds * 1000);
+    } catch {
+        console.warn("[LINKED-ACCOUNTS] Shared cooldown write unavailable; local cooldown active.");
+    }
+    console.warn("[LINKED-ACCOUNTS] Discord 429: enrichment paused for at least", seconds, "seconds.");
+}
+async function linkedSafeDiscordGet(url, allow404 = false) {
+    if (await linkedCooldownActive()) return { blocked: true };
+    try {
+        const response = await axios.get(url, {
+            headers: { Authorization: `Bot ${String(process.env.DISCORD_BOT_TOKEN || "").trim()}`,
+                "User-Agent": "MyDragyPro-LinkedDisplay/1.0", Accept: "application/json" },
+            timeout: 7000, maxRedirects: 0,
+            validateStatus: s => s === 200 || (allow404 && s === 404)
+        });
+        return { response };
+    } catch (error) {
+        if (Number(error?.response?.status) === 429) {
+            await linkedRemember429(error);
+            return { blocked: true };
+        }
+        // A failed endpoint ends the current batch; the cached display survives.
+        console.warn("[LINKED-ACCOUNTS] Discord display refresh deferred:",
+            Number(error?.response?.status) || error.code || "network_error");
+        return { blocked: true };
     }
 }
-async function linkedMemberRoles(discordId, definitions) {
-    const cached = linkedRoleCache.get(discordId);
-    if (cached && cached.expires > Date.now()) return cached.roles;
-    const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
-    if (!token || !definitions) return null;
+async function linkedStoreDisplay(discordId, record) {
+    // Called only while holding the cross-instance enrichment lock.
+    await upstashCommand("SET", linkedDisplayKey(discordId), JSON.stringify(record));
+}
+async function linkedRefreshOne(discordId, onlyRoles = false) {
+    if (!linkedValidId(discordId) || !String(process.env.DISCORD_BOT_TOKEN || "").trim()) return false;
+    // One global Redis lease serializes live display enrichment across Render
+    // workers and prevents four parallel 429s before a cooldown is published.
+    if (await linkedCooldownActive()) return false;
+    const lease = crypto.randomBytes(16).toString("hex");
+    const acquired = await upstashCommand("SET", LINKED_DISCORD_ENRICH_LOCK_KEY, lease, "NX", "EX", 120);
+    if (acquired !== "OK") return false;
     try {
-        const response = await axios.get(`https://discord.com/api/v10/guilds/${LINKED_GUILD_ID}/members/${encodeURIComponent(discordId)}`, { headers: { Authorization: `Bot ${token}` }, timeout: 7000, validateStatus: status => status === 200 || status === 404 });
-        if (response.status === 404) { linkedRoleCache.set(discordId, { roles: [], expires: Date.now() + 300000 }); return []; }
-        const roles = (Array.isArray(response.data?.roles) ? response.data.roles : []).map(id => definitions.get(String(id))).filter(Boolean).sort((a,b) => b.position - a.position).map(({id,name,color}) => ({id,name,color}));
-        linkedRoleCache.set(discordId, { roles, expires: Date.now() + 300000 });
-        return roles;
-    } catch (error) {
-        console.warn("[LINKED-ACCOUNTS] Guild member roles unavailable:", discordId, error.response?.status || error.message);
-        return cached?.roles || null;
+        if (await linkedCooldownActive()) return false; // close acquire/cooldown race
+        let record = await linkedDisplayRecord(discordId, true) || { version: 1, discord_id: discordId };
+        const profileStale = !onlyRoles && (!linkedSafeProfile(record) || !linkedFresh(record.profile_at, LINKED_PROFILE_FRESH_MS));
+        const rolesStale = !linkedSafeRoles(record) || !linkedFresh(record.roles_at, LINKED_ROLES_FRESH_MS);
+        if (!profileStale && !rolesStale) return true;
+        if (profileStale) {
+            const result = await linkedSafeDiscordGet(`https://discord.com/api/v10/users/${encodeURIComponent(discordId)}`);
+            if (result.blocked) return false;
+            const data = result.response.data;
+            if (String(data?.id) !== discordId || typeof data.username !== "string") return false;
+            record = { ...record, profile: { username: data.username.slice(0, 100),
+                display_name: String(data.global_name || "").slice(0, 100) }, profile_at: Date.now() };
+            await linkedStoreDisplay(discordId, record);
+        }
+        if (rolesStale) {
+            let definitionsRaw = parseStoredJson(await upstashCommand("GET", LINKED_DISCORD_ROLES_KEY), "linked guild roles");
+            if (!definitionsRaw || definitionsRaw.version !== 1 || !Array.isArray(definitionsRaw.roles) ||
+                !linkedFresh(definitionsRaw.fetched_at, LINKED_ROLES_FRESH_MS)) {
+                const result = await linkedSafeDiscordGet(`https://discord.com/api/v10/guilds/${LINKED_GUILD_ID}/roles`);
+                if (result.blocked) return false;
+                if (!Array.isArray(result.response.data)) return false;
+                definitionsRaw = { version: 1, fetched_at: Date.now(), roles: result.response.data
+                    .filter(r => linkedValidId(r?.id))
+                    .map(r => ({ id: String(r.id), name: String(r.name || "").slice(0, 100),
+                        color: Number(r.color) || 0, position: Number(r.position) || 0 })) };
+                await upstashCommand("SET", LINKED_DISCORD_ROLES_KEY, JSON.stringify(definitionsRaw));
+            }
+            const result = await linkedSafeDiscordGet(`https://discord.com/api/v10/guilds/${LINKED_GUILD_ID}/members/${encodeURIComponent(discordId)}`, true);
+            if (result.blocked) return false;
+            const definitions = new Map(definitionsRaw.roles.map(r => [r.id, r]));
+            const roles = result.response.status === 404 ? [] :
+                (Array.isArray(result.response.data?.roles) ? result.response.data.roles : [])
+                    .map(id => definitions.get(String(id))).filter(Boolean)
+                    .sort((a, b) => b.position - a.position)
+                    .map(({ id, name, color }) => ({ id, name, color }));
+            record = { ...record, roles, roles_at: Date.now() };
+            await linkedStoreDisplay(discordId, record);
+        }
+        return true;
+    } finally {
+        // Only the holder can release the lease (a timed-out lease may have been replaced).
+        await upstashCommand("EVAL", String.raw`
+if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+return 0`, 1, LINKED_DISCORD_ENRICH_LOCK_KEY, lease).catch(() => {});
     }
+}
+async function linkedRefreshBatch(discordGroups) {
+    let attempted = 0;
+    for (const group of discordGroups) {
+        if (attempted >= LINKED_MAX_REFRESH_ACCOUNTS) break;
+        const record = await linkedDisplayRecord(group.discord_id);
+        if (linkedSafeProfile(record) && linkedFresh(record.profile_at, LINKED_PROFILE_FRESH_MS) &&
+            linkedSafeRoles(record) && linkedFresh(record.roles_at, LINKED_ROLES_FRESH_MS)) continue;
+        attempted++;
+        try {
+            if (!await linkedRefreshOne(group.discord_id)) break;
+        } catch (error) {
+            console.warn("[LINKED-ACCOUNTS] Display refresh deferred:", error.message);
+            break;
+        }
+    }
+    return attempted;
 }
 // Linked Accounts administration: isolated from run storage and hybrid identity graph.
 app.get("/admin/linked-accounts", async (req, res) => {
@@ -6325,16 +6468,24 @@ app.get("/admin/linked-accounts", async (req, res) => {
             for (const group of groups) delete group._run_player_keys;
         }
         const discordGroups = groups.filter(group => group.identity_type === "discord");
-        for (let offset = 0; offset < discordGroups.length; offset += 4) await Promise.all(discordGroups.slice(offset, offset + 4).map(async group => {
-            const profile = await linkedDiscordProfile(group.discord_id);
+        // Normal page load only reads Upstash. The explicit Refresh query makes
+        // a bounded, serialized attempt to update up to four stale accounts.
+        // Both paths reload the latest persisted display after any updates.
+        const enrich = req.query.refresh === "1";
+        if (enrich) await linkedRefreshBatch(discordGroups);
+        for (const group of discordGroups) {
+            const record = await linkedDisplayRecord(group.discord_id);
+            const profile = linkedSafeProfile(record);
             group.discord_username = profile?.username || null;
             group.discord_display_name = profile?.display_name || null;
-        }));
-        // Optional role enrichment. Failure cannot prevent the account inventory from loading.
-        const roleDefinitions = await linkedGuildRoleDefinitions();
-        for (let offset = 0; offset < discordGroups.length; offset += 4) await Promise.all(discordGroups.slice(offset, offset + 4).map(async group => {
-            group.discord_roles = await linkedMemberRoles(group.discord_id, roleDefinitions);
-        }));
+            group.discord_roles = linkedSafeRoles(record);
+            group.discord_profile_status = !profile ? "unavailable" :
+                linkedFresh(record.profile_at, LINKED_PROFILE_FRESH_MS) ? "live" : "cached";
+            group.discord_roles_status = !group.discord_roles ? "unavailable" :
+                linkedFresh(record.roles_at, LINKED_ROLES_FRESH_MS) ? "live" : "cached";
+            group.discord_profile_verified_at = record?.profile_at ? new Date(record.profile_at).toISOString() : null;
+            group.discord_roles_verified_at = record?.roles_at ? new Date(record.roles_at).toISOString() : null;
+        }
         const accounts = [...grouped.values()].sort((a, b) => {
             if (a.identity_type !== b.identity_type) return a.identity_type === "discord" ? -1 : 1;
             const aDate = a.identity_type === "discord" ? a.latest_linked_at : a.last_app_opened_at;
@@ -6908,6 +7059,10 @@ app.get("/driver/hq", driverRequire, requireRunStorage, async (req, res) => {
         }));
         const last = activities.filter(a=>a.opened_at).sort((a,b)=>b.opened_at.localeCompare(a.opened_at))[0] || null;
         const latestRun = runs.sort((a,b)=>runRecordCreatedAt(b)-runRecordCreatedAt(a))[0] || null;
+        // Driver HQ keeps refreshing its own display roles when stale, but must
+        // obey the same cross-instance cooldown/lease as Linked Accounts.
+        try { await linkedRefreshOne(discordId, true); }
+        catch (error) { console.warn("[DRIVER] Discord role display refresh deferred:", error.message); }
         const roleDefinitions = await linkedGuildRoleDefinitions();
         const roles = await linkedMemberRoles(discordId, roleDefinitions);
         let entitlement = null;
