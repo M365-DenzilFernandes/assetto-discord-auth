@@ -4313,7 +4313,8 @@
 </div>
 <div class="leaderboard-filter-grid" id="leaderboard-filter-grid">
 <div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off" id="leaderboard-track" placeholder="All tracks" type="search"/></div>
-<div class="field"><label for="leaderboard-type">Run type</label><select id="leaderboard-type">
+<div class="field"><label for="leaderboard-game" style="position:static;display:block;width:auto;height:auto;margin:0 0 5px;clip:auto;overflow:visible">Game</label><select id="leaderboard-game"><option value="ac" selected>Assetto Corsa</option><option value="evo">Assetto Corsa EVO</option></select></div>
+  <div class="field"><label for="leaderboard-type">Run type</label><select id="leaderboard-type">
 <option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
 </select></div>
 <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off" id="leaderboard-car" placeholder="All cars" type="search"/></div>
@@ -4356,7 +4357,8 @@
 <div class="field"><label for="pb-driver">Driver contains</label><input autocomplete="off" id="pb-driver" placeholder="Required for Driver PBs" type="search"/></div>
 <div class="field"><label for="pb-car">Car contains</label><input autocomplete="off" id="pb-car" placeholder="All cars" type="search"/></div>
 <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track" placeholder="All tracks" type="search"/></div>
-<div class="field"><label for="pb-type">Run type</label><select id="pb-type">
+<div class="field"><label for="pb-game" style="position:static;display:block;width:auto;height:auto;margin:0 0 5px;clip:auto;overflow:visible">Game</label><select id="pb-game"><option value="ac" selected>Assetto Corsa</option><option value="evo">Assetto Corsa EVO</option></select></div>
+  <div class="field"><label for="pb-type">Run type</label><select id="pb-type">
 <option value="all">All run types</option><option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
 </select></div>
 <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off" id="pb-route" placeholder="All Teleport routes" type="search"/></div>
@@ -4390,7 +4392,8 @@
 <div class="field"><label for="history-driver">Driver contains</label><input autocomplete="off" id="history-driver" placeholder="Driver name…" type="search"/></div>
 <div class="field"><label for="history-car">Car contains</label><input autocomplete="off" id="history-car" placeholder="Car name…" type="search"/></div>
 <div class="field"><label for="history-track">Track contains</label><input autocomplete="off" id="history-track" placeholder="Track or configuration…" type="search"/></div>
-<div class="field"><label for="history-type">Run type</label><select id="history-type">
+<div class="field"><label for="history-game" style="position:static;display:block;width:auto;height:auto;margin:0 0 5px;clip:auto;overflow:visible">Game</label><select id="history-game"><option value="ac">Assetto Corsa</option><option value="evo">Assetto Corsa EVO</option><option value="all" selected>Both games</option></select></div>
+  <div class="field"><label for="history-type">Run type</label><select id="history-type">
 <option value="all">All run types</option>
 <option value="60-130">60–130</option>
 <option value="100-150">100–150</option>
@@ -4876,7 +4879,7 @@
       const graphTitle = `${driverName(run)} · ${runLabel(run)} · ${carName(run)} · ${trackName(run)}`;
       return `<div class="details">
     <section class="detail-block"><h3>Run details</h3><dl class="detail-grid">
-      <dt>Run ID</dt><dd>${esc(text(run.run_id))}<button class="copy-run" type="button" data-copy-run="${esc(text(run.run_id))}">Copy</button></dd><dt>Completed</dt><dd>${esc(formatFullDate(run))}</dd>
+      <dt>Game</dt><dd>${run.game === 'evo' ? 'Assetto Corsa EVO' : 'Assetto Corsa'}</dd><dt>Run ID</dt><dd>${esc(text(run.run_id))}<button class="copy-run" type="button" data-copy-run="${esc(text(run.run_id))}">Copy</button></dd><dt>Completed</dt><dd>${esc(formatFullDate(run))}</dd>
       <dt>Driver</dt><dd>${esc(driverName(run))} · ${esc(roleName(run))}</dd>
       <dt>Vehicle</dt><dd>${esc(carName(run))}</dd><dt>Track</dt><dd>${esc(trackName(run))}${trackConfiguration(run) ? ` · ${esc(trackConfiguration(run))}` : ''}</dd>
       <dt>Server</dt><dd>${esc(serverName(run))}</dd><dt>Client version</dt><dd>${esc(clientVersion(run))}</dd>${route ? `<dt>Route</dt><dd>${esc(route)}</dd>` : ''}
@@ -5215,6 +5218,7 @@
       const filters = {
         track: $('#leaderboard-track').value.trim(),
         run_type: $('#leaderboard-type').value,
+          game: $('#leaderboard-game').value,
         car: $('#leaderboard-car').value.trim(),
         route_key: $('#leaderboard-route-key').value.trim(),
         sort: $('#leaderboard-sort').value,
@@ -5280,7 +5284,7 @@
 
     function resetLeaderboard() {
       $('#leaderboard-track').value = ''; $('#leaderboard-car').value = ''; $('#leaderboard-route').value = ''; $('#leaderboard-route-key').value = '';
-      $('#leaderboard-type').value = '60-130'; $('#leaderboard-sort').value = 'fastest'; $('#leaderboard-limit').value = '10';
+      $('#leaderboard-game').value = 'ac'; $('#leaderboard-type').value = '60-130'; $('#leaderboard-sort').value = 'fastest'; $('#leaderboard-limit').value = '10';
       leaderboardRouteState.selectedKey = ''; leaderboardRouteState.routes = []; leaderboardRouteState.filtered = [];
       leaderboardRouteState.loadedTrack = null; leaderboardRouteState.error = ''; leaderboardRouteState.loading = false;
       syncLeaderboardRoute(); leaderboardState.entries = []; leaderboardState.searched = false; leaderboardState.filters = null;
@@ -5357,6 +5361,7 @@
         car: $('#pb-car').value.trim(),
         track: $('#pb-track').value.trim(),
         run_type: $('#pb-type').value,
+          game: $('#pb-game').value,
         route: $('#pb-route').value.trim()
       };
       if (filters.scope === 'driver' && !filters.driver) throw new Error('Enter a driver name for Driver Personal Bests.');
@@ -5418,7 +5423,7 @@
 
     function resetPersonalBests() {
       ['#pb-driver', '#pb-car', '#pb-track', '#pb-route'].forEach(selector => { $(selector).value = '' });
-      $('#pb-type').value = 'all'; syncPbScope(); pbState.entries = []; pbState.searched = false; pbState.filters = null;
+      $('#pb-game').value = 'ac'; $('#pb-type').value = 'all'; syncPbScope(); pbState.entries = []; pbState.searched = false; pbState.filters = null;
       pbState.scanned = 0; pbState.eligibleConsidered = 0; pbState.matched = 0; pbState.cached = false; pbState.expanded.clear();
       setPbMessage(''); renderPersonalBests();
     }
@@ -5462,6 +5467,7 @@
         car: $('#history-car').value.trim(),
         track: $('#history-track').value.trim(),
         run_type: $('#history-type').value,
+          game: $('#history-game').value,
         validity: $('#history-validity').value,
         from: $('#history-from').value,
         to: $('#history-to').value
@@ -5569,7 +5575,7 @@
 
     function resetHistoryExplorer() {
       ['#history-driver', '#history-car', '#history-track', '#history-from', '#history-to'].forEach(selector => { $(selector).value = '' });
-      $('#history-type').value = 'all'; $('#history-validity').value = 'all';
+      $('#history-game').value = 'all'; $('#history-type').value = 'all'; $('#history-validity').value = 'all';
       historyState.runs = []; historyState.cursor = null; historyState.hasMore = false; historyState.searched = false;
       historyState.filters = null; historyState.scanned = 0; historyState.candidateCount = 0; historyState.expanded.clear(); historyState.selected.clear();
       setHistoryMessage(''); renderHistory();

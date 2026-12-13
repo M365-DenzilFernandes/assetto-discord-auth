@@ -1,4 +1,4 @@
-import { installEvoAuthRoutes } from "./evo-auth.mjs";
+import { installEvoAuthRoutes, verifyEvoRunSession } from "./evo-auth.mjs";
 import express from "express";
 import axios from "axios";
 import crypto from "node:crypto";
@@ -6617,7 +6617,26 @@ app.post("/admin/runs/bulk-delete", requireRunStorage, requireAdminRunDeletion, 
     });
 });
 
-app.post("/runs", requireRunStorage, resolveRunIdentity, async (req, res) => {
+async function requireVerifiedEvoRun(req, res, next) {
+    noStore(res);
+    try {
+        const session = await verifyEvoRunSession(req, upstashCommand);
+        if (!session) return res.status(401).json({success:false, error:"EVO session expired or invalid."});
+        if (!isPlainObject(req.body?.run) || req.body.run.game !== "evo")
+            return res.status(400).json({success:false, error:"EVO run.game must be evo."});
+        // Separate namespace: never infer an AC GUID or merge unlinked identities.
+        const owner = `evo:${session.provider}:${session.id}`;
+        req.mdpIdentity = {acGuid:owner, accountId:"", discordId:session.provider === "discord" ? session.id : "", steamId:session.provider === "steam" ? session.id : ""};
+        // Discord delivery is explicitly off until independently tested.
+        req.body.run.discord = {requested:false, direct_webhook_enabled:false};
+        return next();
+    } catch (error) {
+        console.error("[EVO RUNS] Session lookup failed:", error.message);
+        return res.status(503).json({success:false, retryable:true, error:"EVO session verification unavailable."});
+    }
+}
+
+async function storeRunHandler(req, res) {
     noStore(res);
     try {
         if (req.body?.developer_preview === true) return res.status(422).json({ success: false, error: "Developer preview runs are not stored." });
@@ -6662,7 +6681,10 @@ app.post("/runs", requireRunStorage, resolveRunIdentity, async (req, res) => {
         console.error("[RUNS] Submission failed:", error.response?.status || error.message);
         return res.status(validation ? 400 : 503).json({ success: false, retryable: !validation, error: validation ? error.message : "The run could not be stored." });
     }
-});
+}
+
+app.post("/runs", requireRunStorage, resolveRunIdentity, storeRunHandler);
+app.post("/evo/runs", requireRunStorage, requireVerifiedEvoRun, storeRunHandler);
 
 app.put("/runs/:runId/graph", requireRunStorage, resolveRunIdentity, async (req, res) => {
     noStore(res);

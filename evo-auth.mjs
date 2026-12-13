@@ -266,3 +266,15 @@ h1{font-size:27px;line-height:1.2;margin:9px 0 15px}p{color:#b6c2d1;font-size:15
   });
   return discordCallback;
 }
+
+// Read-only session verification for the isolated EVO run endpoint.
+// This deliberately does not renew or rotate a session.
+export async function verifyEvoRunSession(req, upstashCommand) {
+  const token = bearer(req);
+  if (!token) return null;
+  const record = parse(await upstashCommand('GET', key('session', token)));
+  if (record?.v !== 2 || !['steam','discord'].includes(record.provider) ||
+      !Number.isFinite(record.expires_at) || record.expires_at <= Date.now()) return null;
+  if (record.provider === 'steam' ? !identity(record.id) : !/^\d{17,22}$/.test(String(record.id || ''))) return null;
+  return {provider:record.provider, id:String(record.id)};
+}
