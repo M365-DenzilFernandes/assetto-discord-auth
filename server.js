@@ -6721,6 +6721,47 @@ async function storeRunGraphHandler(req, res) {
 app.put("/runs/:runId/graph", requireRunStorage, resolveRunIdentity, storeRunGraphHandler);
 app.put("/evo/runs/:runId/graph", requireRunStorage, requireVerifiedEvoRunGraph, storeRunGraphHandler);
 
+// Narrow, owner-authenticated correction for legacy EVO records missing route measurements.
+// Does not change timing, identity, validity, indexes, or AC records.
+app.patch("/evo/runs/:runId/measurements", requireRunStorage, requireVerifiedEvoRunGraph, async (req, res) => {
+    noStore(res);
+    try {
+        const runId = cleanRunId(req.params.runId);
+        if (!runId) return res.status(400).json({success:false, error:"Invalid run ID."});
+        if (!isPlainObject(req.body) || Object.keys(req.body).some(k => !["distance_m","elevation_delta_m","slope_pct"].includes(k)))
+            return res.status(400).json({success:false, error:"Only distance, elevation and slope may be updated."});
+        const distance = finiteRunNumber(req.body.distance_m, "distance_m", 0.01, 10000000);
+        const elevation = finiteRunNumber(req.body.elevation_delta_m, "elevation_delta_m", -100000, 100000);
+        const slope = finiteRunNumber(req.body.slope_pct, "slope_pct", -100, 100);
+        if (Math.abs((100 * elevation / distance) - slope) > 0.02)
+            return res.status(400).json({success:false, error:"Inconsistent distance/elevation/slope."});
+        const key = runKey(runId);
+        const record = parseStoredJson(await upstashCommand("GET", key), "run");
+        if (!record) return res.status(404).json({success:false, error:"Run not found."});
+        if (storedRunGame(record) !== "evo" || record.player_key !== runDigest(req.mdpIdentity.acGuid))
+            return res.status(403).json({success:false, error:"Run ownership mismatch."});
+        // Refuse to overwrite measurements already populated, except identical repeats.
+        const existing = [record.distance_m, record.elevation_delta_m, record.slope_pct];
+        const proposed = [distance, elevation, slope];
+        if (existing.some((v,i) => v !== null && v !== undefined && Number(v) !== 0 && Math.abs(Number(v)-proposed[i]) > 0.0001))
+            return res.status(409).json({success:false, error:"Existing measurements differ; manual review required."});
+        record.distance_m = distance;
+        record.elevation_delta_m = elevation;
+        record.slope_pct = slope;
+        // Preserve original leaderboard eligibility and unverified integrity status.
+        await upstashCommand("SET", key, JSON.stringify(record));
+        try { await upstashCommand("INCR", RUN_RECORD_CACHE_VERSION_KEY); } catch (cacheError) {
+            console.warn("[EVO MEASUREMENTS] Cache invalidation failed:", cacheError.message);
+        }
+        return res.json({success:true, run_id:runId, distance_m:distance, elevation_delta_m:elevation, slope_pct:slope});
+    } catch (error) {
+        const bad = !error.response && /outside|invalid|required|accepted/i.test(String(error.message));
+        console.error("[EVO MEASUREMENTS] Update failed:", error.response?.status || error.message);
+        return res.status(bad ? 400 : 503).json({success:false, error:bad ? error.message : "Measurement update unavailable."});
+    }
+});
+
+
 app.post("/runs/:runId/webhook-status", requireRunStorage, resolveRunIdentity, async (req, res) => {
     noStore(res);
     try {
