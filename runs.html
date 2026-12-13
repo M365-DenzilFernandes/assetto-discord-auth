@@ -3661,7 +3661,7 @@
 .linked-name-sub{color:#93aab4;font-size:11px;margin-top:3px;overflow-wrap:anywhere}
 .linked-accounts-panel{padding:16px;color:var(--text,#e8edf0)}.linked-accounts-panel h3{margin:0 0 8px;font-size:20px}.linked-pill{font-size:11px;color:#8ce7c5;border:1px solid #287b60;border-radius:20px;padding:3px 9px;vertical-align:middle}.linked-help,.linked-status{font-size:12px;line-height:1.6;color:var(--muted,#9eabb4)}.linked-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}.linked-metrics>div{background:#172229;border:1px solid #304149;border-radius:9px;padding:12px}.linked-metrics small{display:block;color:#9fb3bb}.linked-metrics strong{font-size:24px;color:#77e3b7}.linked-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.linked-toolbar input{flex:1;min-width:220px}.linked-toolbar input,.linked-toolbar select{background:#101b20;border:1px solid #3b5159;border-radius:6px;padding:9px;color:#eaf2f5}.linked-roles-cell{min-width:150px;max-width:300px}.linked-role-badge{--linked-role-color:#9aaab3;display:inline-flex;align-items:center;margin:2px 4px 2px 0;padding:3px 7px;border:1px solid var(--linked-role-color);border-radius:12px;color:#e8eef2;background:#152026;font-size:11px;white-space:nowrap}.linked-role-badge:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--linked-role-color);margin-right:6px;flex:none}
 .linked-table-wrap{overflow-x:auto}.linked-table{width:100%;border-collapse:collapse;font-size:12px}.linked-table th,.linked-table td{padding:11px;border-bottom:1px solid #304149;text-align:left;vertical-align:top}.linked-table th{color:#9fb3bb}.linked-table button{background:#17372e;color:#a2f0ce;border:1px solid #39735e;border-radius:6px;padding:6px 10px;cursor:pointer}.linked-table button:disabled{opacity:.45;cursor:not-allowed}.linked-detail{background:#101c22;padding:12px;border-radius:8px}.linked-digest{overflow-wrap:anywhere;font-family:monospace;font-size:11px}.linked-link{border-top:1px solid #34464d;padding:9px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}.linked-link:first-child{border-top:0}.linked-link button{border-color:#985858;color:#ffd1d1;background:#48242b}.linked-link button:disabled{opacity:.45}.linked-error{color:#ffb7b7}@media(max-width:1100px){.linked-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:720px){.linked-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.linked-total-runs{font-variant-numeric:tabular-nums;font-weight:800;color:#8ce7c5;white-space:nowrap}
+.linked-data-state{display:inline-block;margin-top:5px;padding:2px 7px;border:1px solid #4b6472;border-radius:12px;font-size:10px;font-weight:700;color:#c3d7e2;background:#23313a}.linked-data-state[data-state="Live"]{color:#8ce7c5;border-color:#38775d}.linked-data-state[data-state="Unavailable"]{color:#e9b6b9;border-color:#7b4a53}.linked-total-runs{font-variant-numeric:tabular-nums;font-weight:800;color:#8ce7c5;white-space:nowrap}
 
 /* Compact Discord role overflow: two badges and an accessible +N tooltip. */
 .linked-table td.linked-roles-cell{white-space:normal;overflow:visible;text-overflow:clip;min-width:150px;max-width:300px}
@@ -4071,6 +4071,7 @@
 <div class="linked-metrics"><div><small>Linked Discord accounts</small><strong id="linked-account-count">—</strong></div><div><small>OAuth links</small><strong id="linked-link-count">—</strong></div><div><small>Multiple links</small><strong id="linked-multi-count">—</strong></div><div><small>Unlinked guests</small><strong id="linked-guest-count">—</strong></div><div><small>Driver names unresolved</small><strong id="linked-unresolved-count">—</strong></div></div>
 <div class="linked-toolbar"><input aria-label="Search linked accounts and Guest activity" id="linked-search" placeholder="Search Discord name, ID, role, driver name or digest" type="search"/><select aria-label="Filter linked accounts" id="linked-filter"><option value="linked">Linked Discord accounts</option><option value="multiple">Multiple links</option><option value="single">Single link</option><option value="unlinked">Unlinked guests</option><option value="all">All app activity</option></select><button class="action" id="linked-reload" type="button">Refresh</button></div>
 <p class="linked-status" id="linked-status" role="status">Sign in as an administrator to load OAuth links.</p>
+<p class="linked-help">Live = verified recently while Discord requests are available; Cached = an older saved snapshot or one displayed during cooldown; Unavailable = no verified snapshot. Displayed Discord roles never grant access. Refresh reloads stored accounts first and checks at most four stale Discord accounts per request.</p>
 <div class="linked-table-wrap"><table class="linked-table"><thead><tr><th>Discord Name</th><th>Discord ID</th><th>Discord Roles</th><th>Identities</th><th>Total Runs</th><th>Latest linked</th><th>Last app opened</th><th>Details</th></tr></thead><tbody id="linked-rows"></tbody></table></div>
 <p class="linked-help">Total Runs counts all entries in the existing per-identity run indexes, including runs recorded before Discord linking when the verified identity graph associates them with the current account. Last app opened comes only from the app-start event; OAuth linking time, completed runs and online presence are not substituted. Guest names are client-reported and digest-validated, but remain unlinked identities. Deleting a link removes only that OAuth mapping, not activity, historical runs or hybrid identity records. Re-linking can recreate it.</p>
 </div>
@@ -6407,6 +6408,14 @@
       document.addEventListener('keydown',event=>{if(event.key==='Escape'&&linkedRolePopupTrigger){linkedCloseRolePopup();event.stopPropagation()}},true);
       window.addEventListener('scroll',linkedCloseRolePopup,true);
       window.addEventListener('resize',linkedCloseRolePopup);
+    function linkedStateBadge(cell,status,checkedAt){
+      const badge=document.createElement('span');
+      badge.className='linked-data-state';
+      badge.dataset.state=['Live','Cached','Unavailable'].includes(status)?status:'Unavailable';
+      badge.textContent=badge.dataset.state;
+      badge.title=checkedAt?'Last verified: '+linkedDate(checkedAt):'No verified Discord information stored';
+      cell.append(document.createElement('br'),badge);
+    }
     function linkedRender(){
         linkedCloseRolePopup();
       const accounts=linkedState.accounts, query=linkedEl('linked-search').value.trim().toLowerCase(), filter=linkedEl('linked-filter').value;
@@ -6426,6 +6435,7 @@
         const add=text=>{const td=document.createElement('td');td.textContent=text;row.append(td);return td};
         const nameCell=add(guest?'Unlinked Guest':(account.discord_display_name||account.discord_username||'Not resolved'));
         if(!guest&&account.discord_username&&account.discord_display_name&&account.discord_username!==account.discord_display_name){const sub=document.createElement('div');sub.className='linked-name-sub';sub.textContent='@'+account.discord_username;nameCell.append(sub)}
+        if(!guest)linkedStateBadge(nameCell,account.discord_profile_status,account.discord_profile_checked_at);
         add(guest?'No Discord link':account.discord_id);
         const rolesCell=add('');rolesCell.className='linked-roles-cell';
         if(guest)rolesCell.textContent='Not linked';
@@ -6448,6 +6458,7 @@
             rolesCell.append(extra);
           }
         }
+        if(!guest)linkedStateBadge(rolesCell,account.discord_roles_status,account.discord_roles_checked_at);
         add(String(account.links.length));
         const totalRuns=Number(account.total_runs),totalRunsCell=add(account.total_runs!==null&&account.total_runs!==undefined&&Number.isSafeInteger(totalRuns)&&totalRuns>=0?totalRuns.toLocaleString():'Unavailable');totalRunsCell.className='linked-total-runs';
         add(guest?'Not linked':linkedDate(account.latest_linked_at));add(account.last_app_opened_at?linkedDate(account.last_app_opened_at):'Not recorded');
@@ -6459,13 +6470,16 @@
         }
       }
     }
-    async function linkedLoad(){
+    async function linkedLoad(refresh=false){
       if(linkedState.busy)return;linkedState.busy=true;linkedEl('linked-reload').disabled=true;linkedEl('linked-status').classList.remove('linked-error');linkedEl('linked-status').textContent='Loading linked accounts…';
       try{
         await adminAuthLoad();if(!adminAuthState.csrfToken)throw new Error('Administrator sign-in required. Open Administration to sign in.');
-        const response=await fetch(apiUrl('/admin/linked-accounts'),{credentials:'include',cache:'no-store',headers:{'X-CSRF-Token':adminAuthState.csrfToken,Accept:'application/json'}});
+        const response=await fetch(apiUrl('/admin/linked-accounts'+(refresh?'?refresh=1':'')),{credentials:'include',cache:'no-store',headers:{'X-CSRF-Token':adminAuthState.csrfToken,Accept:'application/json'}});
         const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.success)throw new Error(payload?.error||'Linked Accounts API unavailable. Deploy the matching server.js first.');
-        linkedState.accounts=Array.isArray(payload.accounts)?payload.accounts:[];const linkedCount=linkedState.accounts.filter(a=>a.identity_type!=='guest').length,guestCount=linkedState.accounts.length-linkedCount;linkedEl('linked-status').textContent='Loaded '+linkedCount+' linked Discord accounts and '+guestCount+' unlinked Guest identities. Individual OAuth deletion requires confirmation.';
+        linkedState.accounts=Array.isArray(payload.accounts)?payload.accounts:[];const linkedCount=linkedState.accounts.filter(a=>a.identity_type!=='guest').length,guestCount=linkedState.accounts.length-linkedCount;const cache=payload.display_cache||{};
+        const cacheNote=cache.cooldown_seconds>0?' Discord lookup paused for about '+cache.cooldown_seconds+' seconds.':cache.deferred?' '+cache.deferred+'.':'';
+        const batchNote=refresh?' Updated '+(cache.updated_records||0)+' display cache records; checked up to '+(cache.attempted_accounts||0)+' stale accounts.':'';
+        linkedEl('linked-status').textContent='Loaded '+linkedCount+' linked Discord accounts and '+guestCount+' unlinked Guest identities.'+batchNote+cacheNote+' Individual OAuth deletion requires confirmation.';
       }catch(e){linkedEl('linked-status').textContent=e.message||'Unable to load accounts.';linkedEl('linked-status').classList.add('linked-error')}
       finally{linkedState.busy=false;linkedEl('linked-reload').disabled=false;linkedRender()}
     }
@@ -6508,7 +6522,7 @@
       linkedEl('linked-confirm-close').addEventListener('click',linkedCloseDelete);
       linkedEl('linked-confirm-overlay').addEventListener('click',e=>{if(e.target===linkedEl('linked-confirm-overlay'))linkedCloseDelete()});
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!linkedEl('linked-confirm-overlay').hidden){e.stopImmediatePropagation();linkedCloseDelete()}},true);
-linkedEl('linked-reload').addEventListener('click',linkedLoad);
+linkedEl('linked-reload').addEventListener('click',()=>linkedLoad(true));
     linkedEl('linked-search').addEventListener('input',linkedRender);
     linkedEl('linked-filter').addEventListener('change',linkedRender);
     const adminSections = {
