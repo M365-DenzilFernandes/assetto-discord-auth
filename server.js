@@ -65,11 +65,23 @@ const DISCORD_DASHBOARD_SECRET =
 const MYDRAGYPRO_ADMIN_DISCORD_ID = String(
     process.env.MYDRAGYPRO_ADMIN_DISCORD_ID || ""
 ).trim();
+// Optional, independent Steam administrator login. Never infer this ID from
+// linked leaderboard accounts; it must be explicitly configured on Render.
+const ADMIN_STEAM_ID = String(process.env.ADMIN_STEAM_ID || "").trim();
 const ADMIN_REDIRECT_URI = String(
     process.env.MYDRAGYPRO_ADMIN_REDIRECT_URI
     || "https://runs.mydragypro.com/admin/auth/callback"
 ).trim();
 const ADMIN_AUTH_STATE_PREFIX = "mydragypro:admin-auth-state:";
+const ADMIN_STEAM_AUTH_STATE_PREFIX = "mydragypro:admin-steam-auth-state:";
+const ADMIN_STEAM_STATE_COOKIE = "__Secure-mdp_admin_steam_state";
+const ADMIN_STEAM_REDIRECT_URI = String(
+    process.env.ADMIN_STEAM_REDIRECT_URI
+    || (() => {
+        try { return new URL("/admin/steam/callback", ADMIN_REDIRECT_URI).toString(); }
+        catch { return ""; }
+    })()
+).trim();
 const ADMIN_SESSION_PREFIX = "mydragypro:admin-session:";
 const ADMIN_AUTH_STATE_TTL_SECONDS = Math.max(300, Math.min(900,
     Number(process.env.ADMIN_AUTH_STATE_TTL_SECONDS) || 600));
@@ -1272,6 +1284,9 @@ function randomUrlToken(bytes = 32) {
 function adminAuthStateKey(stateToken) {
     return `${ADMIN_AUTH_STATE_PREFIX}${sha256Text(stateToken)}`;
 }
+function adminSteamStateKey(stateToken) {
+    return `${ADMIN_STEAM_AUTH_STATE_PREFIX}${sha256Text(stateToken)}`;
+}
 function adminSessionKey(sessionToken) {
     return `${ADMIN_SESSION_PREFIX}${sha256Text(sessionToken)}`;
 }
@@ -1284,6 +1299,24 @@ function adminAuthConfigured() {
         && UPSTASH_REDIS_REST_URL
         && UPSTASH_REDIS_REST_TOKEN
     );
+}
+function adminSteamConfigured() {
+    try {
+        const uri = new URL(ADMIN_STEAM_REDIRECT_URI);
+        return Boolean(cleanSteamId(ADMIN_STEAM_ID)
+            && uri.protocol === "https:"
+            && uri.pathname === "/admin/steam/callback"
+            && !uri.search && !uri.hash
+            && UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN);
+    } catch { return false; }
+}
+function anyAdminAuthConfigured() {
+    return adminAuthConfigured() || adminSteamConfigured();
+}
+function adminAuditIdentity(session) {
+    return session?.provider === "steam"
+        ? `Steam administrator ${String(session.steam_id || "unknown")}`
+        : `Discord administrator ${String(session?.discord_id || "unknown")}`;
 }
 function parseRequestCookies(req) {
     const cookies = {};
@@ -1325,6 +1358,60 @@ function clearAdminSessionCookie(res) {
         "Secure",
         "SameSite=Lax"
     ].join("; "));
+}
+function setAdminSteamStateCookie(res, state) {
+    res.append("Set-Cookie", [
+        `${ADMIN_STEAM_STATE_COOKIE}=${encodeURIComponent(state)}`,
+        "Path=/admin/steam", `Max-Age=${ADMIN_AUTH_STATE_TTL_SECONDS}`,
+        "HttpOnly", "Secure", "SameSite=Lax"
+    ].join("; "));
+}
+function clearAdminSteamStateCookie(res) {
+    res.append("Set-Cookie", [
+        `${ADMIN_STEAM_STATE_COOKIE}=`, "Path=/admin/steam", "Max-Age=0",
+        "HttpOnly", "Secure", "SameSite=Lax"
+    ].join("; "));
+}
+// Shared, fixed-window rate limit for this privileged Steam flow only.
+// Upstash EVAL is atomic across Render instances; failures deny rather than bypass.
+const ADMIN_STEAM_RATE_SCRIPT = `
+local value = redis.call('INCR', KEYS[1])
+if value == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end
+return value
+`;
+async function adminSteamRateAllowed(req, stage, max) {
+    const ipKey = sha256Text(String(req.ip || req.socket?.remoteAddress || "unknown"));
+    const window = 600;
+    const bucket = Math.floor(Date.now() / (window * 1000));
+    const key = `mydragypro:admin-steam-rate:${stage}:${bucket}:${ipKey}`;
+    const count = Number(await upstashCommand("EVAL", ADMIN_STEAM_RATE_SCRIPT, 1, key, window + 10));
+    return Number.isFinite(count) && count <= max;
+}
+function adminSteamReturnTo(state) {
+    const url = new URL(ADMIN_STEAM_REDIRECT_URI);
+    url.searchParams.set("state", state);
+    return url.toString();
+}
+function validateAdminSteamAssertion(query, expectedReturnTo) {
+    const one = (name) => typeof query?.[name] === "string" ? query[name] : "";
+    const signed = new Set(one("openid.signed").split(","));
+    const mandatory = ["op_endpoint", "claimed_id", "identity", "return_to", "response_nonce", "assoc_handle"];
+    if (one("openid.ns") !== "http://specs.openid.net/auth/2.0"
+        || one("openid.mode") !== "id_res"
+        || mandatory.some(field => !signed.has(field))
+        || one("openid.op_endpoint") !== STEAM_OPENID_URL
+        || one("openid.return_to") !== expectedReturnTo
+        || !one("openid.response_nonce")) return "";
+    const claimed = one("openid.claimed_id");
+    if (claimed !== one("openid.identity")) return "";
+    const match = claimed.match(/^https?:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
+    const steamId = cleanSteamId(match?.[1]);
+    const nonce = one("openid.response_nonce");
+    const nonceDate = nonce.match(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/);
+    const nonceTime = nonceDate ? Date.parse(nonceDate[0]) : NaN;
+    if (!steamId || !nonceDate || nonce.length <= nonceDate[0].length
+        || !Number.isFinite(nonceTime) || Math.abs(Date.now() - nonceTime) > 600000) return "";
+    return steamId;
 }
 function prepareAdminAuthResponse(_req, res, next) {
     noStore(res);
@@ -1395,17 +1482,23 @@ async function readAdminSession(req) {
     if (!token) return { token: "", session: null };
     const stored = await upstashCommand("GET", adminSessionKey(token));
     const session = parseStoredJson(stored, "administrator session");
-    const valid = session?.version === 1
-        && session?.is_admin === true
+    const discordValid = (session?.provider === undefined || session?.provider === "discord")
+        && adminAuthConfigured()
         && /^\d{5,30}$/.test(String(session?.discord_id || ""))
-        && secureEqualText(session.discord_id, MYDRAGYPRO_ADMIN_DISCORD_ID)
+        && secureEqualText(session.discord_id, MYDRAGYPRO_ADMIN_DISCORD_ID);
+    const steamValid = session?.provider === "steam"
+        && adminSteamConfigured()
+        && cleanSteamId(session?.steam_id)
+        && secureEqualText(session.steam_id, ADMIN_STEAM_ID);
+    const valid = session?.version === 1 && session?.is_admin === true
+        && Boolean(discordValid || steamValid)
         && Number(session?.expires_at || 0) > Date.now();
     return { token, session: valid ? session : null };
 }
 async function requireAdminRunDeletion(req, res, next) {
     noStore(res);
     res.set("X-Content-Type-Options", "nosniff");
-    if (!adminAuthConfigured()) {
+    if (!anyAdminAuthConfigured()) {
         return res.status(503).json({
             success: false,
             error: "Administrator authentication is not configured."
@@ -2077,6 +2170,128 @@ async function resolveRunIdentity(req, res, next) {
 // Stage A dashboard administrator authentication
 // =========================================================
 app.use("/admin/auth", prepareAdminAuthResponse);
+app.use("/admin/steam", prepareAdminAuthResponse);
+
+// Steam admin sign-in is independent of Discord OAuth and never alters Steam
+// leaderboard linking (/steam/login and /steam/callback).
+app.get("/admin/steam/login", async (req, res) => {
+    if (!adminSteamConfigured()) return sendAdminAuthPage(res, 503, {
+        success: false, title: "Steam Sign-In Unavailable",
+        message: "Steam administrator sign-in is not configured."
+    });
+    try {
+        if (!await adminSteamRateAllowed(req, "login", 10)) return sendAdminAuthPage(res, 429, {
+            success: false, title: "Too Many Sign-In Attempts",
+            message: "Please wait a few minutes before trying Steam administrator sign-in again."
+        });
+        const state = randomUrlToken();
+        const returnTo = adminSteamReturnTo(state);
+        await upstashCommand("SET", adminSteamStateKey(state), JSON.stringify({
+            version: 1, return_to: returnTo, created_at: Date.now()
+        }), "EX", ADMIN_AUTH_STATE_TTL_SECONDS);
+        setAdminSteamStateCookie(res, state);
+        const authorize = new URL(STEAM_OPENID_URL);
+        authorize.searchParams.set("openid.ns", "http://specs.openid.net/auth/2.0");
+        authorize.searchParams.set("openid.mode", "checkid_setup");
+        authorize.searchParams.set("openid.return_to", returnTo);
+        authorize.searchParams.set("openid.realm", new URL(returnTo).origin + "/");
+        authorize.searchParams.set("openid.identity", "http://specs.openid.net/auth/2.0/identifier_select");
+        authorize.searchParams.set("openid.claimed_id", "http://specs.openid.net/auth/2.0/identifier_select");
+        return res.redirect(302, authorize.toString());
+    } catch (error) {
+        console.error("[ADMIN STEAM] Login start failed:", error.response?.status || error.message);
+        return sendAdminAuthPage(res, 503, {
+            success: false, title: "Steam Sign-In Unavailable",
+            message: "Secure sign-in state could not be created. Try again later."
+        });
+    }
+});
+
+app.get("/admin/steam/callback", async (req, res) => {
+    const state = typeof req.query?.state === "string" ? req.query.state : "";
+    const cookieState = parseRequestCookies(req)[ADMIN_STEAM_STATE_COOKIE] || "";
+    clearAdminSteamStateCookie(res);
+    if (!adminSteamConfigured()) return sendAdminAuthPage(res, 503, {
+        success: false, title: "Steam Sign-In Unavailable", message: "Steam administrator sign-in is not configured."
+    });
+    if (!/^[A-Za-z0-9_-]{43}$/.test(state) || !secureEqualText(state, cookieState)) {
+        return sendAdminAuthPage(res, 400, {
+            success: false, title: "Invalid Sign-In State",
+            message: "This Steam sign-in is invalid or expired. Start again from Administration."
+        });
+    }
+    try {
+        if (!await adminSteamRateAllowed(req, "callback", 20)) return sendAdminAuthPage(res, 429, {
+            success: false, title: "Too Many Sign-In Attempts", message: "Wait before trying again."
+        });
+        // Atomic consume: exactly one callback may use this state, even on multiple workers.
+        const stored = await upstashCommand("GETDEL", adminSteamStateKey(state));
+        const record = parseStoredJson(stored, "Steam administrator state");
+        const expectedReturnTo = adminSteamReturnTo(state);
+        if (record?.version !== 1 || record?.return_to !== expectedReturnTo
+            || !Number.isFinite(record?.created_at) || Date.now() - record.created_at > ADMIN_AUTH_STATE_TTL_SECONDS * 1000) {
+            return sendAdminAuthPage(res, 400, {
+                success: false, title: "Steam Sign-In Expired",
+                message: "The sign-in request has expired or was already used. Start again."
+            });
+        }
+        const steamId = validateAdminSteamAssertion(req.query, expectedReturnTo);
+        if (!steamId) return sendAdminAuthPage(res, 400, {
+            success: false, title: "Invalid Steam Response",
+            message: "Steam did not return a valid authentication assertion."
+        });
+        // Never trust query-string identity alone. Steam validates the full signed assertion.
+        const verification = new URLSearchParams();
+        for (const [key, value] of Object.entries(req.query)) {
+            if (key.startsWith("openid.") && typeof value === "string") verification.set(key, value);
+        }
+        verification.set("openid.mode", "check_authentication");
+        const verified = await axios.post(STEAM_OPENID_URL, verification, {
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            timeout: 10000, responseType: "text"
+        });
+        if (!/(^|\n)is_valid\s*:\s*true\s*(\n|$)/i.test(String(verified.data || ""))) {
+            throw new Error("Steam rejected the OpenID assertion.");
+        }
+        // Reject a signed assertion re-used with a different state (nonce replay).
+        const nonceKey = `mydragypro:admin-steam-nonce:${sha256Text(req.query["openid.response_nonce"])}`;
+        const claimedNonce = await upstashCommand("SET", nonceKey, "1", "NX", "EX", 900);
+        if (claimedNonce !== "OK") return sendAdminAuthPage(res, 409, {
+            success: false, title: "Steam Response Already Used", message: "Start a new Steam sign-in."
+        });
+        if (!secureEqualText(steamId, ADMIN_STEAM_ID)) {
+            console.warn("[ADMIN STEAM] Denied a non-administrator Steam identity.");
+            return sendAdminAuthPage(res, 403, {
+                success: false, title: "Administrator Access Denied",
+                message: "This Steam account is not the configured MyDragyPro administrator."
+            });
+        }
+        const now = Date.now();
+        const sessionToken = randomUrlToken();
+        const session = {
+            version: 1, is_admin: true, provider: "steam", steam_id: steamId,
+            display_name: "Steam administrator", csrf_token: randomUrlToken(),
+            created_at: now, expires_at: now + ADMIN_SESSION_TTL_SECONDS * 1000
+        };
+        const previousToken = adminSessionToken(req);
+        const commands = [["SET", adminSessionKey(sessionToken), JSON.stringify(session), "EX", ADMIN_SESSION_TTL_SECONDS]];
+        if (previousToken) commands.push(["DEL", adminSessionKey(previousToken)]);
+        await upstashPipeline(commands);
+        setAdminSessionCookie(res, sessionToken);
+        console.log("[ADMIN STEAM] Verified administrator session created.");
+        return sendAdminAuthPage(res, 200, {
+            success: true, title: "Administrator Verified",
+            message: "Your Steam account matches the configured administrator.",
+            detail: "Your Administration session is active."
+        });
+    } catch (error) {
+        console.error("[ADMIN STEAM] Verification unavailable:", error.response?.status || error.message);
+        return sendAdminAuthPage(res, 503, {
+            success: false, title: "Steam Sign-In Failed",
+            message: "Steam identity could not be verified. Start a fresh sign-in later."
+        });
+    }
+});
 
 app.get("/admin/auth/login", async (req, res) => {
     if (!adminAuthConfigured()) {
@@ -2235,11 +2450,13 @@ app.get("/admin/auth/callback", async (req, res) => {
 });
 
 app.get("/admin/auth/session", async (req, res) => {
-    if (!adminAuthConfigured()) {
+    if (!anyAdminAuthConfigured()) {
         clearAdminSessionCookie(res);
         return res.status(503).json({
             success: false,
             configured: false,
+            discord_enabled: false,
+            steam_enabled: false,
             authenticated: false,
             is_admin: false,
             error: "Administrator authentication is not configured."
@@ -2255,6 +2472,8 @@ app.get("/admin/auth/session", async (req, res) => {
             return res.status(200).json({
                 success: true,
                 configured: true,
+                discord_enabled: adminAuthConfigured(),
+                steam_enabled: adminSteamConfigured(),
                 authenticated: false,
                 is_admin: false
             });
@@ -2262,9 +2481,13 @@ app.get("/admin/auth/session", async (req, res) => {
         return res.status(200).json({
             success: true,
             configured: true,
+            discord_enabled: adminAuthConfigured(),
+            steam_enabled: adminSteamConfigured(),
             authenticated: true,
             is_admin: true,
-            discord_user: {
+            auth_provider: session.provider === "steam" ? "steam" : "discord",
+            steam_user: session.provider === "steam" ? { id: session.steam_id, display_name: session.display_name } : null,
+            discord_user: session.provider === "steam" ? null : {
                 id: session.discord_id,
                 username: session.username,
                 display_name: session.display_name
@@ -3371,7 +3594,7 @@ app.post("/admin/features/reaffirm-baseline", requireAdminRunDeletion, async (re
     featurePolicyCache = { value: config, at: Date.now() };
     console.log(
       `[FEATURE ACCESS] Baseline reaffirmed as revision ${config.governance.revision} ` +
-      `by Discord administrator ${req.mdpAdmin.discord_id}; revision ${previousRevision} archived.`
+      `by ${adminAuditIdentity(req.mdpAdmin)}; revision ${previousRevision} archived.`
     );
     return res.json({
       success: true,
@@ -6153,7 +6376,7 @@ app.delete("/admin/runs/:runId", requireRunStorage, requireAdminRunDeletion, asy
         // next request immediately.
         runRecordResponseCache.clear();
         console.warn(
-            `[ADMIN RUNS] Permanently deleted run ${runId} by Discord administrator ${req.mdpAdmin.discord_id}.`
+            `[ADMIN RUNS] Permanently deleted run ${runId} by ${adminAuditIdentity(req.mdpAdmin)}.`
         );
         return res.status(200).json({
             success: true,
@@ -6211,7 +6434,7 @@ app.post("/admin/runs/bulk-delete", requireRunStorage, requireAdminRunDeletion, 
     const failedCount = results.length - deletedCount - notFoundCount;
     if (deletedCount) runRecordResponseCache.clear();
     console.warn(
-        `[ADMIN RUNS] Bulk permanent deletion by Discord administrator ${req.mdpAdmin.discord_id}: `
+        `[ADMIN RUNS] Bulk permanent deletion by ${adminAuditIdentity(req.mdpAdmin)}: `
         + `${deletedCount} deleted, ${notFoundCount} not found, ${failedCount} failed.`
     );
     return res.status(deletedCount === results.length ? 200 : 207).json({
