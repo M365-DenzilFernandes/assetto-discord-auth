@@ -5229,7 +5229,7 @@ const RUN_DISCORD_MODE = ["disabled", "audit", "fallback", "bot"].includes(Strin
 const RUN_FALLBACK_GRACE_SECONDS = Math.max(15, Math.min(3600, Number(process.env.RUN_FALLBACK_GRACE_SECONDS) || 120));
 const RUN_QUEUE_MAX_ATTEMPTS = Math.max(1, Math.min(50, Number(process.env.RUN_QUEUE_MAX_ATTEMPTS) || 10));
 const RUN_BOT_API_KEY = process.env.RUN_BOT_API_KEY || DISCORD_DASHBOARD_SECRET || "";
-const RUN_ACCEPTED_TYPES = new Set(["60-130", "100-150", "100-200", "200-250", "1320", "2640", "teleport"]);
+const RUN_ACCEPTED_TYPES = new Set(["0-60", "0-100", "60-130", "100-150", "100-200", "200-250", "1320", "2640", "teleport"]);
 const RUN_FORBIDDEN_GRAPH_FIELDS = new Set([
     "graphSm", "gGraphSm", "slopeGraphSm", "graphData", "gGraphData",
     "slopeGraphData", "telemetry", "chart", "chart_config", "graph_payload"

@@ -4167,10 +4167,12 @@
 </div>
 <div aria-label="Run type" class="type-tabs" id="type-tabs" role="group">
 <button aria-pressed="true" class="type-button active" data-type="all" type="button">All runs</button>
-<button aria-pressed="false" class="type-button" data-type="60-130" type="button">60–130</button>
-<button aria-pressed="false" class="type-button" data-type="100-150" type="button">100–150</button>
-<button aria-pressed="false" class="type-button" data-type="100-200" type="button">100–200</button>
-<button aria-pressed="false" class="type-button" data-type="200-250" type="button">200–250</button>
+<button aria-pressed="false" class="type-button" data-type="0-60" type="button">0–60 MPH</button>
+<button aria-pressed="false" class="type-button" data-type="0-100" type="button">0–100 KMH</button>
+<button aria-pressed="false" class="type-button" data-type="60-130" type="button">60–130 KMH</button>
+<button aria-pressed="false" class="type-button" data-type="100-150" type="button">100–150 KMH</button>
+<button aria-pressed="false" class="type-button" data-type="100-200" type="button">100–200 KMH</button>
+<button aria-pressed="false" class="type-button" data-type="200-250" type="button">200–250 KMH</button>
 <button aria-pressed="false" class="type-button" data-type="1320" type="button">1/4 mile</button>
 <button aria-pressed="false" class="type-button" data-type="2640" type="button">1/2 mile</button>
 <button aria-pressed="false" class="type-button" data-type="teleport" type="button">Teleport</button>
@@ -4315,7 +4317,7 @@
 <div class="field"><label for="leaderboard-track">Track contains</label><input autocomplete="off" id="leaderboard-track" placeholder="All tracks" type="search"/></div>
 <div class="field"><label for="leaderboard-game" style="position:static;display:block;width:auto;height:auto;margin:0 0 5px;clip:auto;overflow:visible">Game</label><select id="leaderboard-game"><option value="ac" selected>Assetto Corsa</option><option value="evo">Assetto Corsa EVO</option></select></div>
   <div class="field"><label for="leaderboard-type">Run type</label><select id="leaderboard-type">
-<option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
+<option value="0-60">0–60 MPH</option><option value="0-100">0–100 KMH</option><option value="60-130">60–130 KMH</option><option value="100-150">100–150 KMH</option><option value="100-200">100–200 KMH</option><option value="200-250">200–250 KMH</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
 </select></div>
 <div class="field"><label for="leaderboard-car">Car contains</label><input autocomplete="off" id="leaderboard-car" placeholder="All cars" type="search"/></div>
 <div class="field leaderboard-route-field"><label for="leaderboard-route">Teleport route</label>
@@ -4359,7 +4361,7 @@
 <div class="field"><label for="pb-track">Track contains</label><input autocomplete="off" id="pb-track" placeholder="All tracks" type="search"/></div>
 <div class="field"><label for="pb-game" style="position:static;display:block;width:auto;height:auto;margin:0 0 5px;clip:auto;overflow:visible">Game</label><select id="pb-game"><option value="ac" selected>Assetto Corsa</option><option value="evo">Assetto Corsa EVO</option></select></div>
   <div class="field"><label for="pb-type">Run type</label><select id="pb-type">
-<option value="all">All run types</option><option value="60-130">60–130</option><option value="100-150">100–150</option><option value="100-200">100–200</option><option value="200-250">200–250</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
+<option value="all">All run types</option><option value="0-60">0–60 MPH</option><option value="0-100">0–100 KMH</option><option value="60-130">60–130 KMH</option><option value="100-150">100–150 KMH</option><option value="100-200">100–200 KMH</option><option value="200-250">200–250 KMH</option><option value="1320">1/4 Mile</option><option value="2640">1/2 Mile</option><option value="teleport">Teleport</option>
 </select></div>
 <div class="field"><label for="pb-route">Teleport route contains</label><input autocomplete="off" id="pb-route" placeholder="All Teleport routes" type="search"/></div>
 <div class="pb-filter-actions"><button class="action" id="pb-clear" type="button">Clear</button><button class="action primary" id="pb-search" type="button">Calculate PBs</button></div>
@@ -4395,10 +4397,10 @@
 <div class="field"><label for="history-game" style="position:static;display:block;width:auto;height:auto;margin:0 0 5px;clip:auto;overflow:visible">Game</label><select id="history-game"><option value="ac">Assetto Corsa</option><option value="evo">Assetto Corsa EVO</option><option value="all" selected>Both games</option></select></div>
   <div class="field"><label for="history-type">Run type</label><select id="history-type">
 <option value="all">All run types</option>
-<option value="60-130">60–130</option>
-<option value="100-150">100–150</option>
-<option value="100-200">100–200</option>
-<option value="200-250">200–250</option>
+<option value="0-60">0–60 MPH</option><option value="0-100">0–100 KMH</option><option value="60-130">60–130 KMH</option>
+<option value="100-150">100–150 KMH</option>
+<option value="100-200">100–200 KMH</option>
+<option value="200-250">200–250 KMH</option>
 <option value="1320">1/4 mile</option>
 <option value="2640">1/2 mile</option>
 <option value="teleport">Teleport</option>
@@ -4526,7 +4528,8 @@
     });
 
     const TYPE_LABELS = Object.freeze({
-      '60-130': '60–130', '100-150': '100–150', '100-200': '100–200', '200-250': '200–250',
+      '0-60': '0–60 MPH', '0-100': '0–100 KMH',
+      '60-130': '60–130 KMH', '100-150': '100–150 KMH', '100-200': '100–200 KMH', '200-250': '200–250 KMH',
       '1320': '1/4 Mile', '2640': '1/2 Mile', 'teleport': 'Teleport'
     });
 
