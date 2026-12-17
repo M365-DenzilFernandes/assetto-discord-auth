@@ -1,6 +1,12 @@
+import {evoRoutePolicy} from './route-policy.mjs';
+import {authorizedRunIdentity} from './run-access.mjs';
 // Isolated MyDragyPro EVO v0.3.14 authentication. Does not modify identity links,
 // leaderboard Steam linking, Admin sessions, Driver sessions, or run governance.
 import crypto from 'node:crypto';
+import {classifyDiscordRoles} from './membership.mjs';
+import {createRoleGate} from './role-gate.mjs';
+import {issueEntitlement, statusEntitlement, publicEntitlement} from './session-entitlement.mjs';
+import {publicEntitlement as contractEntitlement} from './entitlement-contract.mjs';
 const STEAM_OPENID_URL = 'https://steamcommunity.com/openid/login';
 const GUILD_ID = '794666568591867905';
 const SESSION_SECONDS = 14400;
@@ -22,6 +28,7 @@ export function installEvoAuthRoutes({app,axios,upstashCommand,CLIENT_ID,CLIENT_
   exchangeDiscordOAuthCode,fetchDiscordOAuthProfile}) {
   const bot = String(process.env.DISCORD_BOT_TOKEN||'');
   const role = String(process.env.EVO_GUEST_ROLE_ID||'').trim();
+  const proRole = String(process.env.EVO_PRO_ROLE_ID||'').trim();
   const redisReady = Boolean(UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN);
   const discordReady = () => Boolean(redisReady && CLIENT_ID && CLIENT_SECRET &&
     /^https:\/\//.test(String(REDIRECT_URI||'')) && bot && /^\d{17,22}$/.test(role));
@@ -32,18 +39,23 @@ export function installEvoAuthRoutes({app,axios,upstashCommand,CLIENT_ID,CLIENT_
       u.pathname==='/evo/steam/callback' && !u.search && !u.hash && !u.username && !u.password; }
     catch { return false; }
   };
-  async function guest(discordId) {
-    if (!/^\d{17,22}$/.test(String(discordId))) return false;
+  const roleGate=createRoleGate({command:upstashCommand,fetchRoles:async(discordId)=>{
     // Display-only Linked Accounts role cache MUST NOT grant access.
     const response=await axios.get(`https://discord.com/api/v10/guilds/${GUILD_ID}/members/${discordId}`,{
       headers:{Authorization:`Bot ${bot}`,'User-Agent':'MyDragyPro-EVO/0.3.14','Accept':'application/json'},
       timeout:7000,maxRedirects:0,validateStatus:s=>s===200||s===404});
-    if (response.status!==200 || String(response.data?.user?.id||discordId)!==discordId) return false;
-    return Array.isArray(response.data?.roles) && response.data.roles.map(String).includes(role);
-  }
-  const payload=(record,token='')=>({authenticated:true,authorized:true,guest:record.provider==='discord',
+    if (response.status!==200 || String(response.data?.user?.id||discordId)!==discordId) return {guest:false,pro:false,eligible:false};
+    const status = classifyDiscordRoles(response.data?.roles, {guestRoleId:role, proRoleId:proRole});
+    return status;
+  }});
+  const guest=async(discordId)=>{
+    const result=await roleGate.verify(discordId);
+    if(result.status==='unavailable') {const e=new Error('Discord role verification temporarily unavailable');e.status=429;e.retry_after=Math.max(1,Math.ceil((result.retry_after-Date.now())/1000));throw e;}
+    return result;
+  };
+  const payload=(record,token='')=>({authenticated:true,authorized:true,guest:record.provider==='discord' && record.guest_verified===true,
     provider:record.provider,display_name:record.name,
-    expires_in:Math.max(0,Math.floor((record.expires_at-Date.now())/1000)),...(token?{token}:{})});
+    expires_in:Math.max(0,Math.floor((record.expires_at-Date.now())/1000)),...(record.entitlement?{entitlement:contractEntitlement(record.entitlement)}:{}),...(token?{token}:{})});
   async function read(req) {
     const token=bearer(req);
     if(!token) return {token:'',record:null};
@@ -54,9 +66,9 @@ export function installEvoAuthRoutes({app,axios,upstashCommand,CLIENT_ID,CLIENT_
       return {token,record:null};
     return {token,record};
   }
-  async function storeSession(provider,id,name,expiresAt=Date.now()+SESSION_SECONDS*1000) {
+  async function storeSession(provider,id,name,expiresAt=Date.now()+SESSION_SECONDS*1000,entitlement=null,proVerified=false,guestVerified=false) {
     const token=random();
-    const record={v:2,provider,id,name:String(name||'').slice(0,80),expires_at:expiresAt};
+    const record={v:2,provider,id,name:String(name||'').slice(0,80),expires_at:expiresAt,pro_verified:proVerified===true,guest_verified:guestVerified===true,...(entitlement?{entitlement:publicEntitlement(entitlement)}:{})};
     const ttl=Math.max(1,Math.min(SESSION_SECONDS,Math.ceil((expiresAt-Date.now())/1000)));
     await upstashCommand('SET',key('session',token),JSON.stringify(record),'EX',ttl);
     return payload(record,token);
@@ -176,9 +188,10 @@ h1{font-size:27px;line-height:1.2;margin:9px 0 15px}p{color:#b6c2d1;font-size:15
       const user=await fetchDiscordOAuthProfile(token);
       const id=String(user?.id||'');
       if(!/^\d{17,22}$/.test(id)) throw Error('Invalid Discord identity');
-      const approved=await guest(id);
+      const membership=await guest(id);
+      const approved=membership?.eligible===true;
       await finish(state,record,'discord',id,String(user.global_name||user.username||''),approved);
-      return approved ? discordSuccessPage(res) : page(res,403,'The Guest role is required.');
+      return approved ? discordSuccessPage(res) : page(res,403,'Guest or Pro membership is required.');
     } catch(e) {
       // Feed rate limit into the shared Discord cooldown; never leak OAuth secrets.
       return respondToOAuthFailure(e,'evo',res,(seconds,status=502)=>page(res,status,
@@ -247,14 +260,19 @@ h1{font-size:27px;line-height:1.2;margin:9px 0 15px}p{color:#b6c2d1;font-size:15
       const consumed=parse(await upstashCommand('GETDEL',key('state',state)));
       if(!consumed || consumed.status!=='complete' || !equal(consumed.challenge,proof))
         return error(res,401,'Sign-in already used');
+      let proVerified=false, guestVerified=false;
       if(consumed.provider==='discord') {
         if(!discordReady() || !consumed.approved) return error(res,403,'Guest role required');
         // Revalidate at token issue; never trust a cached Linked Accounts badge.
-        if(!await guest(consumed.id)) return error(res,403,'Guest role required');
+        const membership=await guest(consumed.id);
+        if(membership?.eligible!==true) return error(res,403,'Guest or Pro role required');
+        proVerified=membership.pro;
+        guestVerified=membership.guest;
       } else if(consumed.provider==='steam') {
         if(!steamReady() || !consumed.approved || !identity(consumed.id)) return error(res,403,'Steam verification required');
       } else return error(res,403,'Unknown identity provider');
-      return res.json(await storeSession(consumed.provider,consumed.id,consumed.name));
+      const entitlement=await issueEntitlement({upstashCommand,provider:consumed.provider,id:consumed.id,pro:proVerified});
+      return res.json(await storeSession(consumed.provider,consumed.id,consumed.name,undefined,entitlement,proVerified,guestVerified));
     } catch(e) {
       return respondToOAuthFailure(e,'evo-guest-role',res,(seconds,status=503)=>
         error(res,status,seconds?`Discord rate limited; retry in ${seconds} seconds`:'Verification unavailable'));
@@ -282,10 +300,22 @@ h1{font-size:27px;line-height:1.2;margin:9px 0 15px}p{color:#b6c2d1;font-size:15
         return error(res,503,'Guest verification unavailable');
       if(record.provider==='steam' && !steamReady()) return error(res,503,'Steam authentication unavailable');
       // Rotate without extending authorization when Redis fails: revoke client on error.
-      const renewed=await storeSession(record.provider,record.id,record.name,record.expires_at);
+      const current=await statusEntitlement({upstashCommand,record});
+      const renewed=await storeSession(record.provider,record.id,record.name,record.expires_at,current,record.pro_verified===true,record.guest_verified===true);
       await upstashCommand('DEL',key('session',old));
       return res.json(renewed);
     } catch(e) {console.warn('[EVO] Refresh unavailable');return error(res,503,'Verification unavailable');}
+  });
+  app.get('/evo/auth/entitlement-preview',async(req,res)=>{
+    headers(res);
+    try {
+      const {record}=await read(req);
+      if(!record) return error(res,401,'Session expired');
+      const trial=await statusEntitlement({upstashCommand,record});
+      return res.json({success:true,provider:record.provider,...trial,
+        preview_only:true,not_enforced:true});
+    } catch(e) {console.warn('[EVO] Entitlement preview unavailable');
+      return error(res,503,'Entitlement preview unavailable');}
   });
   app.post('/evo/auth/logout',async(req,res)=>{
     headers(res);
@@ -305,5 +335,11 @@ export async function verifyEvoRunSession(req, upstashCommand) {
   if (record?.v !== 2 || !['steam','discord'].includes(record.provider) ||
       !Number.isFinite(record.expires_at) || record.expires_at <= Date.now()) return null;
   if (record.provider === 'steam' ? !identity(record.id) : !/^\d{17,22}$/.test(String(record.id || ''))) return null;
-  return {provider:record.provider, id:String(record.id)};
+  // The same verifier serves new runs and updates to previously recorded runs.
+  // Existing-run graph/measurement operations retain session authentication and
+  // server.js ownership validation even when a trial has expired.
+  const policy=evoRoutePolicy(req.method,req.path || req.originalUrl || req.url);
+  if(policy==='session_existing') return {provider:record.provider,id:String(record.id)};
+  if(policy==='entitlement_write') return authorizedRunIdentity({record,upstashCommand});
+  return null;
 }
